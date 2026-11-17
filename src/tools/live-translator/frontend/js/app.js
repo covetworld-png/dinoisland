@@ -542,7 +542,10 @@
   function saveHistory(src, result, lang, tone, back, profanity) {
     var h = getHistory();
     h.unshift({ src: src, result: result, lang: lang, tone: tone,
-                back: back || '', profanity: !!profanity, at: new Date().toLocaleString() });
+                back: back || '', profanity: !!profanity,
+                user: state.user ? state.user.nickname : '',
+                room: state.room ? state.room.name : '',
+                at: new Date().toLocaleString() });
     localStorage.setItem(LS_HISTORY, JSON.stringify(h.slice(0, 100)));
   }
 
@@ -559,6 +562,8 @@
         '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
         '<span class="msg-tag">' + esc(tonesMap[item.tone] || item.tone) + '</span>' +
         (item.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
+        (item.user ? '<span class="msg-tag">' + esc(item.user) + '</span>' : '') +
+        (item.room ? '<span class="msg-tag">' + esc(item.room) + '</span>' : '') +
         '<span>' + esc(item.at) + '</span>' +
         '<button class="msg-copy">' + ICONS.copy + ' 复制</button></div>' +
         '<div class="msg-src">' + esc(item.src) + '</div>' +
