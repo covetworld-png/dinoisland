@@ -496,7 +496,26 @@
           '<label class="muted">标识：' + esc(t.key) + '</label>' +
           '<input class="tone-name" maxlength="20" value="' + esc(t.name).replace(/"/g, '&quot;') + '">' +
           '<textarea class="tone-desc" rows="2" maxlength="200">' + esc(t.desc) + '</textarea>' +
-          '<div class="app-actions"><button class="approve tone-save">保存</button></div>';
+          '<div class="app-actions"><button class="tone-ai">AI 填写</button>' +
+          '<button class="approve tone-save">保存</button></div>';
+        div.querySelector('.tone-ai').addEventListener('click', function () {
+          var btn = div.querySelector('.tone-ai');
+          var keyword = div.querySelector('.tone-name').value.trim();
+          if (!keyword) { toast('请先填写语气名称', true); return; }
+          btn.disabled = true;
+          btn.textContent = '生成中…';
+          api('api/admin/tones/ai-desc', {
+            method: 'POST',
+            body: { token: state.adminToken, keyword: keyword }
+          }).then(function (d) {
+            div.querySelector('.tone-desc').value = d.desc;
+            toast('已填入描述，确认后点保存');
+          }).catch(function (e) { toast(e.message, true); })
+            .finally(function () {
+              btn.disabled = false;
+              btn.textContent = 'AI 填写';
+            });
+        });
         div.querySelector('.tone-save').addEventListener('click', function () {
           api('api/admin/tones/' + t.key, {
             method: 'PUT',

@@ -118,6 +118,60 @@ def translate(text, target_lang, tone, timeout=30):
         return None, f'翻译请求失败: {e}'
 
 
+def _post_chat(messages, timeout=30, response_format=None, max_tokens=1500):
+    """DeepSeek chat 通用调用，返回 (content, error)。"""
+    if not config.DEEPSEEK_API_KEY:
+        return None, '服务器未配置 DeepSeek API Key'
+    payload = {
+        'model': config.DEEPSEEK_MODEL,
+        'messages': messages,
+        'temperature': 0.4,
+        'max_tokens': max_tokens,
+    }
+    if response_format:
+        payload['response_format'] = response_format
+    req = urllib.request.Request(
+        f'{config.DEEPSEEK_BASE_URL.rstrip("/")}/chat/completions',
+        data=json.dumps(payload).encode(),
+        headers={
+            'Content-Type': 'application/json',
+            'Authorization': f'Bearer {config.DEEPSEEK_API_KEY}',
+        },
+        method='POST')
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
+            data = json.loads(resp.read().decode())
+        content = data['choices'][0]['message']['content'].strip()
+        if not content:
+            return None, '模型返回空内容'
+        return content, None
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors='replace')[:300]
+        return None, f'DeepSeek 接口错误 {e.code}: {detail}'
+    except Exception as e:
+        return None, f'请求失败: {e}'
+
+
+def ai_tone_desc(keyword):
+    """根据语气名称自动生成预设描述（管理员确认后保存）。"""
+    system = (
+        '你在为游戏直播翻译工具编写「语气预设」的描述。'
+        '该描述会作为系统提示词的一部分，指导翻译模型以指定语气把中文翻译成'
+        '越南语、印尼语、泰语、葡萄牙语、西班牙语或马来西亚语。\n'
+        '要求：1-2 句话，说明这种语气对玩家说话时的口吻、用词特点和适用场景，'
+        '可点明常见语气词风格（如句尾词、称呼方式）。只输出描述本身，不要解释。'
+    )
+    content, error = _post_chat(
+        [{'role': 'system', 'content': system},
+         {'role': 'user', 'content': f'语气名称：{keyword}'}],
+        max_tokens=200)
+    if error:
+        return None, error
+    if len(content) > 200:
+        content = content[:200]
+    return content, None
+
+
 def parse_result(content):
     """解析模型 JSON 输出；失败时降级为纯译文。返回 {result, back, profanity}。"""
     text = content.strip()

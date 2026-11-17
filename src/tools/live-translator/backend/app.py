@@ -271,6 +271,21 @@ def admin_update_tone(key):
     return ok(message='已保存')
 
 
+@app.route('/api/admin/tones/ai-desc', methods=['POST'])
+def admin_tone_ai_desc():
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    data = request.json or {}
+    keyword = (data.get('keyword') or '').strip()
+    if not (1 <= len(keyword) <= 20):
+        return err('请先填写 1-20 字的语气名称')
+    desc, error = translate.ai_tone_desc(keyword)
+    if error:
+        return err(error, 502)
+    return ok(desc=desc)
+
+
 # ---------- 管理员 ----------
 
 @app.route('/api/admin/login', methods=['POST'])
