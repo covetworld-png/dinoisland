@@ -39,6 +39,19 @@
     }).catch(function () {});
   }
 
+  function applyThemeIcon() {
+    var light = document.documentElement.dataset.theme === 'light';
+    document.querySelector('.icon-sun').classList.toggle('hidden', !light);
+    document.querySelector('.icon-moon').classList.toggle('hidden', light);
+  }
+
+  function toggleTheme() {
+    var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('lt_theme', next); } catch (e) {}
+    applyThemeIcon();
+  }
+
   /* ---------- 基础工具 ---------- */
 
   function api(path, opts) {
@@ -616,6 +629,8 @@
     $('btn-admin').addEventListener('click', openAdmin);
     $('btn-switch-room').addEventListener('click', leaveRoom);
     $('btn-logout').addEventListener('click', logout);
+    $('btn-theme').addEventListener('click', toggleTheme);
+    applyThemeIcon();
 
     // 弹层关闭
     document.querySelectorAll('[data-close]').forEach(function (btn) {

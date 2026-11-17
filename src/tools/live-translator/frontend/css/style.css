@@ -9,6 +9,22 @@
   --accent-hover: #4fce9f;
   --danger: #e5534b;
   --badge: #e5534b;
+  --warn-bg: rgba(229, 83, 75, .12);
+  --warn-text: #ff8a84;
+}
+[data-theme="light"] {
+  --bg: #f2f5f9;
+  --panel: #ffffff;
+  --panel2: #eef1f6;
+  --border: #d5dce5;
+  --text: #1c2733;
+  --muted: #66738a;
+  --accent: #1f9d6b;
+  --accent-hover: #22b37b;
+  --danger: #d64541;
+  --badge: #e0534b;
+  --warn-bg: rgba(214, 69, 65, .08);
+  --warn-text: #c0392b;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -108,8 +124,8 @@ textarea { resize: vertical; font-family: inherit; }
 .t-back::before { content: '回译核对：'; font-weight: 600; }
 .t-warn {
   display: flex; align-items: center; gap: 8px;
-  background: rgba(229, 83, 75, .12); border: 1px solid var(--danger); border-radius: 8px;
-  padding: 8px 12px; font-size: 12px; color: #ff8a84; font-weight: 600;
+  background: var(--warn-bg); border: 1px solid var(--danger); border-radius: 8px;
+  padding: 8px 12px; font-size: 12px; color: var(--warn-text); font-weight: 600;
 }
 .t-warn .icon { width: 15px; height: 15px; flex-shrink: 0; }
 
@@ -136,7 +152,7 @@ textarea { resize: vertical; font-family: inherit; }
 .msg-copy:hover { background: var(--accent-hover); }
 .msg-copy .icon { width: 13px; height: 13px; }
 .msg.own { border-color: var(--accent); }
-.msg-warn-tag { color: #ff8a84 !important; border-color: var(--danger) !important; font-weight: 600; }
+.msg-warn-tag { color: var(--warn-text) !important; border-color: var(--danger) !important; font-weight: 600; }
 .msg-back { color: var(--muted); font-size: 12px; margin-top: 4px; word-break: break-word; }
 .msg-back::before { content: '回译：'; font-weight: 600; }
 
