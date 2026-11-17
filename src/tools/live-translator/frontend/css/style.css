@@ -60,6 +60,7 @@ b { color: var(--accent); }
 .role-tag.role-admin { color: #ffd166; border-color: #ffd166; }
 .role-tag.role-commander { color: #6cb6ff; border-color: #6cb6ff; }
 .role-tag.role-escort { color: var(--accent); border-color: var(--accent); }
+.role-tag.role-mentor { color: #b48ce8; border-color: #b48ce8; }
 .tb-room { font-size: 12px; color: var(--muted); }
 .tb-btn {
   position: relative; background: var(--panel2); border: 1px solid var(--border);

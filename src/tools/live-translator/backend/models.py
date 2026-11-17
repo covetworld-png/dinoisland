@@ -19,7 +19,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     nickname      TEXT NOT NULL UNIQUE,
-    role          TEXT NOT NULL CHECK(role IN ('escort','commander')),
+    role          TEXT NOT NULL CHECK(role IN ('escort','commander','mentor')),
     status        TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
     token         TEXT NOT NULL UNIQUE,
     reviewer_ref  TEXT,
@@ -30,8 +30,8 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS applications (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     applicant_id INTEGER NOT NULL REFERENCES users(id),
-    apply_role   TEXT NOT NULL CHECK(apply_role IN ('escort','commander')),
-    reviewer_ref TEXT NOT NULL,               -- 指挥 user id 字符串，或 'admin'
+    apply_role   TEXT NOT NULL CHECK(apply_role IN ('escort','commander','mentor')),
+    reviewer_ref TEXT NOT NULL,               -- 指挥 user id 字符串，'mentor' 导师组，或 'admin'
     status       TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
     note         TEXT,
     reject_reason TEXT,
@@ -83,6 +83,18 @@ def get_db():
     return conn
 
 
+def _rebuild_table(conn, tbl, create_sql):
+    """按新 DDL 重建表（新表→拷贝→删旧→改名）。
+
+    不用 RENAME 旧表方向：SQLite 会把其他表指向本表的外键改写成 _old 悬空引用。
+    """
+    tmp = tbl + '_new'
+    conn.execute(create_sql.replace('CREATE TABLE %s' % tbl, 'CREATE TABLE %s' % tmp, 1))
+    conn.execute('INSERT INTO %s SELECT * FROM %s' % (tmp, tbl))
+    conn.execute('DROP TABLE %s' % tbl)
+    conn.execute('ALTER TABLE %s RENAME TO %s' % (tmp, tbl))
+
+
 def init_db():
     conn = get_db()
     conn.executescript(SCHEMA)
@@ -92,6 +104,25 @@ def init_db():
         conn.execute('ALTER TABLE messages ADD COLUMN back_text TEXT')
     if 'profanity' not in cols:
         conn.execute('ALTER TABLE messages ADD COLUMN profanity INTEGER NOT NULL DEFAULT 0')
+    # 存量库迁移：role CHECK 扩展 mentor + 修复 rename 遗留的 users_old 悬空外键
+    conn.execute('PRAGMA foreign_keys=OFF')
+    for tbl in ('users', 'applications', 'rooms'):
+        row = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone()
+        if not row:
+            continue
+        sql = row['sql']
+        if 'users_old' in sql:  # 悬空外键修复
+            _rebuild_table(conn, tbl, sql.replace('"users_old"', 'users'))
+            sql = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone()['sql']
+        col = 'role' if tbl == 'users' else 'apply_role'
+        if tbl in ('users', 'applications') and "'mentor'" not in sql:
+            new_sql = sql.replace(
+                "CHECK(%s IN ('escort','commander'))" % col,
+                "CHECK(%s IN ('escort','commander','mentor'))" % col)
+            _rebuild_table(conn, tbl, new_sql)
+    conn.execute('PRAGMA foreign_keys=ON')
     # 语气预设种子数据（仅空表时写入；管理员可后续修改）
     if not conn.execute('SELECT COUNT(*) c FROM tones').fetchone()['c']:
         for key, name, desc, sort in DEFAULT_TONES:
@@ -166,22 +197,26 @@ def get_application(aid):
     return q('SELECT * FROM applications WHERE id = ?', (aid,), one=True)
 
 
-def list_pending_applications(reviewer_ref=None, limit=100):
-    if reviewer_ref is None:  # admin 看全部
+def list_pending_applications(reviewer_refs=None, limit=100):
+    """reviewer_refs=None 表示 admin（看全部）；否则为路由值列表（如 ['mentor','3']）。"""
+    if reviewer_refs is None:
         return q(
             'SELECT * FROM applications WHERE status = ? ORDER BY created_at ASC LIMIT ?',
             ('pending', limit))
+    marks = ','.join('?' * len(reviewer_refs))
     return q(
-        'SELECT * FROM applications WHERE status = ? AND reviewer_ref = ? ORDER BY created_at ASC LIMIT ?',
-        ('pending', reviewer_ref, limit))
+        'SELECT * FROM applications WHERE status = ? AND reviewer_ref IN (%s) '
+        'ORDER BY created_at ASC LIMIT ?' % marks,
+        ('pending',) + tuple(reviewer_refs) + (limit,))
 
 
-def count_pending(reviewer_ref=None):
-    if reviewer_ref is None:
+def count_pending(reviewer_refs=None):
+    if reviewer_refs is None:
         row = q('SELECT COUNT(*) c FROM applications WHERE status = ?', ('pending',), one=True)
     else:
-        row = q('SELECT COUNT(*) c FROM applications WHERE status = ? AND reviewer_ref = ?',
-                ('pending', reviewer_ref), one=True)
+        marks = ','.join('?' * len(reviewer_refs))
+        row = q('SELECT COUNT(*) c FROM applications WHERE status = ? AND reviewer_ref IN (%s)' % marks,
+                ('pending',) + tuple(reviewer_refs), one=True)
     return row['c'] if row else 0
 
 

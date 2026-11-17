@@ -7,7 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var LS_TOKEN = 'lt_token', LS_ROOM = 'lt_room', LS_HISTORY = 'lt_history', LS_ADMIN = 'lt_admin';
   var LANG_NAMES = { vi: '越南语', id: '印尼语', th: '泰语', pt: '葡萄牙语', es: '西班牙语', ms: '马来西亚语' };
-  var ROLE_NAMES = { escort: '陪玩', commander: '指挥', admin: '管理员' };
+  var ROLE_NAMES = { escort: '陪玩', commander: '指挥', mentor: '导师', admin: '管理员' };
   var tonesMap = { polite: '礼貌', friendly: '亲切', lively: '活泼' };  // 启动后由 /api/tones 刷新
 
   // 内联 SVG 图标（替换 emoji）
@@ -116,7 +116,7 @@
     var u = state.user;
     $('tb-user').innerHTML = esc(u.nickname) +
       '<span class="role-tag role-' + u.role + '">' + (ROLE_NAMES[u.role] || u.role) + '</span>';
-    var canReview = (u.role === 'commander' && u.status === 'approved') || u.role === 'admin';
+    var canReview = (u.role === 'commander' || u.role === 'mentor') && u.status === 'approved';
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
     if (state.room && u.status === 'approved') {
@@ -176,9 +176,10 @@
   function loadCommanders() {
     api('api/commanders').then(function (d) {
       var sel = $('reg-commander');
-      sel.innerHTML = d.commanders.map(function (c) {
-        return '<option value="' + c.id + '">' + esc(c.nickname) + '</option>';
-      }).join('') || '<option value="">（暂无已通过审批的指挥）</option>';
+      sel.innerHTML = '<option value="mentor">由导师审批（任一导师）</option>' +
+        d.commanders.map(function (c) {
+          return '<option value="' + c.id + '">指挥：' + esc(c.nickname) + '</option>';
+        }).join('');
     }).catch(function () {});
   }
 
@@ -323,8 +324,8 @@
 
   function pollBadge() {
     if (!state.user) return;
-    var canReview = (state.user.role === 'commander' && state.user.status === 'approved') ||
-      state.user.role === 'admin';
+    var canReview = (state.user.role === 'commander' || state.user.role === 'mentor') &&
+      state.user.status === 'approved' || state.user.role === 'admin';
     if (!canReview) return;
     var token = reviewerToken();
     if (!token) return;
@@ -358,7 +359,7 @@
           div.innerHTML =
             '<div class="app-head"><input class="app-nick-input" maxlength="20" value="' +
               esc(a.nickname).replace(/"/g, '&quot;') + '" title="通过前可修改昵称">' +
-            '<span class="muted">申请成为「' + (a.apply_role === 'escort' ? '陪玩' : '指挥') + '」 · ' +
+            '<span class="muted">申请成为「' + (ROLE_NAMES[a.apply_role] || a.apply_role) + '」 · ' +
             esc(a.created_at) + '</span></div>' +
             (a.note ? '<div class="muted">备注：' + esc(a.note) + '</div>' : '') +
             '<div class="app-actions">' +

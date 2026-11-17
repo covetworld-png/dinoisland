@@ -107,15 +107,21 @@ def register():
     existing = models.get_user_by_nickname(nickname)
     # 昵称即账号（2026-11-18 裁定）：已注册昵称沿用原角色
     effective_role = existing['role'] if existing else role
-    if effective_role not in ('escort', 'commander'):
+    if effective_role not in ('escort', 'commander', 'mentor'):
         return err('申请角色无效')
 
+    # 审批路由（2026-11-18 导师制）：陪玩→指挥或导师；指挥→导师；导师→管理员
     reviewer_ref = 'admin'
     if effective_role == 'escort':
-        commander = models.get_user_by_id(int(commander_id)) if commander_id else None
-        if not commander or commander['role'] != 'commander' or commander['status'] != 'approved':
-            return err('请选择一位已通过审批的指挥')
-        reviewer_ref = str(commander['id'])
+        if commander_id == 'mentor':
+            reviewer_ref = 'mentor'
+        else:
+            commander = models.get_user_by_id(int(commander_id)) if commander_id else None
+            if not commander or commander['role'] != 'commander' or commander['status'] != 'approved':
+                return err('请选择一位已通过审批的指挥，或由导师审批')
+            reviewer_ref = str(commander['id'])
+    elif effective_role == 'commander':
+        reviewer_ref = 'mentor'
 
     if existing:
         # 已注册昵称再次提交 = 重新申请。
@@ -155,21 +161,28 @@ def commanders():
     return ok(commanders=[{'id': r['id'], 'nickname': r['nickname']} for r in rows])
 
 
-# ---------- 审批收件箱（指挥与管理员共用） ----------
+# ---------- 审批收件箱（指挥/导师/管理员共用） ----------
 
-def _reviewer_ref_for(user=None, admin=None):
-    """返回 None 表示 admin（看全部），否则返回指挥 id 字符串。"""
+def _reviewer_scope(user=None, admin=None):
+    """返回 None 表示 admin（看全部）；否则返回该审批人可见的路由值列表。"""
     if admin:
         return None
-    return str(user['id'])
+    if user['role'] == 'mentor':
+        return ['mentor', str(user['id'])]
+    return [str(user['id'])]
+
+
+def _can_review(user):
+    return (user['status'] == 'approved'
+            and user['role'] in ('commander', 'mentor'))
 
 
 @app.route('/api/applications/pending-count')
 def pending_count():
     token = request.args.get('token') or ''
     user = models.get_user_by_token(token)
-    if user and user['status'] == 'approved' and user['role'] == 'commander':
-        return ok(count=models.count_pending(str(user['id'])))
+    if user and _can_review(user):
+        return ok(count=models.count_pending(_reviewer_scope(user=user)))
     if auth.verify_admin_token(token):
         return ok(count=models.count_pending(None))
     return ok(count=0)
@@ -182,9 +195,9 @@ def applications():
     admin = auth.verify_admin_token(token)
     if not user and not admin:
         return err('未登录', 401)
-    if user and not (user['status'] == 'approved' and user['role'] == 'commander'):
-        return err('仅指挥或管理员可查看收件箱', 403)
-    rows = models.list_pending_applications(_reviewer_ref_for(user, admin))
+    if user and not _can_review(user):
+        return err('仅指挥、导师或管理员可查看收件箱', 403)
+    rows = models.list_pending_applications(_reviewer_scope(user, admin))
     result = []
     for r in rows:
         applicant = models.get_user_by_id(r['applicant_id'])
@@ -214,16 +227,21 @@ def decide(aid):
     admin = auth.verify_admin_token(token)
     if not user and not admin:
         return err('未登录', 401)
-    if user and not (user['status'] == 'approved' and user['role'] == 'commander'):
-        return err('仅指挥或管理员可审批', 403)
+    if user and not _can_review(user):
+        return err('仅指挥、导师或管理员可审批', 403)
 
     app_row = models.get_application(aid)
     if not app_row or app_row['status'] != 'pending':
         return err('该申请不存在或已处理', 404)
+    # 审批权（R5）：指挥=仅自己路由；导师=mentor 路由或自己；管理员=admin 与 mentor 路由
     if admin:
-        if app_row['reviewer_ref'] != 'admin':
-            return err('该申请不属于管理员审批范围', 403)
+        if app_row['reviewer_ref'] not in ('admin', 'mentor'):
+            return err('该申请应由指名指挥审批', 403)
         decided_by = f"admin:{config.ADMIN_USERNAME}"
+    elif user['role'] == 'mentor':
+        if app_row['reviewer_ref'] not in ('mentor', str(user['id'])):
+            return err('该申请不属于导师审批范围', 403)
+        decided_by = f"mentor:{user['nickname']}"
     else:
         if app_row['reviewer_ref'] != str(user['id']):
             return err('该申请不属于你审批', 403)
