@@ -36,7 +36,10 @@ def ok(**payload):
 
 
 def require_user():
-    """从 ?token= 或 Authorization 取用户，未通过审批返回 (None, response)。"""
+    """从 ?token= 或 Authorization 取用户，未通过审批返回 (None, response)。
+
+    管理员 token 识别为伪用户（id=0），放行房间读写（R8）。
+    """
     token = request.args.get('token') or ''
     if not token and request.is_json:
         token = request.json.get('token') or ''
@@ -46,8 +49,12 @@ def require_user():
         return None, err('缺少 token', 401)
     user = models.get_user_by_token(token)
     if not user:
-        return None, err('身份无效，请重新注册', 401)
-    if user['status'] != 'approved':
+        if auth.verify_admin_token(token):
+            user = {'id': 0, 'nickname': '管理员', 'role': 'admin',
+                    'status': 'approved', 'token': token}
+        else:
+            return None, err('身份无效，请重新注册', 401)
+    elif user['status'] != 'approved':
         return None, err(f'账号状态为 {user["status"]}，未通过审批', 403)
     return user, None
 
@@ -297,7 +304,7 @@ def room_join():
     phash = hashlib.sha256(passphrase.encode()).hexdigest()
     room = models.find_room_by_passphrase_hash(phash)
     if not room:
-        rid = models.create_room(phash, f"房间-{phash[:6]}", user['id'])
+        rid = models.create_room(phash, f"房间-{phash[:6]}", user['id'] or None)
         room = models.get_room(rid)
     return ok(room_id=room['id'], room_name=room['name'])
 
