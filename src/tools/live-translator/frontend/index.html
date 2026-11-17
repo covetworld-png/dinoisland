@@ -31,7 +31,7 @@
   <!-- 注册 / 申请 -->
   <section id="view-auth" class="card hidden">
     <h1>申请使用资格</h1>
-    <p class="muted">昵称需审批通过后才能使用。陪玩由指挥审批，指挥由管理员审批。</p>
+    <p class="muted">昵称即账号，需审批通过后使用。本浏览器会永久记住登录态；换设备或清缓存后，用同一昵称重新提交申请，审批通过即可找回。</p>
     <label>昵称（1-20 字）</label>
     <input id="reg-nickname" maxlength="20" placeholder="例如：小龙">
     <label>申请角色</label>
@@ -46,11 +46,6 @@
     <label>备注（可选）</label>
     <input id="reg-note" maxlength="50" placeholder="给审批人看的说明">
     <button id="btn-register" class="primary">提交申请</button>
-    <details class="restore">
-      <summary>已注册过？用身份令牌恢复</summary>
-      <input id="restore-token" placeholder="粘贴身份令牌">
-      <button id="btn-restore">恢复</button>
-    </details>
     <details class="restore">
       <summary>管理员登录</summary>
       <input id="adm-user" placeholder="账号">

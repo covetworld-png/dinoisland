@@ -598,17 +598,10 @@
         .then(function (d) {
           state.token = d.token;
           localStorage.setItem(LS_TOKEN, d.token);
-          toast('申请已提交');
+          toast(d.message || '申请已提交');
           boot();
         })
         .catch(function (e) { toast(e.message, true); });
-    });
-    $('btn-restore').addEventListener('click', function () {
-      var t = $('restore-token').value.trim();
-      if (!t) { toast('请粘贴身份令牌', true); return; }
-      state.token = t;
-      localStorage.setItem(LS_TOKEN, t);
-      boot();
     });
     $('btn-admin-login').addEventListener('click', function () {
       api('api/admin/login', {

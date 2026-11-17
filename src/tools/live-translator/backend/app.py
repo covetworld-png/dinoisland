@@ -98,34 +98,38 @@ def register():
     data = request.json or {}
     nickname = (data.get('nickname') or '').strip()
     role = data.get('role')
-    token = data.get('token')  # 驳回后重新申请时携带
     commander_id = data.get('commander_id')
     note = (data.get('note') or '').strip() or None
 
     if not (1 <= len(nickname) <= 20):
         return err('昵称长度需 1-20 字')
-    if role not in ('escort', 'commander'):
+
+    existing = models.get_user_by_nickname(nickname)
+    # 昵称即账号（2026-11-18 裁定）：已注册昵称沿用原角色
+    effective_role = existing['role'] if existing else role
+    if effective_role not in ('escort', 'commander'):
         return err('申请角色无效')
 
     reviewer_ref = 'admin'
-    if role == 'escort':
+    if effective_role == 'escort':
         commander = models.get_user_by_id(int(commander_id)) if commander_id else None
         if not commander or commander['role'] != 'commander' or commander['status'] != 'approved':
             return err('请选择一位已通过审批的指挥')
         reviewer_ref = str(commander['id'])
 
-    existing = models.get_user_by_nickname(nickname)
     if existing:
-        # 仅允许：本人持 token 且被驳回 → 重新申请
-        if token and token == existing['token'] and existing['status'] == 'rejected':
-            models.set_user_status(existing['id'], 'pending')
-            models.execute(
-                'UPDATE users SET reviewer_ref = ?, reject_reason = NULL WHERE id = ?',
-                (reviewer_ref, existing['id']))
-            models.create_application(existing['id'], role, reviewer_ref, note)
-            return ok(token=existing['token'], status='pending',
-                      message='已重新提交申请，等待审批')
-        return err('该昵称已被占用', 409)
+        # 已注册昵称再次提交 = 重新申请。
+        # token 轮换（旧登录态失效）、状态回到 pending、按原角色重新走审批。
+        # 已知边界：无法区分「本人换设备」与「他人冒名」，由审批人把关；
+        # 反复提交可将他人账号置于待审（骚扰向量），属内部工具可接受风险。
+        token = auth.gen_user_token()
+        models.execute(
+            "UPDATE users SET token = ?, status = 'pending', reviewer_ref = ?, "
+            "reject_reason = NULL, decided_at = NULL WHERE id = ?",
+            (token, reviewer_ref, existing['id']))
+        models.create_application(existing['id'], effective_role, reviewer_ref, note)
+        return ok(token=token, status='pending',
+                  message='该昵称已注册，已重新提交申请，审批通过后即可使用')
 
     token = auth.gen_user_token()
     uid = models.create_user(nickname, role, token, reviewer_ref)
