@@ -312,7 +312,8 @@
           var div = document.createElement('div');
           div.className = 'app-item';
           div.innerHTML =
-            '<div class="app-head"><b>' + esc(a.nickname) + '</b>' +
+            '<div class="app-head"><input class="app-nick-input" maxlength="20" value="' +
+              esc(a.nickname).replace(/"/g, '&quot;') + '" title="通过前可修改昵称">' +
             '<span class="muted">申请成为「' + (a.apply_role === 'escort' ? '陪玩' : '指挥') + '」 · ' +
             esc(a.created_at) + '</span></div>' +
             (a.note ? '<div class="muted">备注：' + esc(a.note) + '</div>' : '') +
@@ -320,7 +321,9 @@
             '<button class="approve">✔ 通过</button>' +
             '<button class="reject">✘ 驳回</button></div>';
           div.querySelector('.approve').addEventListener('click', function () {
-            decideApp(a.id, 'approve', null, container, isAdminView);
+            var newNick = div.querySelector('.app-nick-input').value.trim();
+            decideApp(a.id, 'approve', null, container, isAdminView,
+              newNick && newNick !== a.nickname ? newNick : null);
           });
           div.querySelector('.reject').addEventListener('click', function () {
             var reason = window.prompt('请输入驳回原因（必填）：');
@@ -334,12 +337,13 @@
       .catch(function (e) { container.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
-  function decideApp(id, action, reason, container, isAdminView) {
+  function decideApp(id, action, reason, container, isAdminView, newNickname) {
     api('api/applications/' + id + '/decide', {
       method: 'POST',
-      body: { token: reviewerToken(), action: action, reason: reason }
-    }).then(function () {
-      toast(action === 'approve' ? '已通过' : '已驳回');
+      body: { token: reviewerToken(), action: action, reason: reason,
+              new_nickname: newNickname || undefined }
+    }).then(function (d) {
+      toast(d.message || (action === 'approve' ? '已通过' : '已驳回'));
       pollBadge();
       loadInbox(container, isAdminView);
     }).catch(function (e) { toast(e.message, true); });

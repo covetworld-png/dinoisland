@@ -159,8 +159,11 @@ def count_pending(reviewer_ref=None):
     return row['c'] if row else 0
 
 
-def decide_application(aid, action, decided_by, reject_reason=None):
-    """审批：applications 与 users.status 同一事务更新。"""
+def decide_application(aid, action, decided_by, reject_reason=None, new_nickname=None):
+    """审批：applications 与 users.status（及可选昵称修改）同一事务更新。
+
+    昵称冲突（UNIQUE 约束）时整体回滚，抛出 sqlite3.IntegrityError。
+    """
     status = 'approved' if action == 'approve' else 'rejected'
     conn = get_db()
     try:
@@ -174,6 +177,9 @@ def decide_application(aid, action, decided_by, reject_reason=None):
                 "UPDATE users SET status = ?, reject_reason = ?, "
                 "decided_at = datetime('now','localtime') WHERE id = ?",
                 (status, reject_reason if action == 'reject' else None, app['applicant_id']))
+            if new_nickname:
+                conn.execute('UPDATE users SET nickname = ? WHERE id = ?',
+                             (new_nickname, app['applicant_id']))
         conn.commit()
     except Exception:
         conn.rollback()

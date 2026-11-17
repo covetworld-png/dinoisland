@@ -6,6 +6,7 @@
 """
 import hashlib
 import os
+import sqlite3
 import time
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -192,6 +193,7 @@ def decide(aid):
     token = data.get('token') or ''
     action = data.get('action')
     reason = (data.get('reason') or '').strip() or None
+    new_nickname = (data.get('new_nickname') or '').strip() or None
     if action not in ('approve', 'reject'):
         return err('action 必须为 approve 或 reject')
     if action == 'reject' and not reason:
@@ -216,8 +218,24 @@ def decide(aid):
             return err('该申请不属于你审批', 403)
         decided_by = f"commander:{user['nickname']}"
 
-    models.decide_application(aid, action, decided_by, reason)
-    return ok(message='已通过' if action == 'approve' else '已驳回')
+    # 通过时的昵称修改校验
+    if new_nickname:
+        if action != 'approve':
+            return err('仅通过时可修改昵称')
+        if not (1 <= len(new_nickname) <= 20):
+            return err('昵称长度需 1-20 字')
+        taken = models.get_user_by_nickname(new_nickname)
+        if taken and taken['id'] != app_row['applicant_id']:
+            return err('该昵称已被占用', 409)
+
+    try:
+        models.decide_application(aid, action, decided_by, reason, new_nickname)
+    except sqlite3.IntegrityError:
+        return err('该昵称已被占用', 409)
+    msg = '已通过' if action == 'approve' else '已驳回'
+    if new_nickname:
+        msg += f'（昵称已改为 {new_nickname}）'
+    return ok(message=msg)
 
 
 # ---------- 管理员 ----------

@@ -140,6 +140,10 @@ textarea { resize: vertical; font-family: inherit; }
 }
 .app-item .app-head { display: flex; justify-content: space-between; align-items: center; }
 .app-item .app-actions { display: flex; gap: 8px; }
+.app-nick-input {
+  width: auto; min-width: 100px; font-weight: 600; padding: 4px 8px;
+  border-color: var(--accent) !important;
+}
 .app-item .app-actions .approve { color: var(--accent); border-color: var(--accent); }
 .app-item .app-actions .reject { color: var(--danger); border-color: var(--danger); }
 .empty { color: var(--muted); text-align: center; padding: 20px 0; }
