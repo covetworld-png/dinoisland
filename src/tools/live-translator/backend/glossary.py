@@ -2,16 +2,19 @@
 """游戏术语表：恐龙岛权威术语 md → 运行时术语列表。
 
 - 权威源：projects/002-内容/002-02-翻译/docs/terminology-glossary.md
-  [引用:002-内容/002-02-翻译/docs/terminology-glossary.md]
+  [引用:002-内容/002-02-翻译/docs/terminology-glossary.md]，运行时解析，按文件 mtime 缓存
+- 服务器部署（无权威 md）回退到 backend/glossary_cache.json —— 快照由 md 可用时
+  自动刷新；权威表更新后需本地触发一次加载再重新部署
 - 越南语目标：使用 zh→vn 对照；其他语言：使用 zh→en（英文官方名）对照
-- 按文件 mtime 缓存，权威表更新后无需重启即生效
 """
+import json
 import os
 import re
 
 _MD_SOURCE = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     '..', '..', '..', '002-内容', '002-02-翻译', 'docs', 'terminology-glossary.md'))
+_CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'glossary_cache.json')
 
 _terms = []
 _mtime = 0
@@ -57,12 +60,23 @@ def _load():
     try:
         mtime = os.path.getmtime(_MD_SOURCE)
     except OSError:
-        _terms, _mtime = [], 0
-        return
-    if mtime != _mtime:
+        mtime = 0
+    if mtime and mtime != _mtime:
         with open(_MD_SOURCE, encoding='utf-8') as f:
             _terms = _parse(f.read())
         _mtime = mtime
+        try:
+            with open(_CACHE, 'w', encoding='utf-8') as f:
+                json.dump({'terms': _terms}, f, ensure_ascii=False)
+        except OSError:
+            pass
+        return
+    if not _terms and os.path.exists(_CACHE):
+        try:
+            with open(_CACHE, encoding='utf-8') as f:
+                _terms = json.load(f).get('terms', [])
+        except (OSError, ValueError):
+            _terms = []
 
 
 def match_terms(text, limit=30):

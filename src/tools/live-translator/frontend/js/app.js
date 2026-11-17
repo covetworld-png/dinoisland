@@ -102,7 +102,7 @@
   function boot() {
     clearTimers();
     if (!state.token) { show('view-auth'); loadCommanders(); return; }
-    api('/api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
+    api('api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
       state.user = d.user;
       if (d.user.status === 'approved') {
         renderTopbar();
@@ -120,7 +120,7 @@
   }
 
   function pollMe() {
-    api('/api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
+    api('api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
       state.user = d.user;
       if (d.user.status === 'approved') {
         toast('✅ 审批已通过，可以开始使用了');
@@ -142,7 +142,7 @@
   }
 
   function loadCommanders() {
-    api('/api/commanders').then(function (d) {
+    api('api/commanders').then(function (d) {
       var sel = $('reg-commander');
       sel.innerHTML = d.commanders.map(function (c) {
         return '<option value="' + c.id + '">' + esc(c.nickname) + '</option>';
@@ -160,7 +160,7 @@
   function joinRoom() {
     var pass = $('room-pass').value.trim();
     if (pass.length < 4) { toast('口令至少 4 位', true); return; }
-    api('/api/rooms/join', {
+    api('api/rooms/join', {
       method: 'POST',
       body: { token: state.token, passphrase: pass }
     }).then(function (d) {
@@ -194,7 +194,7 @@
 
   function pollMessages() {
     if (!state.room) return;
-    var url = '/api/rooms/' + state.room.room_id + '/messages?token=' +
+    var url = 'api/rooms/' + state.room.room_id + '/messages?token=' +
       encodeURIComponent(state.token) + '&since=' + encodeURIComponent(state.lastSince);
     api(url).then(function (d) {
       $('room-poll-status').textContent = '· 实时同步中';
@@ -238,7 +238,7 @@
     var btn = $('btn-translate');
     btn.disabled = true;
     btn.textContent = '翻译中…';
-    api('/api/translate', {
+    api('api/translate', {
       method: 'POST',
       body: {
         token: state.token,
@@ -254,7 +254,7 @@
       copyText(d.result).then(function () { toast('✅ 已复制到剪贴板'); })
         .catch(function () { toast('译文已生成，但自动复制失败，请手动复制', true); });
       if (state.room) {
-        api('/api/rooms/' + state.room.room_id + '/messages', {
+        api('api/rooms/' + state.room.room_id + '/messages', {
           method: 'POST',
           body: {
             token: state.token,
@@ -284,7 +284,7 @@
     if (!canReview) return;
     var token = reviewerToken();
     if (!token) return;
-    api('/api/applications/pending-count?token=' + encodeURIComponent(token))
+    api('api/applications/pending-count?token=' + encodeURIComponent(token))
       .then(function (d) {
         var b = $('inbox-badge');
         b.textContent = d.count;
@@ -301,7 +301,7 @@
 
   function loadInbox(container, isAdminView) {
     container.innerHTML = '<div class="empty">加载中…</div>';
-    api('/api/applications?token=' + encodeURIComponent(reviewerToken()))
+    api('api/applications?token=' + encodeURIComponent(reviewerToken()))
       .then(function (d) {
         if (!d.applications.length) {
           container.innerHTML = '<div class="empty">暂无待审批申请</div>';
@@ -335,7 +335,7 @@
   }
 
   function decideApp(id, action, reason, container, isAdminView) {
-    api('/api/applications/' + id + '/decide', {
+    api('api/applications/' + id + '/decide', {
       method: 'POST',
       body: { token: reviewerToken(), action: action, reason: reason }
     }).then(function () {
@@ -361,7 +361,7 @@
   }
 
   function adminLogin() {
-    api('/api/admin/login', {
+    api('api/admin/login', {
       method: 'POST',
       body: { username: $('admin-username').value.trim(), password: $('admin-password').value }
     }).then(function (d) {
@@ -378,7 +378,7 @@
   function loadAdminRooms() {
     var box = $('admin-rooms');
     box.innerHTML = '<div class="empty">加载中…</div>';
-    api('/api/admin/rooms?token=' + encodeURIComponent(state.adminToken))
+    api('api/admin/rooms?token=' + encodeURIComponent(state.adminToken))
       .then(function (d) {
         if (!d.rooms.length) { box.innerHTML = '<div class="empty">暂无房间</div>'; return; }
         box.innerHTML = '';
@@ -403,7 +403,7 @@
       box.classList.add('hidden');
       $('admin-rooms').classList.remove('hidden');
     });
-    api('/api/admin/rooms/' + rid + '/messages?token=' + encodeURIComponent(state.adminToken))
+    api('api/admin/rooms/' + rid + '/messages?token=' + encodeURIComponent(state.adminToken))
       .then(function (d) {
         box.querySelector('.empty').remove();
         if (!d.messages.length) {
@@ -480,7 +480,7 @@
         note: $('reg-note').value.trim()
       };
       if (role === 'escort') body.commander_id = parseInt($('reg-commander').value, 10) || null;
-      api('/api/register', { method: 'POST', body: body })
+      api('api/register', { method: 'POST', body: body })
         .then(function (d) {
           state.token = d.token;
           localStorage.setItem(LS_TOKEN, d.token);
@@ -497,7 +497,7 @@
       boot();
     });
     $('btn-admin-login').addEventListener('click', function () {
-      api('/api/admin/login', {
+      api('api/admin/login', {
         method: 'POST',
         body: { username: $('adm-user').value.trim(), password: $('adm-pass').value }
       }).then(function (d) {
