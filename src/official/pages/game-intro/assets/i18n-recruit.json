@@ -9,9 +9,6 @@
     "about.label": "01  ABOUT",
     "about.title": "公司简介",
     "about.desc": "我们是一家专注于游戏推广和运营的互联网企业，依托 TikTok、Facebook、YouTube 等社交平台开展游戏产品的推广与运营。目前我们的游戏已在越南市场稳定运营，与本地游戏主播合作十余位，直播内容广受用户欢迎。现因业务扩展需要，面向越南全境招募充满活力、热爱游戏的全职 TikTok 游戏主播。",
-    "about.gameLink": "我们的游戏介绍：https://www.dkl.vn/?lang=vi",
-    "about.case1": "优秀主播案例：@henidaokhunglong",
-    "about.case2": "优秀主播案例：@riconsinhton",
     "role.label": "02  ROLE",
     "role.title": "岗位信息",
     "role.nameLabel": "岗位名称",
@@ -52,7 +49,12 @@
     "apply.title": "发送简历，加入恐龙岛大家庭",
     "apply.desc": "邮件标题格式：主播应聘 - 姓名",
     "apply.btn": "发送简历到 talent@dinoraid.com",
-    "apply.back": "返回游戏介绍"
+    "apply.back": "返回游戏介绍",
+    "about.caseTitle": "优秀主播案例 · 游戏排行榜第 1 名",
+    "about.case1.name": "Heni Đảo Khủng Long",
+    "about.case1.desc": "人气直播第 1 名 · 3.0M 点赞",
+    "about.case2.name": "Zio Main Game",
+    "about.case2.desc": "游戏榜第 1 名 · 18.4M 点赞"
   },
   "en": {
     "meta.title": "Anchor Recruitment - Dinosaur Island",
@@ -64,9 +66,6 @@
     "about.label": "01  ABOUT",
     "about.title": "About Us",
     "about.desc": "We are an internet company focused on game promotion and operation, leveraging TikTok, Facebook, YouTube and other social platforms. Our game has been operating stably in the Vietnamese market, collaborating with over ten local game anchors whose live content is well received by users. We are now recruiting full-time TikTok game anchors across Vietnam.",
-    "about.gameLink": "Our game: https://www.dkl.vn/?lang=en",
-    "about.case1": "Featured anchor: @henidaokhunglong",
-    "about.case2": "Featured anchor: @riconsinhton",
     "role.label": "02  ROLE",
     "role.title": "Position",
     "role.nameLabel": "Title",
@@ -107,7 +106,12 @@
     "apply.title": "Send your resume and join the Dinosaur Island family",
     "apply.desc": "Email subject: Anchor Application - Your Name",
     "apply.btn": "Send resume to talent@dinoraid.com",
-    "apply.back": "Back to Game Intro"
+    "apply.back": "Back to Game Intro",
+    "about.caseTitle": "Featured Anchors · Ranked #1 on Game Leaderboard",
+    "about.case1.name": "Heni Đảo Khủng Long",
+    "about.case1.desc": "Top livestream #1 · 3.0M likes",
+    "about.case2.name": "Zio Main Game",
+    "about.case2.desc": "Game chart #1 · 18.4M likes"
   },
   "vi": {
     "meta.title": "Tuyển Dụng Streamer - Đảo Khủng Long",
@@ -119,9 +123,6 @@
     "about.label": "01  ABOUT",
     "about.title": "Về Chúng Tôi",
     "about.desc": "Chúng tôi là doanh nghiệp internet chuyên về quảng bá và vận hành game, khai thác các nền tảng mạng xã hội như TikTok, Facebook, YouTube. Game của chúng tôi đã vận hành ổn định tại thị trường Việt Nam, hợp tác với hơn mưới streamer địa phương, nội dung livestream được ngườ dùng yêu thích. Nay chúng tôi tuyển dụng streamer game TikTok toàn thờ gian trên toàn Việt Nam.",
-    "about.gameLink": "Game của chúng tôi: https://www.dkl.vn/?lang=vi",
-    "about.case1": "Streamer tiêu biểu: @henidaokhunglong",
-    "about.case2": "Streamer tiêu biểu: @riconsinhton",
     "role.label": "02  ROLE",
     "role.title": "Thông Tin Vị Trí",
     "role.nameLabel": "Vị trí",
@@ -162,6 +163,11 @@
     "apply.title": "Gửi CV và gia nhập gia đình Đảo Khủng Long",
     "apply.desc": "Tiêu đề email: Ứng tuyển Streamer - Họ Tên",
     "apply.btn": "Gửi CV đến talent@dinoraid.com",
-    "apply.back": "Quay lại Giới thiệu Game"
+    "apply.back": "Quay lại Giới thiệu Game",
+    "about.caseTitle": "Streamer Tiêu Biểu · Hạng 1 Bảng Xếp Hạng Game",
+    "about.case1.name": "Heni Đảo Khủng Long",
+    "about.case1.desc": "Live nổi bật hạng 1 · 3.0M lượt thích",
+    "about.case2.name": "Zio Main Game",
+    "about.case2.desc": "Bảng xếp hạng game hạng 1 · 18.4M lượt thích"
   }
 }
