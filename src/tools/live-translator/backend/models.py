@@ -1,0 +1,228 @@
+# -*- coding: utf-8 -*-
+"""SQLite 数据层：连接管理 + 表结构 + 数据访问函数。
+
+表关系：
+- users        昵称账号（escort=陪玩 / commander=指挥），token 即身份凭证
+- applications 申请收件箱事实源；审批与 users.status 同事务更新
+- rooms        口令房间（口令仅存 SHA-256）
+- messages     房间翻译记录（直播结束后留存，管理员可回看）
+"""
+import os
+import sqlite3
+import threading
+
+import config
+
+_local = threading.local()
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    nickname      TEXT NOT NULL UNIQUE,
+    role          TEXT NOT NULL CHECK(role IN ('escort','commander')),
+    status        TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+    token         TEXT NOT NULL UNIQUE,
+    reviewer_ref  TEXT,
+    reject_reason TEXT,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    decided_at    TEXT
+);
+CREATE TABLE IF NOT EXISTS applications (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    applicant_id INTEGER NOT NULL REFERENCES users(id),
+    apply_role   TEXT NOT NULL CHECK(apply_role IN ('escort','commander')),
+    reviewer_ref TEXT NOT NULL,               -- 指挥 user id 字符串，或 'admin'
+    status       TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+    note         TEXT,
+    reject_reason TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    decided_at   TEXT,
+    decided_by   TEXT
+);
+CREATE TABLE IF NOT EXISTS rooms (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    passphrase_hash TEXT NOT NULL UNIQUE,
+    name            TEXT NOT NULL,
+    creator_id      INTEGER REFERENCES users(id),
+    created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id      INTEGER NOT NULL REFERENCES rooms(id),
+    user_id      INTEGER,
+    user_nickname TEXT NOT NULL,
+    source_text  TEXT NOT NULL,
+    tone         TEXT NOT NULL DEFAULT 'friendly',
+    target_lang  TEXT NOT NULL,
+    result_text  TEXT NOT NULL,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
+"""
+
+
+def get_db():
+    """每线程一个连接，开启 WAL 与外键。"""
+    conn = getattr(_local, 'conn', None)
+    if conn is None:
+        os.makedirs(config.DATA_DIR, exist_ok=True)
+        conn = sqlite3.connect(config.DB_PATH, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA foreign_keys=ON')
+        _local.conn = conn
+    return conn
+
+
+def init_db():
+    conn = get_db()
+    conn.executescript(SCHEMA)
+    conn.commit()
+
+
+def q(sql, args=(), one=False):
+    cur = get_db().execute(sql, args)
+    rows = cur.fetchall()
+    cur.close()
+    return (rows[0] if rows else None) if one else rows
+
+
+def execute(sql, args=()):
+    conn = get_db()
+    cur = conn.execute(sql, args)
+    conn.commit()
+    last_id = cur.lastrowid
+    cur.close()
+    return last_id
+
+
+# ---------- users ----------
+
+def create_user(nickname, role, token, reviewer_ref):
+    uid = execute(
+        'INSERT INTO users(nickname, role, token, reviewer_ref) VALUES(?,?,?,?)',
+        (nickname, role, token, reviewer_ref))
+    return uid
+
+
+def get_user_by_token(token):
+    return q('SELECT * FROM users WHERE token = ?', (token,), one=True)
+
+
+def get_user_by_nickname(nickname):
+    return q('SELECT * FROM users WHERE nickname = ?', (nickname,), one=True)
+
+
+def get_user_by_id(uid):
+    return q('SELECT * FROM users WHERE id = ?', (uid,), one=True)
+
+
+def set_user_status(uid, status, reject_reason=None):
+    execute(
+        "UPDATE users SET status = ?, reject_reason = ?, decided_at = datetime('now','localtime') WHERE id = ?",
+        (status, reject_reason, uid))
+
+
+def list_commanders():
+    return q("SELECT id, nickname FROM users WHERE role = 'commander' AND status = 'approved' ORDER BY nickname")
+
+
+# ---------- applications ----------
+
+def create_application(applicant_id, apply_role, reviewer_ref, note=None):
+    return execute(
+        'INSERT INTO applications(applicant_id, apply_role, reviewer_ref, note) VALUES(?,?,?,?)',
+        (applicant_id, apply_role, reviewer_ref, note))
+
+
+def get_application(aid):
+    return q('SELECT * FROM applications WHERE id = ?', (aid,), one=True)
+
+
+def list_pending_applications(reviewer_ref=None, limit=100):
+    if reviewer_ref is None:  # admin 看全部
+        return q(
+            'SELECT * FROM applications WHERE status = ? ORDER BY created_at ASC LIMIT ?',
+            ('pending', limit))
+    return q(
+        'SELECT * FROM applications WHERE status = ? AND reviewer_ref = ? ORDER BY created_at ASC LIMIT ?',
+        ('pending', reviewer_ref, limit))
+
+
+def count_pending(reviewer_ref=None):
+    if reviewer_ref is None:
+        row = q('SELECT COUNT(*) c FROM applications WHERE status = ?', ('pending',), one=True)
+    else:
+        row = q('SELECT COUNT(*) c FROM applications WHERE status = ? AND reviewer_ref = ?',
+                ('pending', reviewer_ref), one=True)
+    return row['c'] if row else 0
+
+
+def decide_application(aid, action, decided_by, reject_reason=None):
+    """审批：applications 与 users.status 同一事务更新。"""
+    status = 'approved' if action == 'approve' else 'rejected'
+    conn = get_db()
+    try:
+        conn.execute(
+            "UPDATE applications SET status = ?, decided_by = ?, reject_reason = ?, "
+            "decided_at = datetime('now','localtime') WHERE id = ? AND status = 'pending'",
+            (status, decided_by, reject_reason if action == 'reject' else None, aid))
+        app = conn.execute('SELECT * FROM applications WHERE id = ?', (aid,)).fetchone()
+        if app and app['status'] == status:
+            conn.execute(
+                "UPDATE users SET status = ?, reject_reason = ?, "
+                "decided_at = datetime('now','localtime') WHERE id = ?",
+                (status, reject_reason if action == 'reject' else None, app['applicant_id']))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
+# ---------- rooms ----------
+
+def find_room_by_passphrase_hash(phash):
+    return q('SELECT * FROM rooms WHERE passphrase_hash = ?', (phash,), one=True)
+
+
+def create_room(phash, name, creator_id):
+    return execute(
+        'INSERT INTO rooms(passphrase_hash, name, creator_id) VALUES(?,?,?)',
+        (phash, name, creator_id))
+
+
+def get_room(rid):
+    return q('SELECT * FROM rooms WHERE id = ?', (rid,), one=True)
+
+
+def list_rooms(limit=200):
+    return q(
+        'SELECT r.*, (SELECT COUNT(*) FROM messages m WHERE m.room_id = r.id) AS message_count '
+        'FROM rooms r ORDER BY r.created_at DESC LIMIT ?', (limit,))
+
+
+# ---------- messages ----------
+
+def add_message(room_id, user_id, user_nickname, source_text, tone, target_lang, result_text):
+    return execute(
+        'INSERT INTO messages(room_id, user_id, user_nickname, source_text, tone, target_lang, result_text) '
+        'VALUES(?,?,?,?,?,?,?)',
+        (room_id, user_id, user_nickname, source_text, tone, target_lang, result_text))
+
+
+def list_messages_since(room_id, since=None, limit=500):
+    """增量拉取：since 为 ISO 时间字符串；空则返回最近 limit 条。"""
+    if since:
+        rows = q(
+            'SELECT * FROM messages WHERE room_id = ? AND created_at > ? ORDER BY created_at ASC, id ASC LIMIT ?',
+            (room_id, since, limit))
+        if rows:
+            return rows
+    return q('SELECT * FROM messages WHERE room_id = ? ORDER BY created_at DESC, id DESC LIMIT ?',
+             (room_id, limit))[::-1]
+
+
+def list_room_messages(rid, limit=500):
+    return q('SELECT * FROM messages WHERE room_id = ? ORDER BY created_at ASC, id ASC LIMIT ?',
+             (rid, limit))

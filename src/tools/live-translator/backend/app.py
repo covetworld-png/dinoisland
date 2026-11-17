@@ -1,0 +1,362 @@
+# -*- coding: utf-8 -*-
+"""004-16 直播翻译台后端入口：REST API + 静态前端（同源，无 CORS）。
+
+启动：gunicorn -w 2 -b 127.0.0.1:8016 app:app
+本地调试：python app.py（FLASK 自带 5000 端口）
+"""
+import hashlib
+import os
+import time
+
+from flask import Flask, jsonify, request, send_from_directory
+
+import auth
+import config
+import models
+import translate
+
+BASE_DIR = config.BASE_DIR
+FRONTEND_DIR = os.path.join(os.path.dirname(BASE_DIR), 'frontend')
+
+app = Flask(__name__, static_folder=None)
+
+# 简单翻译限流：每 token 2 秒 1 次
+_last_translate = {}
+
+
+# ---------- 工具 ----------
+
+def err(msg, code=400):
+    return jsonify({'error': msg}), code
+
+
+def ok(**payload):
+    return jsonify(payload)
+
+
+def require_user():
+    """从 ?token= 或 Authorization 取用户，未通过审批返回 (None, response)。"""
+    token = request.args.get('token') or ''
+    if not token and request.is_json:
+        token = request.json.get('token') or ''
+    if not token:
+        token = request.headers.get('Authorization', '').replace('Bearer ', '')
+    if not token:
+        return None, err('缺少 token', 401)
+    user = models.get_user_by_token(token)
+    if not user:
+        return None, err('身份无效，请重新注册', 401)
+    if user['status'] != 'approved':
+        return None, err(f'账号状态为 {user["status"]}，未通过审批', 403)
+    return user, None
+
+
+def require_admin():
+    token = (request.args.get('token') or
+             (request.json.get('token') if request.is_json else None) or
+             request.headers.get('Authorization', '').replace('Bearer ', ''))
+    username = auth.verify_admin_token(token)
+    if not username:
+        return None, err('管理员未登录或登录过期', 401)
+    return username, None
+
+
+def user_payload(user):
+    return {
+        'id': user['id'],
+        'nickname': user['nickname'],
+        'role': user['role'],
+        'status': user['status'],
+        'reject_reason': user['reject_reason'],
+    }
+
+
+# ---------- 静态前端 ----------
+
+@app.route('/')
+def index():
+    return send_from_directory(FRONTEND_DIR, 'index.html')
+
+
+@app.route('/<path:path>')
+def static_proxy(path):
+    return send_from_directory(FRONTEND_DIR, path)
+
+
+# ---------- 身份 ----------
+
+@app.route('/api/register', methods=['POST'])
+def register():
+    data = request.json or {}
+    nickname = (data.get('nickname') or '').strip()
+    role = data.get('role')
+    token = data.get('token')  # 驳回后重新申请时携带
+    commander_id = data.get('commander_id')
+    note = (data.get('note') or '').strip() or None
+
+    if not (1 <= len(nickname) <= 20):
+        return err('昵称长度需 1-20 字')
+    if role not in ('escort', 'commander'):
+        return err('申请角色无效')
+
+    reviewer_ref = 'admin'
+    if role == 'escort':
+        commander = models.get_user_by_id(int(commander_id)) if commander_id else None
+        if not commander or commander['role'] != 'commander' or commander['status'] != 'approved':
+            return err('请选择一位已通过审批的指挥')
+        reviewer_ref = str(commander['id'])
+
+    existing = models.get_user_by_nickname(nickname)
+    if existing:
+        # 仅允许：本人持 token 且被驳回 → 重新申请
+        if token and token == existing['token'] and existing['status'] == 'rejected':
+            models.set_user_status(existing['id'], 'pending')
+            models.execute(
+                'UPDATE users SET reviewer_ref = ?, reject_reason = NULL WHERE id = ?',
+                (reviewer_ref, existing['id']))
+            models.create_application(existing['id'], role, reviewer_ref, note)
+            return ok(token=existing['token'], status='pending',
+                      message='已重新提交申请，等待审批')
+        return err('该昵称已被占用', 409)
+
+    token = auth.gen_user_token()
+    uid = models.create_user(nickname, role, token, reviewer_ref)
+    models.create_application(uid, role, reviewer_ref, note)
+    return ok(token=token, status='pending', message='申请已提交，等待审批')
+
+
+@app.route('/api/me')
+def me():
+    token = request.args.get('token') or ''
+    user = models.get_user_by_token(token)
+    if user:
+        return ok(user=user_payload(user))
+    admin = auth.verify_admin_token(token)
+    if admin:
+        return ok(user={'role': 'admin', 'nickname': config.ADMIN_USERNAME, 'status': 'approved'})
+    return err('身份无效', 401)
+
+
+@app.route('/api/commanders')
+def commanders():
+    rows = models.list_commanders()
+    return ok(commanders=[{'id': r['id'], 'nickname': r['nickname']} for r in rows])
+
+
+# ---------- 审批收件箱（指挥与管理员共用） ----------
+
+def _reviewer_ref_for(user=None, admin=None):
+    """返回 None 表示 admin（看全部），否则返回指挥 id 字符串。"""
+    if admin:
+        return None
+    return str(user['id'])
+
+
+@app.route('/api/applications/pending-count')
+def pending_count():
+    token = request.args.get('token') or ''
+    user = models.get_user_by_token(token)
+    if user and user['status'] == 'approved' and user['role'] == 'commander':
+        return ok(count=models.count_pending(str(user['id'])))
+    if auth.verify_admin_token(token):
+        return ok(count=models.count_pending(None))
+    return ok(count=0)
+
+
+@app.route('/api/applications')
+def applications():
+    token = request.args.get('token') or ''
+    user = models.get_user_by_token(token)
+    admin = auth.verify_admin_token(token)
+    if not user and not admin:
+        return err('未登录', 401)
+    if user and not (user['status'] == 'approved' and user['role'] == 'commander'):
+        return err('仅指挥或管理员可查看收件箱', 403)
+    rows = models.list_pending_applications(_reviewer_ref_for(user, admin))
+    result = []
+    for r in rows:
+        applicant = models.get_user_by_id(r['applicant_id'])
+        result.append({
+            'id': r['id'],
+            'nickname': applicant['nickname'] if applicant else '?',
+            'apply_role': r['apply_role'],
+            'note': r['note'],
+            'created_at': r['created_at'],
+        })
+    return ok(applications=result)
+
+
+@app.route('/api/applications/<int:aid>/decide', methods=['POST'])
+def decide(aid):
+    data = request.json or {}
+    token = data.get('token') or ''
+    action = data.get('action')
+    reason = (data.get('reason') or '').strip() or None
+    if action not in ('approve', 'reject'):
+        return err('action 必须为 approve 或 reject')
+    if action == 'reject' and not reason:
+        return err('驳回必须填写原因')
+
+    user = models.get_user_by_token(token)
+    admin = auth.verify_admin_token(token)
+    if not user and not admin:
+        return err('未登录', 401)
+    if user and not (user['status'] == 'approved' and user['role'] == 'commander'):
+        return err('仅指挥或管理员可审批', 403)
+
+    app_row = models.get_application(aid)
+    if not app_row or app_row['status'] != 'pending':
+        return err('该申请不存在或已处理', 404)
+    if admin:
+        if app_row['reviewer_ref'] != 'admin':
+            return err('该申请不属于管理员审批范围', 403)
+        decided_by = f"admin:{config.ADMIN_USERNAME}"
+    else:
+        if app_row['reviewer_ref'] != str(user['id']):
+            return err('该申请不属于你审批', 403)
+        decided_by = f"commander:{user['nickname']}"
+
+    models.decide_application(aid, action, decided_by, reason)
+    return ok(message='已通过' if action == 'approve' else '已驳回')
+
+
+# ---------- 管理员 ----------
+
+@app.route('/api/admin/login', methods=['POST'])
+def admin_login():
+    data = request.json or {}
+    token = auth.verify_admin_login((data.get('username') or '').strip(),
+                                    data.get('password') or '')
+    if not token:
+        return err('账号或密码错误', 401)
+    return ok(admin_token=token, username=config.ADMIN_USERNAME)
+
+
+@app.route('/api/admin/rooms')
+def admin_rooms():
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    rows = models.list_rooms()
+    return ok(rooms=[{
+        'id': r['id'], 'name': r['name'], 'created_at': r['created_at'],
+        'message_count': r['message_count'],
+    } for r in rows])
+
+
+@app.route('/api/admin/rooms/<int:rid>/messages')
+def admin_room_messages(rid):
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    rows = models.list_room_messages(rid, limit=1000)
+    return ok(messages=[_msg_payload(r) for r in rows])
+
+
+# ---------- 房间 ----------
+
+def _msg_payload(r):
+    return {
+        'id': r['id'],
+        'user_nickname': r['user_nickname'],
+        'source_text': r['source_text'],
+        'tone': r['tone'],
+        'target_lang': r['target_lang'],
+        'result_text': r['result_text'],
+        'created_at': r['created_at'],
+    }
+
+
+@app.route('/api/rooms/join', methods=['POST'])
+def room_join():
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    data = request.json or {}
+    passphrase = (data.get('passphrase') or '').strip()
+    if len(passphrase) < 4:
+        return err('口令至少 4 位')
+    phash = hashlib.sha256(passphrase.encode()).hexdigest()
+    room = models.find_room_by_passphrase_hash(phash)
+    if not room:
+        rid = models.create_room(phash, f"房间-{phash[:6]}", user['id'])
+        room = models.get_room(rid)
+    return ok(room_id=room['id'], room_name=room['name'])
+
+
+@app.route('/api/rooms/<int:rid>/messages')
+def room_messages(rid):
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    if not models.get_room(rid):
+        return err('房间不存在', 404)
+    since = request.args.get('since') or None
+    rows = models.list_messages_since(rid, since)
+    return ok(messages=[_msg_payload(r) for r in rows])
+
+
+@app.route('/api/rooms/<int:rid>/messages', methods=['POST'])
+def room_add_message(rid):
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    if not models.get_room(rid):
+        return err('房间不存在', 404)
+    data = request.json or {}
+    source_text = (data.get('source_text') or '').strip()
+    result_text = (data.get('result_text') or '').strip()
+    tone = data.get('tone') or 'friendly'
+    target_lang = data.get('target_lang') or ''
+    if not source_text or not result_text:
+        return err('内容不能为空')
+    if target_lang not in translate.LANGS or tone not in translate.TONES:
+        return err('语言或语气无效')
+    mid = models.add_message(rid, user['id'], user['nickname'], source_text,
+                             tone, target_lang, result_text)
+    row = q_one_message(mid)
+    return ok(message=_msg_payload(row))
+
+
+def q_one_message(mid):
+    return models.q('SELECT * FROM messages WHERE id = ?', (mid,), one=True)
+
+
+# ---------- 翻译 ----------
+
+@app.route('/api/translate', methods=['POST'])
+def do_translate():
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    data = request.json or {}
+    text = (data.get('text') or '').strip()
+    target_lang = data.get('target_lang') or ''
+    tone = data.get('tone') or 'friendly'
+    if not text:
+        return err('请输入要翻译的内容')
+    if len(text) > 1000:
+        return err('内容过长（限 1000 字）')
+    if target_lang not in translate.LANGS:
+        return err('不支持的目标语言')
+    if tone not in translate.TONES:
+        return err('不支持的语气')
+
+    # 限流：每 token 2 秒 1 次
+    now = time.time()
+    last = _last_translate.get(user['token'], 0)
+    if now - last < 2:
+        return err('翻译太频繁，请稍候', 429)
+    _last_translate[user['token']] = now
+
+    result, error = translate.translate(text, target_lang, tone)
+    if error:
+        return err(error, 502)
+    return ok(result=result, target_lang=target_lang, tone=tone)
+
+
+if __name__ == '__main__':
+    models.init_db()
+    app.run(host='127.0.0.1', port=8016, debug=config.DEBUG)
+else:
+    models.init_db()

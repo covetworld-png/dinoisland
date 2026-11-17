@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>直播翻译台 · 指挥/陪玩</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- 顶部导航栏 -->
+<header id="topbar" class="hidden">
+  <div class="tb-left">
+    <span class="logo">🎙️ 直播翻译台</span>
+    <span id="tb-user" class="tb-user"></span>
+  </div>
+  <div class="tb-right">
+    <span id="tb-room" class="tb-room hidden"></span>
+    <button id="btn-inbox" class="tb-btn hidden" title="审批收件箱">🔔<span id="inbox-badge" class="badge hidden">0</span></button>
+    <button id="btn-history" class="tb-btn" title="个人翻译历史">🕘</button>
+    <button id="btn-admin" class="tb-btn hidden" title="管理面板">⚙️</button>
+    <button id="btn-switch-room" class="tb-btn hidden" title="切换房间">🚪</button>
+    <button id="btn-logout" class="tb-btn" title="退出身份">⏏️</button>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- 注册 / 申请 -->
+  <section id="view-auth" class="card hidden">
+    <h1>申请使用资格</h1>
+    <p class="muted">昵称需审批通过后才能使用。陪玩由指挥审批，指挥由管理员审批。</p>
+    <label>昵称（1-20 字）</label>
+    <input id="reg-nickname" maxlength="20" placeholder="例如：小龙">
+    <label>申请角色</label>
+    <div class="role-row">
+      <label class="role-opt"><input type="radio" name="role" value="escort" checked> 陪玩</label>
+      <label class="role-opt"><input type="radio" name="role" value="commander"> 指挥</label>
+    </div>
+    <div id="reg-commander-wrap">
+      <label>选择审批你的指挥</label>
+      <select id="reg-commander"></select>
+    </div>
+    <label>备注（可选）</label>
+    <input id="reg-note" maxlength="50" placeholder="给审批人看的说明">
+    <button id="btn-register" class="primary">提交申请</button>
+    <details class="restore">
+      <summary>已注册过？用身份令牌恢复</summary>
+      <input id="restore-token" placeholder="粘贴身份令牌">
+      <button id="btn-restore">恢复</button>
+    </details>
+    <details class="restore">
+      <summary>管理员登录</summary>
+      <input id="adm-user" placeholder="账号">
+      <input id="adm-pass" type="password" placeholder="密码">
+      <button id="btn-admin-login">登录</button>
+    </details>
+  </section>
+
+  <!-- 等待审批 -->
+  <section id="view-pending" class="card hidden">
+    <h1>⏳ 等待审批</h1>
+    <p>昵称：<b id="pending-nickname"></b></p>
+    <p id="pending-status" class="muted">状态轮询中，通过后自动进入……</p>
+    <p id="pending-reason" class="error hidden"></p>
+    <button id="btn-reapply" class="hidden">重新申请</button>
+    <button id="btn-pending-logout">退出身份</button>
+  </section>
+
+  <!-- 口令入房 -->
+  <section id="view-room" class="card hidden">
+    <h1>进入直播房间</h1>
+    <p class="muted">输入本场直播口令。同一口令进入同一房间，历史记录全员共享。</p>
+    <input id="room-pass" maxlength="32" placeholder="直播口令（至少 4 位）">
+    <button id="btn-join-room" class="primary">进入 / 创建房间</button>
+  </section>
+
+  <!-- 翻译主界面 -->
+  <section id="view-main" class="hidden">
+    <div class="translate-panel">
+      <div class="t-row">
+        <select id="t-lang" title="目标语言">
+          <option value="vi">🇻🇳 越南语</option>
+          <option value="id">🇮🇩 印尼语</option>
+          <option value="th">🇹🇭 泰语</option>
+          <option value="pt">🇵🇹 葡萄牙语</option>
+          <option value="es">🇪🇸 西班牙语</option>
+          <option value="ms">🇲🇾 马来西亚语</option>
+        </select>
+        <select id="t-tone" title="语气">
+          <option value="polite">🙏 礼貌</option>
+          <option value="friendly" selected>😊 亲切</option>
+          <option value="lively">🔥 活泼</option>
+        </select>
+        <button id="btn-translate" class="primary">翻译并复制</button>
+      </div>
+      <textarea id="t-input" rows="3" maxlength="1000" placeholder="输入中文，回车+Ctrl 发送…"></textarea>
+      <div id="t-result-wrap" class="hidden">
+        <div id="t-result" class="t-result"></div>
+        <button id="btn-copy" class="small">📋 复制</button>
+      </div>
+    </div>
+    <div class="room-panel">
+      <h2>房间共享记录 <span id="room-poll-status" class="muted small-text"></span></h2>
+      <div id="room-messages" class="msg-list"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 收件箱弹层 -->
+<div id="overlay-inbox" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head"><h2>📨 审批收件箱</h2><button class="close" data-close="overlay-inbox">✕</button></div>
+    <div id="inbox-list" class="panel-body"></div>
+  </div>
+</div>
+
+<!-- 管理面板弹层 -->
+<div id="overlay-admin" class="overlay hidden">
+  <div class="panel panel-wide">
+    <div class="panel-head"><h2>⚙️ 管理面板</h2><button class="close" data-close="overlay-admin">✕</button></div>
+    <div id="admin-login-wrap" class="panel-body">
+      <input id="admin-username" placeholder="管理员账号">
+      <input id="admin-password" type="password" placeholder="密码">
+      <button id="btn-admin-do-login" class="primary">登录</button>
+    </div>
+    <div id="admin-main" class="panel-body hidden">
+      <div class="admin-tabs">
+        <button class="tab active" data-tab="rooms">房间记录</button>
+        <button class="tab" data-tab="apps">申请收件箱 <span id="admin-app-badge" class="badge hidden">0</span></button>
+      </div>
+      <div id="admin-tab-rooms" class="admin-tab-page">
+        <div id="admin-rooms"></div>
+        <div id="admin-room-msgs" class="msg-list hidden"></div>
+      </div>
+      <div id="admin-tab-apps" class="admin-tab-page hidden"><div id="admin-apps"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 个人历史弹层 -->
+<div id="overlay-history" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head"><h2>🕘 我的翻译历史（本机）</h2><button class="close" data-close="overlay-history">✕</button></div>
+    <div id="history-list" class="panel-body msg-list"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

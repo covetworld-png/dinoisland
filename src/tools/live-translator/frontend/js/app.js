@@ -1,0 +1,580 @@
+/* 004-16 直播翻译台前端逻辑（单页，无构建）
+ * 状态：localStorage lt_token(身份) / lt_room(房间) / lt_history(个人历史) / lt_admin(管理员token)
+ */
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var LS_TOKEN = 'lt_token', LS_ROOM = 'lt_room', LS_HISTORY = 'lt_history', LS_ADMIN = 'lt_admin';
+  var LANG_NAMES = { vi: '越南语', id: '印尼语', th: '泰语', pt: '葡萄牙语', es: '西班牙语', ms: '马来西亚语' };
+  var TONE_NAMES = { polite: '礼貌', friendly: '亲切', lively: '活泼' };
+  var ROLE_NAMES = { escort: '陪玩', commander: '指挥', admin: '管理员' };
+
+  var state = {
+    token: localStorage.getItem(LS_TOKEN) || '',
+    user: null,
+    room: JSON.parse(localStorage.getItem(LS_ROOM) || 'null'),
+    adminToken: localStorage.getItem(LS_ADMIN) || '',
+    lastSince: '',
+    msgTimers: [],
+    lastResult: ''
+  };
+
+  /* ---------- 基础工具 ---------- */
+
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = { 'Content-Type': 'application/json' };
+    if (opts.body) opts.body = JSON.stringify(opts.body);
+    return fetch(path, opts).then(function (r) {
+      return r.json().then(function (data) {
+        if (!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
+        return data;
+      });
+    });
+  }
+
+  function toast(msg, isError) {
+    var el = document.createElement('div');
+    el.className = 'toast' + (isError ? ' error' : '');
+    el.textContent = msg;
+    $('toasts').appendChild(el);
+    setTimeout(function () { el.remove(); }, 2600);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy') ? resolve() : reject(new Error('copy failed')); }
+      catch (e) { reject(e); }
+      ta.remove();
+    });
+  }
+
+  function esc(s) {
+    var d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+
+  function clearTimers() {
+    state.msgTimers.forEach(clearInterval);
+    state.msgTimers = [];
+  }
+  function every(fn, ms) { state.msgTimers.push(setInterval(fn, ms)); }
+
+  /* ---------- 视图切换 ---------- */
+
+  var VIEWS = ['view-auth', 'view-pending', 'view-room', 'view-main'];
+  function show(view) {
+    VIEWS.forEach(function (v) { $(v).classList.toggle('hidden', v !== view); });
+    $('topbar').classList.toggle('hidden', view === 'view-auth');
+  }
+
+  function renderTopbar() {
+    if (!state.user) return;
+    var u = state.user;
+    $('tb-user').innerHTML = esc(u.nickname) +
+      '<span class="role-tag role-' + u.role + '">' + (ROLE_NAMES[u.role] || u.role) + '</span>';
+    var canReview = (u.role === 'commander' && u.status === 'approved') || u.role === 'admin';
+    $('btn-inbox').classList.toggle('hidden', !canReview);
+    $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
+    if (state.room && u.status === 'approved') {
+      $('tb-room').textContent = '🏠 ' + state.room.name;
+      $('tb-room').classList.remove('hidden');
+      $('btn-switch-room').classList.remove('hidden');
+    } else {
+      $('tb-room').classList.add('hidden');
+      $('btn-switch-room').classList.add('hidden');
+    }
+  }
+
+  /* ---------- 身份流程 ---------- */
+
+  function boot() {
+    clearTimers();
+    if (!state.token) { show('view-auth'); loadCommanders(); return; }
+    api('/api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
+      state.user = d.user;
+      if (d.user.status === 'approved') {
+        renderTopbar();
+        if (state.room) { enterMain(); } else { show('view-room'); }
+      } else {
+        showPending();
+        every(pollMe, 8000);
+      }
+    }).catch(function () {
+      localStorage.removeItem(LS_TOKEN);
+      state.token = '';
+      show('view-auth');
+      loadCommanders();
+    });
+  }
+
+  function pollMe() {
+    api('/api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
+      state.user = d.user;
+      if (d.user.status === 'approved') {
+        toast('✅ 审批已通过，可以开始使用了');
+        boot();
+      } else if (d.user.status === 'rejected') {
+        showPending();
+      }
+    }).catch(function () { /* 网络波动忽略 */ });
+  }
+
+  function showPending() {
+    show('view-pending');
+    $('pending-nickname').textContent = state.user ? state.user.nickname : '';
+    var rejected = state.user && state.user.status === 'rejected';
+    $('pending-status').textContent = rejected ? '申请被驳回' : '状态轮询中，通过后自动进入……';
+    $('pending-reason').classList.toggle('hidden', !rejected || !state.user.reject_reason);
+    if (rejected) $('pending-reason').textContent = '驳回原因：' + state.user.reject_reason;
+    $('btn-reapply').classList.toggle('hidden', !rejected);
+  }
+
+  function loadCommanders() {
+    api('/api/commanders').then(function (d) {
+      var sel = $('reg-commander');
+      sel.innerHTML = d.commanders.map(function (c) {
+        return '<option value="' + c.id + '">' + esc(c.nickname) + '</option>';
+      }).join('') || '<option value="">（暂无已通过审批的指挥）</option>';
+    }).catch(function () {});
+  }
+
+  function toggleCommanderSelect() {
+    var role = document.querySelector('input[name=role]:checked').value;
+    $('reg-commander-wrap').classList.toggle('hidden', role !== 'escort');
+  }
+
+  /* ---------- 房间 ---------- */
+
+  function joinRoom() {
+    var pass = $('room-pass').value.trim();
+    if (pass.length < 4) { toast('口令至少 4 位', true); return; }
+    api('/api/rooms/join', {
+      method: 'POST',
+      body: { token: state.token, passphrase: pass }
+    }).then(function (d) {
+      state.room = { room_id: d.room_id, name: d.room_name };
+      localStorage.setItem(LS_ROOM, JSON.stringify(state.room));
+      state.lastSince = '';
+      renderTopbar();
+      enterMain();
+      toast('已进入 ' + d.room_name);
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function enterMain() {
+    show('view-main');
+    $('room-messages').innerHTML = '';
+    pollMessages();                       // 立即拉一次
+    every(pollMessages, 2000);            // 房间共享历史 2s 轮询
+    every(pollBadge, 15000);              // 收件箱角标 15s
+    pollBadge();
+  }
+
+  function leaveRoom() {
+    state.room = null;
+    localStorage.removeItem(LS_ROOM);
+    clearTimers();
+    renderTopbar();
+    show('view-room');
+  }
+
+  /* ---------- 房间消息 ---------- */
+
+  function pollMessages() {
+    if (!state.room) return;
+    var url = '/api/rooms/' + state.room.room_id + '/messages?token=' +
+      encodeURIComponent(state.token) + '&since=' + encodeURIComponent(state.lastSince);
+    api(url).then(function (d) {
+      $('room-poll-status').textContent = '· 实时同步中';
+      d.messages.forEach(appendMessage);
+      if (d.messages.length) {
+        state.lastSince = d.messages[d.messages.length - 1].created_at;
+      }
+    }).catch(function () {
+      $('room-poll-status').textContent = '· 同步中断，重试中';
+    });
+  }
+
+  function appendMessage(m) {
+    var list = $('room-messages');
+    if (list.querySelector('[data-mid="' + m.id + '"]')) return;
+    var own = state.user && m.user_nickname === state.user.nickname;
+    var div = document.createElement('div');
+    div.className = 'msg' + (own ? ' own' : '');
+    div.dataset.mid = m.id;
+    div.innerHTML =
+      '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
+      '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
+      '<span class="msg-tag">' + esc(TONE_NAMES[m.tone] || m.tone) + '</span>' +
+      '<span>' + esc(m.created_at) + '</span>' +
+      '<button class="msg-copy">复制</button></div>' +
+      '<div class="msg-src">' + esc(m.source_text) + '</div>' +
+      '<div class="msg-result">' + esc(m.result_text) + '</div>';
+    div.querySelector('.msg-copy').addEventListener('click', function () {
+      copyText(m.result_text).then(function () { toast('已复制'); })
+        .catch(function () { toast('复制失败', true); });
+    });
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  /* ---------- 翻译 ---------- */
+
+  function doTranslate() {
+    var text = $('t-input').value.trim();
+    if (!text) { toast('请输入中文内容', true); return; }
+    var btn = $('btn-translate');
+    btn.disabled = true;
+    btn.textContent = '翻译中…';
+    api('/api/translate', {
+      method: 'POST',
+      body: {
+        token: state.token,
+        text: text,
+        target_lang: $('t-lang').value,
+        tone: $('t-tone').value
+      }
+    }).then(function (d) {
+      state.lastResult = d.result;
+      $('t-result').textContent = d.result;
+      $('t-result-wrap').classList.remove('hidden');
+      saveHistory(text, d.result, d.target_lang, d.tone);
+      copyText(d.result).then(function () { toast('✅ 已复制到剪贴板'); })
+        .catch(function () { toast('译文已生成，但自动复制失败，请手动复制', true); });
+      if (state.room) {
+        api('/api/rooms/' + state.room.room_id + '/messages', {
+          method: 'POST',
+          body: {
+            token: state.token,
+            source_text: text, result_text: d.result,
+            tone: d.tone, target_lang: d.target_lang
+          }
+        }).then(function (r) { appendMessage(r.message); })
+          .catch(function (e) { toast('房间记录保存失败：' + e.message, true); });
+      }
+    }).catch(function (e) { toast(e.message, true); })
+      .finally(function () {
+        btn.disabled = false;
+        btn.textContent = '翻译并复制';
+      });
+  }
+
+  /* ---------- 收件箱 ---------- */
+
+  function reviewerToken() {
+    return (state.user && state.user.role === 'admin' && state.adminToken) ? state.adminToken : state.token;
+  }
+
+  function pollBadge() {
+    if (!state.user) return;
+    var canReview = (state.user.role === 'commander' && state.user.status === 'approved') ||
+      state.user.role === 'admin';
+    if (!canReview) return;
+    var token = reviewerToken();
+    if (!token) return;
+    api('/api/applications/pending-count?token=' + encodeURIComponent(token))
+      .then(function (d) {
+        var b = $('inbox-badge');
+        b.textContent = d.count;
+        b.classList.toggle('hidden', !d.count);
+        var ab = $('admin-app-badge');
+        if (ab) { ab.textContent = d.count; ab.classList.toggle('hidden', !d.count); }
+      }).catch(function () {});
+  }
+
+  function openInbox() {
+    $('overlay-inbox').classList.remove('hidden');
+    loadInbox($('inbox-list'), false);
+  }
+
+  function loadInbox(container, isAdminView) {
+    container.innerHTML = '<div class="empty">加载中…</div>';
+    api('/api/applications?token=' + encodeURIComponent(reviewerToken()))
+      .then(function (d) {
+        if (!d.applications.length) {
+          container.innerHTML = '<div class="empty">暂无待审批申请</div>';
+          return;
+        }
+        container.innerHTML = '';
+        d.applications.forEach(function (a) {
+          var div = document.createElement('div');
+          div.className = 'app-item';
+          div.innerHTML =
+            '<div class="app-head"><b>' + esc(a.nickname) + '</b>' +
+            '<span class="muted">申请成为「' + (a.apply_role === 'escort' ? '陪玩' : '指挥') + '」 · ' +
+            esc(a.created_at) + '</span></div>' +
+            (a.note ? '<div class="muted">备注：' + esc(a.note) + '</div>' : '') +
+            '<div class="app-actions">' +
+            '<button class="approve">✔ 通过</button>' +
+            '<button class="reject">✘ 驳回</button></div>';
+          div.querySelector('.approve').addEventListener('click', function () {
+            decideApp(a.id, 'approve', null, container, isAdminView);
+          });
+          div.querySelector('.reject').addEventListener('click', function () {
+            var reason = window.prompt('请输入驳回原因（必填）：');
+            if (reason === null) return;
+            if (!reason.trim()) { toast('驳回必须填写原因', true); return; }
+            decideApp(a.id, 'reject', reason.trim(), container, isAdminView);
+          });
+          container.appendChild(div);
+        });
+      })
+      .catch(function (e) { container.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  function decideApp(id, action, reason, container, isAdminView) {
+    api('/api/applications/' + id + '/decide', {
+      method: 'POST',
+      body: { token: reviewerToken(), action: action, reason: reason }
+    }).then(function () {
+      toast(action === 'approve' ? '已通过' : '已驳回');
+      pollBadge();
+      loadInbox(container, isAdminView);
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  /* ---------- 管理面板 ---------- */
+
+  function openAdmin() {
+    $('overlay-admin').classList.remove('hidden');
+    if (state.adminToken) {
+      $('admin-login-wrap').classList.add('hidden');
+      $('admin-main').classList.remove('hidden');
+      loadAdminRooms();
+      loadInbox($('admin-apps'), true);
+    } else {
+      $('admin-login-wrap').classList.remove('hidden');
+      $('admin-main').classList.add('hidden');
+    }
+  }
+
+  function adminLogin() {
+    api('/api/admin/login', {
+      method: 'POST',
+      body: { username: $('admin-username').value.trim(), password: $('admin-password').value }
+    }).then(function (d) {
+      state.adminToken = d.admin_token;
+      localStorage.setItem(LS_ADMIN, d.admin_token);
+      state.user = { role: 'admin', nickname: d.username, status: 'approved' };
+      toast('管理员登录成功');
+      openAdmin();
+      renderTopbar();
+      pollBadge();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function loadAdminRooms() {
+    var box = $('admin-rooms');
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    api('/api/admin/rooms?token=' + encodeURIComponent(state.adminToken))
+      .then(function (d) {
+        if (!d.rooms.length) { box.innerHTML = '<div class="empty">暂无房间</div>'; return; }
+        box.innerHTML = '';
+        d.rooms.forEach(function (r) {
+          var div = document.createElement('div');
+          div.className = 'room-item';
+          div.innerHTML = '<span>' + esc(r.name) + '</span>' +
+            '<span class="muted">' + esc(r.created_at) + ' · ' + r.message_count + ' 条记录</span>';
+          div.addEventListener('click', function () { loadAdminRoomMsgs(r.id, r.name); });
+          box.appendChild(div);
+        });
+      })
+      .catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  function loadAdminRoomMsgs(rid, name) {
+    $('admin-rooms').classList.add('hidden');
+    var box = $('admin-room-msgs');
+    box.classList.remove('hidden');
+    box.innerHTML = '<button class="back-btn small">← 返回房间列表</button><div class="empty">加载中…</div>';
+    box.querySelector('.back-btn').addEventListener('click', function () {
+      box.classList.add('hidden');
+      $('admin-rooms').classList.remove('hidden');
+    });
+    api('/api/admin/rooms/' + rid + '/messages?token=' + encodeURIComponent(state.adminToken))
+      .then(function (d) {
+        box.querySelector('.empty').remove();
+        if (!d.messages.length) {
+          box.insertAdjacentHTML('beforeend', '<div class="empty">该房间暂无记录</div>');
+          return;
+        }
+        d.messages.forEach(function (m) { appendMsgTo(box, m); });
+      })
+      .catch(function (e) { box.insertAdjacentHTML('beforeend', '<div class="empty">' + esc(e.message) + '</div>'); });
+  }
+
+  function appendMsgTo(container, m) {
+    var div = document.createElement('div');
+    div.className = 'msg';
+    div.innerHTML =
+      '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
+      '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
+      '<span class="msg-tag">' + esc(TONE_NAMES[m.tone] || m.tone) + '</span>' +
+      '<span>' + esc(m.created_at) + '</span></div>' +
+      '<div class="msg-src">' + esc(m.source_text) + '</div>' +
+      '<div class="msg-result">' + esc(m.result_text) + '</div>';
+    container.appendChild(div);
+  }
+
+  /* ---------- 个人历史（本机） ---------- */
+
+  function getHistory() {
+    try { return JSON.parse(localStorage.getItem(LS_HISTORY) || '[]'); }
+    catch (e) { return []; }
+  }
+
+  function saveHistory(src, result, lang, tone) {
+    var h = getHistory();
+    h.unshift({ src: src, result: result, lang: lang, tone: tone, at: new Date().toLocaleString() });
+    localStorage.setItem(LS_HISTORY, JSON.stringify(h.slice(0, 100)));
+  }
+
+  function openHistory() {
+    $('overlay-history').classList.remove('hidden');
+    var box = $('history-list');
+    var h = getHistory();
+    if (!h.length) { box.innerHTML = '<div class="empty">本机暂无翻译记录</div>'; return; }
+    box.innerHTML = '';
+    h.forEach(function (item) {
+      var div = document.createElement('div');
+      div.className = 'msg';
+      div.innerHTML =
+        '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
+        '<span class="msg-tag">' + esc(TONE_NAMES[item.tone] || item.tone) + '</span>' +
+        '<span>' + esc(item.at) + '</span>' +
+        '<button class="msg-copy">复制</button></div>' +
+        '<div class="msg-src">' + esc(item.src) + '</div>' +
+        '<div class="msg-result">' + esc(item.result) + '</div>';
+      div.querySelector('.msg-copy').addEventListener('click', function () {
+        copyText(item.result).then(function () { toast('已复制'); })
+          .catch(function () { toast('复制失败', true); });
+      });
+      box.appendChild(div);
+    });
+  }
+
+  /* ---------- 事件绑定 ---------- */
+
+  function bind() {
+    // 注册
+    document.querySelectorAll('input[name=role]').forEach(function (r) {
+      r.addEventListener('change', toggleCommanderSelect);
+    });
+    $('btn-register').addEventListener('click', function () {
+      var role = document.querySelector('input[name=role]:checked').value;
+      var body = {
+        nickname: $('reg-nickname').value.trim(),
+        role: role,
+        note: $('reg-note').value.trim()
+      };
+      if (role === 'escort') body.commander_id = parseInt($('reg-commander').value, 10) || null;
+      api('/api/register', { method: 'POST', body: body })
+        .then(function (d) {
+          state.token = d.token;
+          localStorage.setItem(LS_TOKEN, d.token);
+          toast('申请已提交');
+          boot();
+        })
+        .catch(function (e) { toast(e.message, true); });
+    });
+    $('btn-restore').addEventListener('click', function () {
+      var t = $('restore-token').value.trim();
+      if (!t) { toast('请粘贴身份令牌', true); return; }
+      state.token = t;
+      localStorage.setItem(LS_TOKEN, t);
+      boot();
+    });
+    $('btn-admin-login').addEventListener('click', function () {
+      api('/api/admin/login', {
+        method: 'POST',
+        body: { username: $('adm-user').value.trim(), password: $('adm-pass').value }
+      }).then(function (d) {
+        state.adminToken = d.admin_token;
+        localStorage.setItem(LS_ADMIN, d.admin_token);
+        state.token = d.admin_token;
+        state.user = { role: 'admin', nickname: d.username, status: 'approved' };
+        renderTopbar();
+        show('view-room');
+        toast('管理员登录成功');
+      }).catch(function (e) { toast(e.message, true); });
+    });
+
+    // 等待审批
+    $('btn-reapply').addEventListener('click', function () {
+      show('view-auth');
+      loadCommanders();
+    });
+    $('btn-pending-logout').addEventListener('click', logout);
+
+    // 房间
+    $('btn-join-room').addEventListener('click', joinRoom);
+    $('room-pass').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') joinRoom();
+    });
+
+    // 翻译
+    $('btn-translate').addEventListener('click', doTranslate);
+    $('t-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doTranslate(); }
+    });
+    $('btn-copy').addEventListener('click', function () {
+      copyText(state.lastResult).then(function () { toast('已复制'); })
+        .catch(function () { toast('复制失败', true); });
+    });
+
+    // 顶栏
+    $('btn-inbox').addEventListener('click', openInbox);
+    $('btn-history').addEventListener('click', openHistory);
+    $('btn-admin').addEventListener('click', openAdmin);
+    $('btn-switch-room').addEventListener('click', leaveRoom);
+    $('btn-logout').addEventListener('click', logout);
+
+    // 弹层关闭
+    document.querySelectorAll('[data-close]').forEach(function (btn) {
+      btn.addEventListener('click', function () { $(btn.dataset.close).classList.add('hidden'); });
+    });
+    document.querySelectorAll('.overlay').forEach(function (ov) {
+      ov.addEventListener('click', function (e) { if (e.target === ov) ov.classList.add('hidden'); });
+    });
+
+    // 管理面板
+    $('btn-admin-do-login').addEventListener('click', adminLogin);
+    document.querySelectorAll('.admin-tabs .tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        document.querySelectorAll('.admin-tabs .tab').forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        $('admin-tab-rooms').classList.toggle('hidden', tab.dataset.tab !== 'rooms');
+        $('admin-tab-apps').classList.toggle('hidden', tab.dataset.tab !== 'apps');
+      });
+    });
+  }
+
+  function logout() {
+    state.token = '';
+    state.user = null;
+    state.room = null;
+    clearTimers();
+    localStorage.removeItem(LS_TOKEN);
+    localStorage.removeItem(LS_ROOM);
+    show('view-auth');
+    loadCommanders();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    bind();
+    toggleCommanderSelect();
+    boot();
+  });
+})();
