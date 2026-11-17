@@ -87,11 +87,7 @@
           <option value="es">🇪🇸 西班牙语</option>
           <option value="ms">🇲🇾 马来西亚语</option>
         </select>
-        <select id="t-tone" title="语气">
-          <option value="polite">🙏 礼貌</option>
-          <option value="friendly" selected>😊 亲切</option>
-          <option value="lively">🔥 活泼</option>
-        </select>
+        <select id="t-tone" title="语气"></select>
         <button id="btn-translate" class="primary">翻译并复制</button>
       </div>
       <textarea id="t-input" rows="3" maxlength="1000" placeholder="输入中文，回车+Ctrl 发送…"></textarea>
@@ -128,12 +124,14 @@
       <div class="admin-tabs">
         <button class="tab active" data-tab="rooms">房间记录</button>
         <button class="tab" data-tab="apps">申请收件箱 <span id="admin-app-badge" class="badge hidden">0</span></button>
+        <button class="tab" data-tab="tones">语气预设</button>
       </div>
       <div id="admin-tab-rooms" class="admin-tab-page">
         <div id="admin-rooms"></div>
         <div id="admin-room-msgs" class="msg-list hidden"></div>
       </div>
       <div id="admin-tab-apps" class="admin-tab-page hidden"><div id="admin-apps"></div></div>
+      <div id="admin-tab-tones" class="admin-tab-page hidden"><div id="admin-tones"></div></div>
     </div>
   </div>
 </div>

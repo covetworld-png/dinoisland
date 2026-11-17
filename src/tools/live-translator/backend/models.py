@@ -57,6 +57,12 @@ CREATE TABLE IF NOT EXISTS messages (
     result_text  TEXT NOT NULL,
     created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+CREATE TABLE IF NOT EXISTS tones (
+    key  TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    desc TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0
+);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
 """
@@ -78,7 +84,19 @@ def get_db():
 def init_db():
     conn = get_db()
     conn.executescript(SCHEMA)
+    # 语气预设种子数据（仅空表时写入；管理员可后续修改）
+    if not conn.execute('SELECT COUNT(*) c FROM tones').fetchone()['c']:
+        for key, name, desc, sort in DEFAULT_TONES:
+            conn.execute('INSERT INTO tones(key, name, desc, sort) VALUES(?,?,?,?)',
+                         (key, name, desc, sort))
     conn.commit()
+
+
+DEFAULT_TONES = [
+    ('polite', '礼貌', '礼貌客气、尊重对方，像对玩家正式致歉或道谢时使用', 1),
+    ('friendly', '亲切', '亲切自然、像朋友聊天，适合日常直播沟通', 2),
+    ('lively', '活泼', '活泼热情、带动气氛，适合喊人组队、感谢打赏', 3),
+]
 
 
 def q(sql, args=(), one=False):
@@ -232,3 +250,17 @@ def list_messages_since(room_id, since=None, limit=500):
 def list_room_messages(rid, limit=500):
     return q('SELECT * FROM messages WHERE room_id = ? ORDER BY created_at ASC, id ASC LIMIT ?',
              (rid, limit))
+
+
+# ---------- tones ----------
+
+def list_tones():
+    return q('SELECT * FROM tones ORDER BY sort, key')
+
+
+def get_tone(key):
+    return q('SELECT * FROM tones WHERE key = ?', (key,), one=True)
+
+
+def update_tone(key, name, desc):
+    execute('UPDATE tones SET name = ?, desc = ? WHERE key = ?', (name, desc, key))

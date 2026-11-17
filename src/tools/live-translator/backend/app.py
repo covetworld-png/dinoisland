@@ -245,6 +245,32 @@ def decide(aid):
     return ok(message=msg)
 
 
+# ---------- 语气预设 ----------
+
+@app.route('/api/tones')
+def tones():
+    rows = models.list_tones()
+    return ok(tones=[{'key': r['key'], 'name': r['name'], 'desc': r['desc']} for r in rows])
+
+
+@app.route('/api/admin/tones/<key>', methods=['PUT'])
+def admin_update_tone(key):
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    if not models.get_tone(key):
+        return err('该语气预设不存在', 404)
+    data = request.json or {}
+    name = (data.get('name') or '').strip()
+    desc = (data.get('desc') or '').strip()
+    if not (1 <= len(name) <= 20):
+        return err('名称长度需 1-20 字')
+    if not (1 <= len(desc) <= 200):
+        return err('描述长度需 1-200 字')
+    models.update_tone(key, name, desc)
+    return ok(message='已保存')
+
+
 # ---------- 管理员 ----------
 
 @app.route('/api/admin/login', methods=['POST'])
@@ -335,7 +361,7 @@ def room_add_message(rid):
     target_lang = data.get('target_lang') or ''
     if not source_text or not result_text:
         return err('内容不能为空')
-    if target_lang not in translate.LANGS or tone not in translate.TONES:
+    if target_lang not in translate.LANGS or tone not in translate.get_tones():
         return err('语言或语气无效')
     mid = models.add_message(rid, user['id'], user['nickname'], source_text,
                              tone, target_lang, result_text)
@@ -364,7 +390,7 @@ def do_translate():
         return err('内容过长（限 1000 字）')
     if target_lang not in translate.LANGS:
         return err('不支持的目标语言')
-    if tone not in translate.TONES:
+    if tone not in translate.get_tones():
         return err('不支持的语气')
 
     # 限流：每 token 2 秒 1 次

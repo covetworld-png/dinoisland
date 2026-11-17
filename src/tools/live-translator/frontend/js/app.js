@@ -7,8 +7,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var LS_TOKEN = 'lt_token', LS_ROOM = 'lt_room', LS_HISTORY = 'lt_history', LS_ADMIN = 'lt_admin';
   var LANG_NAMES = { vi: '越南语', id: '印尼语', th: '泰语', pt: '葡萄牙语', es: '西班牙语', ms: '马来西亚语' };
-  var TONE_NAMES = { polite: '礼貌', friendly: '亲切', lively: '活泼' };
   var ROLE_NAMES = { escort: '陪玩', commander: '指挥', admin: '管理员' };
+  var tonesMap = { polite: '礼貌', friendly: '亲切', lively: '活泼' };  // 启动后由 /api/tones 刷新
 
   var state = {
     token: localStorage.getItem(LS_TOKEN) || '',
@@ -19,6 +19,18 @@
     msgTimers: [],
     lastResult: ''
   };
+
+  function loadTones() {
+    return api('api/tones').then(function (d) {
+      var sel = $('t-tone');
+      var current = sel.value;
+      sel.innerHTML = d.tones.map(function (t) {
+        tonesMap[t.key] = t.name;
+        return '<option value="' + t.key + '">' + esc(t.name) + '</option>';
+      }).join('');
+      if (current && tonesMap[current]) sel.value = current;
+    }).catch(function () {});
+  }
 
   /* ---------- 基础工具 ---------- */
 
@@ -217,7 +229,7 @@
     div.innerHTML =
       '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
-      '<span class="msg-tag">' + esc(TONE_NAMES[m.tone] || m.tone) + '</span>' +
+      '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">复制</button></div>' +
       '<div class="msg-src">' + esc(m.source_text) + '</div>' +
@@ -425,11 +437,42 @@
     div.innerHTML =
       '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
-      '<span class="msg-tag">' + esc(TONE_NAMES[m.tone] || m.tone) + '</span>' +
+      '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
       '<span>' + esc(m.created_at) + '</span></div>' +
       '<div class="msg-src">' + esc(m.source_text) + '</div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>';
     container.appendChild(div);
+  }
+
+  /* ---------- 语气预设（管理端编辑） ---------- */
+
+  function loadToneEditor() {
+    var box = $('admin-tones');
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    api('api/tones').then(function (d) {
+      box.innerHTML = '<p class="muted">名称与描述保存后立即生效；描述会作为语气要求发给翻译模型。</p>';
+      d.tones.forEach(function (t) {
+        var div = document.createElement('div');
+        div.className = 'app-item';
+        div.innerHTML =
+          '<label class="muted">标识：' + esc(t.key) + '</label>' +
+          '<input class="tone-name" maxlength="20" value="' + esc(t.name).replace(/"/g, '&quot;') + '">' +
+          '<textarea class="tone-desc" rows="2" maxlength="200">' + esc(t.desc) + '</textarea>' +
+          '<div class="app-actions"><button class="approve tone-save">保存</button></div>';
+        div.querySelector('.tone-save').addEventListener('click', function () {
+          api('api/admin/tones/' + t.key, {
+            method: 'PUT',
+            body: { token: state.adminToken,
+                    name: div.querySelector('.tone-name').value.trim(),
+                    desc: div.querySelector('.tone-desc').value.trim() }
+          }).then(function () {
+            toast('已保存，即时生效');
+            loadTones();
+          }).catch(function (e) { toast(e.message, true); });
+        });
+        box.appendChild(div);
+      });
+    }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
   /* ---------- 个人历史（本机） ---------- */
@@ -456,7 +499,7 @@
       div.className = 'msg';
       div.innerHTML =
         '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
-        '<span class="msg-tag">' + esc(TONE_NAMES[item.tone] || item.tone) + '</span>' +
+        '<span class="msg-tag">' + esc(tonesMap[item.tone] || item.tone) + '</span>' +
         '<span>' + esc(item.at) + '</span>' +
         '<button class="msg-copy">复制</button></div>' +
         '<div class="msg-src">' + esc(item.src) + '</div>' +
@@ -561,6 +604,8 @@
         tab.classList.add('active');
         $('admin-tab-rooms').classList.toggle('hidden', tab.dataset.tab !== 'rooms');
         $('admin-tab-apps').classList.toggle('hidden', tab.dataset.tab !== 'apps');
+        $('admin-tab-tones').classList.toggle('hidden', tab.dataset.tab !== 'tones');
+        if (tab.dataset.tab === 'tones') loadToneEditor();
       });
     });
   }
@@ -579,6 +624,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     bind();
     toggleCommanderSelect();
+    loadTones();
     boot();
   });
 })();

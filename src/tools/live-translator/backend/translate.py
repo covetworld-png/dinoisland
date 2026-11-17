@@ -12,6 +12,7 @@ import urllib.error
 
 import config
 import glossary
+import models
 
 # 部分环境（如旧版 macOS Python）系统 CA 缺失，优先用 certifi
 try:
@@ -29,20 +30,23 @@ LANGS = {
     'ms': '马来西亚语',
 }
 
-TONES = {
-    'polite': {
-        'name': '礼貌',
-        'desc': '礼貌客气、尊重对方，像对玩家正式致歉或道谢时使用',
-    },
-    'friendly': {
-        'name': '亲切',
-        'desc': '亲切自然、像朋友聊天，适合日常直播沟通',
-    },
-    'lively': {
-        'name': '活泼',
-        'desc': '活泼热情、带动气氛，适合喊人组队、感谢打赏',
-    },
+# 内置默认语气预设：数据库 tones 表为空/不可读时的回退
+_FALLBACK_TONES = {
+    'polite': {'name': '礼貌', 'desc': '礼貌客气、尊重对方，像对玩家正式致歉或道谢时使用'},
+    'friendly': {'name': '亲切', 'desc': '亲切自然、像朋友聊天，适合日常直播沟通'},
+    'lively': {'name': '活泼', 'desc': '活泼热情、带动气氛，适合喊人组队、感谢打赏'},
 }
+
+
+def get_tones():
+    """语气预设：优先数据库（管理员可编辑），异常时回退内置默认。"""
+    try:
+        rows = models.list_tones()
+        if rows:
+            return {r['key']: {'name': r['name'], 'desc': r['desc']} for r in rows}
+    except Exception:
+        pass
+    return _FALLBACK_TONES
 
 _SYSTEM_TMPL = (
     '你是游戏直播场景的翻译助手。将用户输入的中文翻译成{lang}。\n'
@@ -58,7 +62,8 @@ _SYSTEM_TMPL = (
 
 def build_prompt(text, target_lang, tone):
     lang = LANGS.get(target_lang)
-    tone_info = TONES.get(tone)
+    tones = get_tones()
+    tone_info = tones.get(tone)
     if not lang or not tone_info:
         return None
     hits = glossary.match_terms(text)
