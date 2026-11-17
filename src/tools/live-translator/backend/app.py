@@ -338,7 +338,7 @@ def room_join():
     phash = hashlib.sha256(passphrase.encode()).hexdigest()
     room = models.find_room_by_passphrase_hash(phash)
     if not room:
-        rid = models.create_room(phash, f"房间-{phash[:6]}", user['id'] or None)
+        rid = models.create_room(phash, passphrase, user['id'] or None)
         room = models.get_room(rid)
     return ok(room_id=room['id'], room_name=room['name'])
 
