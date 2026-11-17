@@ -11,6 +11,7 @@ import urllib.request
 import urllib.error
 
 import config
+import glossary
 
 # 部分环境（如旧版 macOS Python）系统 CA 缺失，优先用 certifi
 try:
@@ -50,23 +51,28 @@ _SYSTEM_TMPL = (
     '2. 按{lang}的口语习惯自然融入合适的语气词'
     '（例如越南语句尾的 "ạ"、泰语的 "นะครับ/ค่ะ"、印尼语的 "ya" 等，'
     '选择符合语气要求的即可，不要堆砌）。\n'
-    '3. 保持原意完整，适合直接发给玩家，不要解释，只输出译文。'
+    '3. {glossary}'
+    '4. 保持原意完整，适合直接发给玩家，不要解释，只输出译文。'
 )
 
 
-def build_prompt(target_lang, tone):
+def build_prompt(text, target_lang, tone):
     lang = LANGS.get(target_lang)
     tone_info = TONES.get(tone)
     if not lang or not tone_info:
         return None
-    return _SYSTEM_TMPL.format(lang=lang, tone_desc=tone_info['desc'])
+    hits = glossary.match_terms(text)
+    note = glossary.glossary_note(target_lang, hits)
+    g = note if note else '普通词汇按常用译法即可。\n'
+    return _SYSTEM_TMPL.format(lang=lang, tone_desc=tone_info['desc'], glossary=g), len(hits)
 
 
 def translate(text, target_lang, tone, timeout=30):
     """调用 DeepSeek，返回 (result_text, error)。"""
-    system = build_prompt(target_lang, tone)
-    if system is None:
+    built = build_prompt(text, target_lang, tone)
+    if built is None:
         return None, '不支持的目标语言或语气'
+    system, _n_hits = built
     if not config.DEEPSEEK_API_KEY:
         return None, '服务器未配置 DeepSeek API Key'
 
