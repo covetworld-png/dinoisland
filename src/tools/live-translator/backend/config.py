@@ -20,7 +20,7 @@ ADMIN_USERNAME = os.environ.get('LT_ADMIN_USERNAME', 'admin')
 ADMIN_PASSWORD = os.environ.get('LT_ADMIN_PASSWORD', 'admin123')
 # 签发 admin token / 用户 token 的服务端密钥
 SECRET_KEY = os.environ.get('LT_SECRET_KEY', 'dev-secret-change-me')
-ADMIN_TOKEN_TTL = 7 * 24 * 3600  # 7 天
+ADMIN_TOKEN_TTL = 10 * 365 * 24 * 3600  # 10 年（实质永久，免频繁登录）
 
 # 本地开发默认开调试；生产由环境变量关闭
 DEBUG = os.environ.get('LT_DEBUG', '0') == '1'

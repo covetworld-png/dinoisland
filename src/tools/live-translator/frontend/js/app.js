@@ -415,6 +415,8 @@
     }).then(function (d) {
       state.adminToken = d.admin_token;
       localStorage.setItem(LS_ADMIN, d.admin_token);
+      state.token = d.admin_token;              // 刷新后 boot() 可恢复登录态
+      localStorage.setItem(LS_TOKEN, d.admin_token);
       state.user = { role: 'admin', nickname: d.username, status: 'approved' };
       toast('管理员登录成功');
       openAdmin();
