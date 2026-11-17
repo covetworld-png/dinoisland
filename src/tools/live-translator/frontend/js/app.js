@@ -267,6 +267,7 @@
       }
     }).then(function (d) {
       state.lastResult = d.result;
+      $('t-input').value = '';           // 清空输入框，准备下一次翻译
       $('t-result').textContent = d.result;
       $('t-result-wrap').classList.remove('hidden');
       saveHistory(text, d.result, d.target_lang, d.tone);
