@@ -99,7 +99,19 @@ textarea { resize: vertical; font-family: inherit; }
   padding: 12px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; word-break: break-word;
 }
 #t-result-wrap { display: flex; align-items: flex-start; gap: 8px; }
-#t-result-wrap .t-result { flex: 1; }
+#t-result-wrap .result-col { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.t-back {
+  background: var(--panel2); border: 1px dashed var(--border); border-radius: 8px;
+  padding: 8px 12px; font-size: 12px; color: var(--muted); line-height: 1.5;
+  word-break: break-word;
+}
+.t-back::before { content: '回译核对：'; font-weight: 600; }
+.t-warn {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(229, 83, 75, .12); border: 1px solid var(--danger); border-radius: 8px;
+  padding: 8px 12px; font-size: 12px; color: #ff8a84; font-weight: 600;
+}
+.t-warn .icon { width: 15px; height: 15px; flex-shrink: 0; }
 
 .room-panel h2 { font-size: 15px; margin-bottom: 10px; }
 .msg-list { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; }
@@ -124,6 +136,9 @@ textarea { resize: vertical; font-family: inherit; }
 .msg-copy:hover { background: var(--accent-hover); }
 .msg-copy .icon { width: 13px; height: 13px; }
 .msg.own { border-color: var(--accent); }
+.msg-warn-tag { color: #ff8a84 !important; border-color: var(--danger) !important; font-weight: 600; }
+.msg-back { color: var(--muted); font-size: 12px; margin-top: 4px; word-break: break-word; }
+.msg-back::before { content: '回译：'; font-weight: 600; }
 
 /* ---------- 弹层 ---------- */
 .overlay {

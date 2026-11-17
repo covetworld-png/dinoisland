@@ -56,7 +56,11 @@ _SYSTEM_TMPL = (
     '（例如越南语句尾的 "ạ"、泰语的 "นะครับ/ค่ะ"、印尼语的 "ya" 等，'
     '选择符合语气要求的即可，不要堆砌）。\n'
     '3. {glossary}'
-    '4. 保持原意完整，适合直接发给玩家，不要解释，只输出译文。'
+    '4. 保持原意完整，适合直接发给玩家。\n'
+    '5. 把你的译文逐句回译成中文（供发送者核对是否走样，回译要忠实于你的译文）。\n'
+    '同时判断原文是否包含粗俗、侮辱或敏感用语（profanity）。\n'
+    '只输出一个 JSON 对象，格式：{{"result": "<译文>", "back": "<回译中文>", '
+    '"profanity": <true 或 false>}}。不要输出任何其他内容。'
 )
 
 
@@ -88,7 +92,8 @@ def translate(text, target_lang, tone, timeout=30):
             {'role': 'user', 'content': text},
         ],
         'temperature': 0.4,
-        'max_tokens': 1024,
+        'max_tokens': 1500,
+        'response_format': {'type': 'json_object'},
     }).encode()
 
     req = urllib.request.Request(
@@ -105,9 +110,30 @@ def translate(text, target_lang, tone, timeout=30):
         content = data['choices'][0]['message']['content'].strip()
         if not content:
             return None, '模型返回空内容'
-        return content, None
+        return parse_result(content), None
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors='replace')[:300]
         return None, f'DeepSeek 接口错误 {e.code}: {detail}'
     except Exception as e:
         return None, f'翻译请求失败: {e}'
+
+
+def parse_result(content):
+    """解析模型 JSON 输出；失败时降级为纯译文。返回 {result, back, profanity}。"""
+    text = content.strip()
+    if text.startswith('```'):
+        text = text.strip('`')
+        if text.startswith('json'):
+            text = text[4:]
+    try:
+        obj = json.loads(text)
+        result = (obj.get('result') or '').strip()
+        if result:
+            return {
+                'result': result,
+                'back': (obj.get('back') or '').strip(),
+                'profanity': bool(obj.get('profanity')),
+            }
+    except ValueError:
+        pass
+    return {'result': content, 'back': '', 'profanity': False}

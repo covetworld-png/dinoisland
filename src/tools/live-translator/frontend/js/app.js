@@ -237,10 +237,12 @@
       '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
       '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
+      (m.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">' + ICONS.copy + ' 复制</button></div>' +
       '<div class="msg-src">' + esc(m.source_text) + '</div>' +
-      '<div class="msg-result">' + esc(m.result_text) + '</div>';
+      '<div class="msg-result">' + esc(m.result_text) + '</div>' +
+      (m.back_text ? '<div class="msg-back">' + esc(m.back_text) + '</div>' : '');
     div.querySelector('.msg-copy').addEventListener('click', function () {
       copyText(m.result_text).then(function () { toast('已复制'); })
         .catch(function () { toast('复制失败', true); });
@@ -269,8 +271,15 @@
       state.lastResult = d.result;
       $('t-input').value = '';           // 清空输入框，准备下一次翻译
       $('t-result').textContent = d.result;
+      if (d.back) {
+        $('t-back').textContent = d.back;
+        $('t-back').classList.remove('hidden');
+      } else {
+        $('t-back').classList.add('hidden');
+      }
+      $('t-warn').classList.toggle('hidden', !d.profanity);
       $('t-result-wrap').classList.remove('hidden');
-      saveHistory(text, d.result, d.target_lang, d.tone);
+      saveHistory(text, d.result, d.target_lang, d.tone, d.back, d.profanity);
       copyText(d.result).then(function () { toast('已复制到剪贴板'); })
         .catch(function () { toast('译文已生成，但自动复制失败，请手动复制', true); });
       if (state.room) {
@@ -279,6 +288,7 @@
           body: {
             token: state.token,
             source_text: text, result_text: d.result,
+            back_text: d.back || undefined, profanity: d.profanity,
             tone: d.tone, target_lang: d.target_lang
           }
         }).then(function (r) { appendMessage(r.message); })
@@ -446,9 +456,11 @@
       '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
       '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
+      (m.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
       '<span>' + esc(m.created_at) + '</span></div>' +
       '<div class="msg-src">' + esc(m.source_text) + '</div>' +
-      '<div class="msg-result">' + esc(m.result_text) + '</div>';
+      '<div class="msg-result">' + esc(m.result_text) + '</div>' +
+      (m.back_text ? '<div class="msg-back">' + esc(m.back_text) + '</div>' : '');
     container.appendChild(div);
   }
 
@@ -490,9 +502,10 @@
     catch (e) { return []; }
   }
 
-  function saveHistory(src, result, lang, tone) {
+  function saveHistory(src, result, lang, tone, back, profanity) {
     var h = getHistory();
-    h.unshift({ src: src, result: result, lang: lang, tone: tone, at: new Date().toLocaleString() });
+    h.unshift({ src: src, result: result, lang: lang, tone: tone,
+                back: back || '', profanity: !!profanity, at: new Date().toLocaleString() });
     localStorage.setItem(LS_HISTORY, JSON.stringify(h.slice(0, 100)));
   }
 
@@ -508,10 +521,12 @@
       div.innerHTML =
         '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
         '<span class="msg-tag">' + esc(tonesMap[item.tone] || item.tone) + '</span>' +
+        (item.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
         '<span>' + esc(item.at) + '</span>' +
         '<button class="msg-copy">' + ICONS.copy + ' 复制</button></div>' +
         '<div class="msg-src">' + esc(item.src) + '</div>' +
-        '<div class="msg-result">' + esc(item.result) + '</div>';
+        '<div class="msg-result">' + esc(item.result) + '</div>' +
+        (item.back ? '<div class="msg-back">' + esc(item.back) + '</div>' : '');
       div.querySelector('.msg-copy').addEventListener('click', function () {
         copyText(item.result).then(function () { toast('已复制'); })
           .catch(function () { toast('复制失败', true); });

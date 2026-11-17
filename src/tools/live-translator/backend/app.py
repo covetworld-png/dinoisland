@@ -314,6 +314,8 @@ def _msg_payload(r):
         'tone': r['tone'],
         'target_lang': r['target_lang'],
         'result_text': r['result_text'],
+        'back_text': r['back_text'] if 'back_text' in r.keys() else None,
+        'profanity': bool(r['profanity']) if 'profanity' in r.keys() else False,
         'created_at': r['created_at'],
     }
 
@@ -357,6 +359,8 @@ def room_add_message(rid):
     data = request.json or {}
     source_text = (data.get('source_text') or '').strip()
     result_text = (data.get('result_text') or '').strip()
+    back_text = (data.get('back_text') or '').strip() or None
+    profanity = 1 if data.get('profanity') else 0
     tone = data.get('tone') or 'friendly'
     target_lang = data.get('target_lang') or ''
     if not source_text or not result_text:
@@ -364,7 +368,7 @@ def room_add_message(rid):
     if target_lang not in translate.LANGS or tone not in translate.get_tones():
         return err('语言或语气无效')
     mid = models.add_message(rid, user['id'], user['nickname'], source_text,
-                             tone, target_lang, result_text)
+                             tone, target_lang, result_text, back_text, profanity)
     row = q_one_message(mid)
     return ok(message=_msg_payload(row))
 
@@ -403,7 +407,8 @@ def do_translate():
     result, error = translate.translate(text, target_lang, tone)
     if error:
         return err(error, 502)
-    return ok(result=result, target_lang=target_lang, tone=tone)
+    return ok(result=result['result'], back=result['back'],
+              profanity=result['profanity'], target_lang=target_lang, tone=tone)
 
 
 if __name__ == '__main__':

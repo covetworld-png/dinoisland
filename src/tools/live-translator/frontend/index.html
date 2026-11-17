@@ -92,7 +92,14 @@
       </div>
       <textarea id="t-input" rows="3" maxlength="1000" placeholder="输入中文，回车+Ctrl 发送…"></textarea>
       <div id="t-result-wrap" class="hidden">
-        <div id="t-result" class="t-result"></div>
+        <div class="result-col">
+          <div id="t-result" class="t-result"></div>
+          <div id="t-back" class="t-back hidden"></div>
+          <div id="t-warn" class="t-warn hidden">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            检测到原文含粗俗 / 侮辱 / 敏感用语，请注意措辞与玩家感受
+          </div>
+        </div>
         <button id="btn-copy" class="small">复制</button>
       </div>
     </div>

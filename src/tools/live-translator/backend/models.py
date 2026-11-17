@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS messages (
     tone         TEXT NOT NULL DEFAULT 'friendly',
     target_lang  TEXT NOT NULL,
     result_text  TEXT NOT NULL,
+    back_text    TEXT,
+    profanity    INTEGER NOT NULL DEFAULT 0,
     created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE TABLE IF NOT EXISTS tones (
@@ -84,6 +86,12 @@ def get_db():
 def init_db():
     conn = get_db()
     conn.executescript(SCHEMA)
+    # 存量库迁移：messages 增加 back_text / profanity 列
+    cols = [r['name'] for r in conn.execute('PRAGMA table_info(messages)')]
+    if 'back_text' not in cols:
+        conn.execute('ALTER TABLE messages ADD COLUMN back_text TEXT')
+    if 'profanity' not in cols:
+        conn.execute('ALTER TABLE messages ADD COLUMN profanity INTEGER NOT NULL DEFAULT 0')
     # 语气预设种子数据（仅空表时写入；管理员可后续修改）
     if not conn.execute('SELECT COUNT(*) c FROM tones').fetchone()['c']:
         for key, name, desc, sort in DEFAULT_TONES:
@@ -228,11 +236,13 @@ def list_rooms(limit=200):
 
 # ---------- messages ----------
 
-def add_message(room_id, user_id, user_nickname, source_text, tone, target_lang, result_text):
+def add_message(room_id, user_id, user_nickname, source_text, tone, target_lang,
+                result_text, back_text=None, profanity=0):
     return execute(
-        'INSERT INTO messages(room_id, user_id, user_nickname, source_text, tone, target_lang, result_text) '
-        'VALUES(?,?,?,?,?,?,?)',
-        (room_id, user_id, user_nickname, source_text, tone, target_lang, result_text))
+        'INSERT INTO messages(room_id, user_id, user_nickname, source_text, tone, target_lang, '
+        'result_text, back_text, profanity) VALUES(?,?,?,?,?,?,?,?,?)',
+        (room_id, user_id, user_nickname, source_text, tone, target_lang,
+         result_text, back_text, 1 if profanity else 0))
 
 
 def list_messages_since(room_id, since=None, limit=500):
