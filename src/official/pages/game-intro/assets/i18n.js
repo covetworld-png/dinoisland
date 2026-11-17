@@ -15,7 +15,7 @@
  *   5. Fallback: en
  */
 (function () {
-  const I18N_PATH = 'assets/i18n.json';
+  const I18N_PATH = window.I18N_PATH || 'assets/i18n.json';
   const STORAGE_KEY = 'dino-lang';
   let _translations = null;
   let _currentLang = 'en';
