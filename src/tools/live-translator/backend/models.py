@@ -234,6 +234,14 @@ def list_rooms(limit=200):
         'FROM rooms r ORDER BY r.created_at DESC LIMIT ?', (limit,))
 
 
+def list_room_users(rid):
+    """房间参与者：昵称、发言数、最近发言时间（按最近活跃降序）。"""
+    return q(
+        'SELECT user_nickname, COUNT(*) AS msg_count, MAX(created_at) AS last_active '
+        'FROM messages WHERE room_id = ? GROUP BY user_nickname '
+        'ORDER BY last_active DESC', (rid,))
+
+
 # ---------- messages ----------
 
 def add_message(room_id, user_id, user_nickname, source_text, tone, target_lang,

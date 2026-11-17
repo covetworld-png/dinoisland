@@ -289,10 +289,16 @@ def admin_rooms():
     if resp_err:
         return resp_err
     rows = models.list_rooms()
-    return ok(rooms=[{
-        'id': r['id'], 'name': r['name'], 'created_at': r['created_at'],
-        'message_count': r['message_count'],
-    } for r in rows])
+    result = []
+    for r in rows:
+        users = models.list_room_users(r['id'])
+        result.append({
+            'id': r['id'], 'name': r['name'], 'created_at': r['created_at'],
+            'message_count': r['message_count'],
+            'users': [{'nickname': u['user_nickname'], 'msg_count': u['msg_count'],
+                       'last_active': u['last_active']} for u in users],
+        })
+    return ok(rooms=result)
 
 
 @app.route('/api/admin/rooms/<int:rid>/messages')

@@ -419,7 +419,11 @@
         d.rooms.forEach(function (r) {
           var div = document.createElement('div');
           div.className = 'room-item';
-          div.innerHTML = '<span>' + esc(r.name) + '</span>' +
+          var usersLine = (r.users || []).map(function (u) {
+            return esc(u.nickname) + '（' + u.msg_count + '条·最近' + esc(u.last_active).slice(11, 16) + '）';
+          }).join('、');
+          div.innerHTML = '<div><div>' + esc(r.name) + '</div>' +
+            '<div class="room-users">参与者：' + (usersLine || '暂无') + '</div></div>' +
             '<span class="muted">' + esc(r.created_at) + ' · ' + r.message_count + ' 条记录</span>';
           div.addEventListener('click', function () { loadAdminRoomMsgs(r.id, r.name); });
           box.appendChild(div);
