@@ -195,6 +195,8 @@
   function enterMain() {
     show('view-main');
     $('room-messages').innerHTML = '';
+    $('t-input').value = '';                    // 防浏览器表单恢复带入旧内容
+    $('t-result-wrap').classList.add('hidden');
     pollMessages();                       // 立即拉一次
     every(pollMessages, 2000);            // 房间共享历史 2s 轮询
     every(pollBadge, 15000);              // 收件箱角标 15s
