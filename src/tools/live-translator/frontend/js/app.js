@@ -262,8 +262,7 @@
       copyText(m.result_text).then(function () { toast('已复制'); })
         .catch(function () { toast('复制失败', true); });
     });
-    list.appendChild(div);
-    list.scrollTop = list.scrollHeight;
+    list.insertBefore(div, list.firstChild);   // 倒序：最新记录在最上面
   }
 
   /* ---------- 翻译 ---------- */
