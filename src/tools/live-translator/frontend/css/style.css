@@ -18,6 +18,7 @@ body {
   font-size: 14px;
   min-height: 100vh;
 }
+.icon { width: 16px; height: 16px; vertical-align: -3px; }
 .hidden { display: none !important; }
 .muted { color: var(--muted); font-size: 13px; }
 .error { color: var(--danger); }

@@ -10,6 +10,13 @@
   var ROLE_NAMES = { escort: '陪玩', commander: '指挥', admin: '管理员' };
   var tonesMap = { polite: '礼貌', friendly: '亲切', lively: '活泼' };  // 启动后由 /api/tones 刷新
 
+  // 内联 SVG 图标（替换 emoji）
+  var ICONS = {
+    check: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    x: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    copy: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+  };
+
   var state = {
     token: localStorage.getItem(LS_TOKEN) || '',
     user: null,
@@ -100,7 +107,7 @@
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
     if (state.room && u.status === 'approved') {
-      $('tb-room').textContent = '🏠 ' + state.room.name;
+      $('tb-room').textContent = state.room.name;
       $('tb-room').classList.remove('hidden');
       $('btn-switch-room').classList.remove('hidden');
     } else {
@@ -135,7 +142,7 @@
     api('api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
       state.user = d.user;
       if (d.user.status === 'approved') {
-        toast('✅ 审批已通过，可以开始使用了');
+        toast('审批已通过，可以开始使用了');
         boot();
       } else if (d.user.status === 'rejected') {
         showPending();
@@ -231,7 +238,7 @@
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
       '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
       '<span>' + esc(m.created_at) + '</span>' +
-      '<button class="msg-copy">复制</button></div>' +
+      '<button class="msg-copy">' + ICONS.copy + ' 复制</button></div>' +
       '<div class="msg-src">' + esc(m.source_text) + '</div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>';
     div.querySelector('.msg-copy').addEventListener('click', function () {
@@ -263,7 +270,7 @@
       $('t-result').textContent = d.result;
       $('t-result-wrap').classList.remove('hidden');
       saveHistory(text, d.result, d.target_lang, d.tone);
-      copyText(d.result).then(function () { toast('✅ 已复制到剪贴板'); })
+      copyText(d.result).then(function () { toast('已复制到剪贴板'); })
         .catch(function () { toast('译文已生成，但自动复制失败，请手动复制', true); });
       if (state.room) {
         api('api/rooms/' + state.room.room_id + '/messages', {
@@ -330,8 +337,8 @@
             esc(a.created_at) + '</span></div>' +
             (a.note ? '<div class="muted">备注：' + esc(a.note) + '</div>' : '') +
             '<div class="app-actions">' +
-            '<button class="approve">✔ 通过</button>' +
-            '<button class="reject">✘ 驳回</button></div>';
+            '<button class="approve">' + ICONS.check + ' 通过</button>' +
+            '<button class="reject">' + ICONS.x + ' 驳回</button></div>';
           div.querySelector('.approve').addEventListener('click', function () {
             var newNick = div.querySelector('.app-nick-input').value.trim();
             decideApp(a.id, 'approve', null, container, isAdminView,
@@ -501,7 +508,7 @@
         '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
         '<span class="msg-tag">' + esc(tonesMap[item.tone] || item.tone) + '</span>' +
         '<span>' + esc(item.at) + '</span>' +
-        '<button class="msg-copy">复制</button></div>' +
+        '<button class="msg-copy">' + ICONS.copy + ' 复制</button></div>' +
         '<div class="msg-src">' + esc(item.src) + '</div>' +
         '<div class="msg-result">' + esc(item.result) + '</div>';
       div.querySelector('.msg-copy').addEventListener('click', function () {
