@@ -114,7 +114,15 @@ textarea { resize: vertical; font-family: inherit; }
 }
 .msg-src { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
 .msg-result { font-size: 15px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
-.msg-copy { float: right; font-size: 11px; padding: 2px 8px; }
+.msg-copy {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--accent); color: #06110d; border: none;
+  font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 6px;
+  cursor: pointer; flex-shrink: 0;
+}
+.msg-copy:hover { background: var(--accent-hover); }
+.msg-copy .icon { width: 13px; height: 13px; }
 .msg.own { border-color: var(--accent); }
 
 /* ---------- 弹层 ---------- */
