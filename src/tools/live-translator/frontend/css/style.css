@@ -231,6 +231,11 @@ textarea { resize: vertical; font-family: inherit; }
 .msg-copy:hover { background: var(--accent-hover); }
 .msg-copy .icon { width: 13px; height: 13px; }
 .msg.own { border-color: var(--accent); }
+/* 方向色条：中→外=主色左边条（默认），外→中=紫色 */
+.msg { border-left: 3px solid var(--accent); }
+.msg.own { border-left-color: var(--accent); }
+.msg.m-zh { border-left-color: #b48ce8; background: rgba(180, 140, 232, .05); }
+.dir-tag { color: #b48ce8 !important; border-color: #b48ce8 !important; font-weight: 600; }
 .msg-warn-tag { color: var(--warn-text) !important; border-color: var(--danger) !important; font-weight: 600; }
 .msg-back { color: var(--muted); font-size: 12px; margin-top: 4px; word-break: break-word; }
 .msg-back::before { content: '回译：'; font-weight: 600; }

@@ -428,13 +428,14 @@
     if (list.querySelector('[data-mid="' + m.id + '"]')) return;
     var own = state.user && m.user_nickname === state.user.nickname;
     var div = document.createElement('div');
-    div.className = 'msg' + (own ? ' own' : '');
+    div.className = 'msg' + (own ? ' own' : '') + (m.target_lang === 'zh' ? ' m-zh' : '');
     div.dataset.mid = m.id;
     div.innerHTML =
       '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
       '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
       (m.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
+      (m.target_lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +
       '<div class="msg-src">' + esc(m.source_text) + '</div>' +
@@ -804,7 +805,7 @@
 
   function appendMsgTo(container, m) {
     var div = document.createElement('div');
-    div.className = 'msg';
+    div.className = 'msg' + (m.target_lang === 'zh' ? ' m-zh' : '');
     div.innerHTML =
       '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
@@ -1100,11 +1101,12 @@
     box.innerHTML = '';
     h.forEach(function (item) {
       var div = document.createElement('div');
-      div.className = 'msg';
+      div.className = 'msg' + (item.lang === 'zh' ? ' m-zh' : '');
       div.innerHTML =
         '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
         '<span class="msg-tag">' + esc(tonesMap[item.tone] || item.tone) + '</span>' +
         (item.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
+        (item.lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
         (item.user ? '<span class="msg-tag">' + esc(item.user) + '</span>' : '') +
         (item.room ? '<span class="msg-tag">' + esc(item.room) + '</span>' : '') +
         '<span>' + esc(item.at) + '</span>' +
