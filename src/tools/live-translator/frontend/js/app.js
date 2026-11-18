@@ -79,6 +79,26 @@
     });
   }
 
+  /* ---------- 注册页文案随审批开关联动 ---------- */
+
+  function refreshAuthMode() {
+    return api('api/settings').then(function (d) {
+      state.approvalOff = !d.approval_enabled;
+      if (state.approvalOff) {
+        $('auth-title').textContent = '创建昵称，开始使用';
+        $('auth-desc').textContent = '昵称即账号：输入 2-8 个汉字即可直接使用，本浏览器会永久记住登录态。';
+        $('reg-note-wrap').classList.add('hidden');
+        $('btn-register').textContent = '开始使用';
+      } else {
+        $('auth-title').textContent = '申请使用资格';
+        $('auth-desc').textContent = '昵称即账号，需审批通过后使用：陪玩由指挥或导师审批，指挥由导师审批，导师由管理员审批。本浏览器会永久记住登录态。';
+        $('reg-note-wrap').classList.remove('hidden');
+        $('btn-register').textContent = '提交申请';
+      }
+      toggleCommanderSelect();
+    }).catch(function () {});
+  }
+
   /* ---------- 开房页：语言预设（多选，默认全选） ---------- */
 
   function renderRoomLangChips() {
@@ -200,14 +220,7 @@
   function boot() {
     clearTimers();
     if (!state.token) {
-      show('view-auth'); loadCommanders();
-      api('api/settings').then(function (d) {
-        state.approvalOff = !d.approval_enabled;
-        toggleCommanderSelect();
-        if (!d.approval_enabled) {
-          toast('当前为开放模式：输入昵称即可直接使用（无需审批）');
-        }
-      }).catch(function () {});
+      show('view-auth'); loadCommanders(); refreshAuthMode();
       return;
     }
     api('api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
@@ -732,6 +745,7 @@
     $('btn-reapply').addEventListener('click', function () {
       show('view-auth');
       loadCommanders();
+      refreshAuthMode();
     });
     $('btn-pending-logout').addEventListener('click', logout);
     $('btn-retry').addEventListener('click', boot);
@@ -803,6 +817,7 @@
     localStorage.removeItem(LS_ROOM);
     show('view-auth');
     loadCommanders();
+    refreshAuthMode();
   }
 
   document.addEventListener('DOMContentLoaded', function () {

@@ -30,8 +30,8 @@
 
   <!-- 注册 / 申请 -->
   <section id="view-auth" class="card hidden">
-    <h1>申请使用资格</h1>
-    <p class="muted">昵称即账号，需审批通过后使用：陪玩由指挥或导师审批，指挥由导师审批，导师由管理员审批。本浏览器会永久记住登录态。</p>
+    <h1 id="auth-title">申请使用资格</h1>
+    <p class="muted" id="auth-desc"></p>
     <label>昵称（2-8 个汉字）</label>
     <input id="reg-nickname" maxlength="8" placeholder="2-8 个汉字，例如：狗蛋">
     <label>申请角色</label>
@@ -47,8 +47,10 @@
       </select>
       <p class="muted">陪玩可由指名指挥或任一导师审批</p>
     </div>
-    <label>备注（可选）</label>
-    <input id="reg-note" maxlength="50" placeholder="给审批人看的说明">
+    <div id="reg-note-wrap">
+      <label>备注（可选，给审批人看的说明）</label>
+      <input id="reg-note" maxlength="50" placeholder="给审批人看的说明">
+    </div>
     <button id="btn-register" class="primary">提交申请</button>
     <button id="btn-admin-entry" class="admin-entry">管理员入口</button>
   </section>
