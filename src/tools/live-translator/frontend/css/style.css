@@ -133,6 +133,23 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   background: var(--accent); border-color: var(--accent);
   color: var(--on-accent); font-weight: 700;
 }
+/* 翻译面板：行标签 + 主次层级 */
+.pick-row { display: flex; align-items: flex-start; gap: 10px; }
+.pick-label {
+  flex-shrink: 0; width: 32px; padding-top: 8px;
+  font-size: 13px; font-weight: 700; color: var(--muted);
+}
+.lang-row { flex: 1; }
+.lang-row .chip {
+  padding: 7px 16px; font-size: 14px; border-radius: 16px;
+  color: var(--text);
+}
+.tone-row .chip {
+  padding: 4px 12px; font-size: 12px; border-radius: 12px;
+}
+.t-send {
+  width: 100%; margin-top: 2px; padding: 12px; font-size: 15px; letter-spacing: 2px;
+}
 .t-row { display: flex; gap: 10px; }
 .t-row select { width: auto; flex: 1; }
 .t-row button { flex-shrink: 0; margin-top: 0; }
