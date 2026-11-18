@@ -655,6 +655,7 @@
         state.adminToken = d.admin_token;
         localStorage.setItem(LS_ADMIN, d.admin_token);
         state.token = d.admin_token;
+        localStorage.setItem(LS_TOKEN, d.admin_token);   // 刷新恢复登录态（此前漏写）
         state.user = { role: 'admin', nickname: d.username, status: 'approved' };
         renderTopbar();
         show('view-room');
@@ -699,13 +700,14 @@
     document.querySelectorAll('[data-close]').forEach(function (btn) {
       btn.addEventListener('click', function () { $(btn.dataset.close).classList.add('hidden'); });
     });
-    // 显示/隐藏密码
-    document.querySelectorAll('.toggle-pass').forEach(function (btn) {
+    // 显示/隐藏密码（眼睛图标切换）
+    document.querySelectorAll('.pass-toggle').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var input = $(btn.dataset.target);
         var show = input.type === 'password';
         input.type = show ? 'text' : 'password';
-        btn.textContent = show ? '隐藏' : '显示';
+        btn.querySelector('.icon-eye').classList.toggle('hidden', show);
+        btn.querySelector('.icon-eye-off').classList.toggle('hidden', !show);
       });
     });
     document.querySelectorAll('.overlay').forEach(function (ov) {

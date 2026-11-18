@@ -104,8 +104,13 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 .restore { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .restore summary { cursor: pointer; margin-bottom: 8px; }
 .restore input, .restore button { margin-bottom: 8px; }
-.pass-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.pass-row { display: flex; gap: 4px; align-items: center; margin-bottom: 8px; }
 .pass-row input { margin-bottom: 0; }
+.pass-toggle {
+  background: none; border: none; color: var(--muted);
+  padding: 4px; cursor: pointer; flex-shrink: 0; line-height: 0;
+}
+.pass-toggle:hover { color: var(--accent); }
 
 /* ---------- 翻译主界面 ---------- */
 .translate-panel {
