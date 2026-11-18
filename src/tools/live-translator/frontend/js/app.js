@@ -826,7 +826,22 @@
       box.innerHTML = '<p class="muted">全局默认语气（所有人可用）。名称与描述保存后立即生效；描述会作为语气要求发给翻译模型。</p>' +
         '<div class="app-item"><input class="tone-name" id="at-new-name" maxlength="20" placeholder="新语气名称，如：狡黠">' +
         '<textarea class="tone-desc" id="at-new-desc" rows="2" maxlength="200" placeholder="描述：这种语气的口吻、用词特点、适用场景"></textarea>' +
-        '<div class="app-actions"><button class="approve" id="at-new-add">新增语气</button></div></div>';
+        '<div class="app-actions"><button id="at-new-ai">AI 填写</button>' +
+        '<button class="approve" id="at-new-add">新增语气</button></div></div>';
+      $('at-new-ai').addEventListener('click', function () {
+        var btn = $('at-new-ai');
+        var keyword = $('at-new-name').value.trim();
+        if (!keyword) { toast('先填语气名称', true); return; }
+        btn.disabled = true;
+        api('api/tones/ai-desc', {
+          method: 'POST',
+          body: { token: state.adminToken, keyword: keyword }
+        }).then(function (r) {
+          $('at-new-desc').value = r.desc;
+          toast('已填入描述，确认后点新增');
+        }).catch(function (e) { toast(e.message, true); })
+          .finally(function () { btn.disabled = false; });
+      });
       $('at-new-add').addEventListener('click', function () {
         var name = $('at-new-name').value.trim();
         var desc = $('at-new-desc').value.trim();
@@ -977,7 +992,22 @@
     api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
       box.innerHTML = '<div class="app-item"><input class="tone-name" id="mt-new-name" maxlength="20" placeholder="新语气名称，如：狡黠">' +
         '<textarea class="tone-desc" id="mt-new-desc" rows="2" maxlength="200" placeholder="描述：口吻、用词特点、适用场景"></textarea>' +
-        '<div class="app-actions"><button class="approve" id="mt-new-add">新增我的语气</button></div></div>';
+        '<div class="app-actions"><button id="mt-new-ai">AI 填写</button>' +
+        '<button class="approve" id="mt-new-add">新增我的语气</button></div></div>';
+      $('mt-new-ai').addEventListener('click', function () {
+        var btn = $('mt-new-ai');
+        var keyword = $('mt-new-name').value.trim();
+        if (!keyword) { toast('先填语气名称', true); return; }
+        btn.disabled = true;
+        api('api/tones/ai-desc', {
+          method: 'POST',
+          body: { token: state.token, keyword: keyword }
+        }).then(function (r) {
+          $('mt-new-desc').value = r.desc;
+          toast('已填入描述，确认后点新增');
+        }).catch(function (e) { toast(e.message, true); })
+          .finally(function () { btn.disabled = false; });
+      });
       $('mt-new-add').addEventListener('click', function () {
         var name = $('mt-new-name').value.trim();
         var desc = $('mt-new-desc').value.trim();
