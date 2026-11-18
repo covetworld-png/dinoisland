@@ -143,11 +143,17 @@
         showPending();
         every(pollMe, 8000);
       }
-    }).catch(function () {
-      localStorage.removeItem(LS_TOKEN);
-      state.token = '';
-      show('view-auth');
-      loadCommanders();
+    }).catch(function (e) {
+      if (e instanceof TypeError) {
+        // 网络/服务不可达（含部署重启窗口）：保留登录态，给重试入口
+        show('view-offline');
+      } else {
+        // 401：token 已被轮换或过期，才清理
+        localStorage.removeItem(LS_TOKEN);
+        state.token = '';
+        show('view-auth');
+        loadCommanders();
+      }
     });
   }
 
