@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261118b">
+<link rel="stylesheet" href="css/style.css?v=20261118c">
 </head>
 <body>
 
@@ -96,17 +96,7 @@
       </div>
       <textarea id="t-input" rows="3" maxlength="1000" autocomplete="off" placeholder="输入中文，停顿实时预览；回车 = 复制 + 存入房间"></textarea>
       <div id="t-status" class="muted small-text"></div>
-      <div id="t-result" class="t-result">
-        <span id="t-result-text" class="t-placeholder">译文将显示在这里</span>
-        <span class="t-actions">
-          <button id="btn-send" type="button" disabled title="存入房间共享记录">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-          </button>
-          <button id="btn-copy" type="button" disabled title="复制译文">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          </button>
-        </span>
-      </div>
+      <div id="t-result" class="t-result"><span id="t-result-text" class="t-placeholder">译文将显示在这里</span><span class="t-actions"><button id="btn-send" type="button" disabled title="存入房间共享记录"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button><button id="btn-copy" type="button" disabled title="复制译文"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></span></div>
       <div id="t-back" class="t-back hidden"><span class="t-back-label">回译核对</span><span id="t-back-text"></span></div>
       <div id="t-warn" class="t-warn hidden">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -190,6 +180,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261118b"></script>
+<script src="js/app.js?v=20261118c"></script>
 </body>
 </html>
