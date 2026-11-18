@@ -7,8 +7,10 @@
   var $ = function (id) { return document.getElementById(id); };
   var LS_TOKEN = 'lt_token', LS_ROOM = 'lt_room', LS_HISTORY = 'lt_history', LS_ADMIN = 'lt_admin';
   var LANG_NAMES = { vi: '越南语', id: '印尼语', th: '泰语', pt: '葡萄牙语', es: '西班牙语', ms: '马来西亚语', en: '英语' };
+  var LANG_ORDER = ['vi', 'id', 'th', 'pt', 'es', 'ms', 'en'];
   var ROLE_NAMES = { escort: '陪玩', commander: '指挥', mentor: '导师', admin: '管理员' };
   var tonesMap = { polite: '礼貌', friendly: '亲切', lively: '活泼' };  // 启动后由 /api/tones 刷新
+  var toneKeys = ['polite', 'friendly', 'lively'];
 
   // 内联 SVG 图标（替换 emoji）
   var ICONS = {
@@ -24,19 +26,83 @@
     adminToken: localStorage.getItem(LS_ADMIN) || '',
     lastSince: '',
     msgTimers: [],
-    lastResult: ''
+    lastResult: '',
+    lang: 'vi',
+    tone: 'friendly'
   };
 
   function loadTones() {
     return api('api/tones').then(function (d) {
-      var sel = $('t-tone');
-      var current = sel.value;
-      sel.innerHTML = d.tones.map(function (t) {
+      toneKeys = d.tones.map(function (t) {
         tonesMap[t.key] = t.name;
-        return '<option value="' + t.key + '">' + esc(t.name) + '</option>';
-      }).join('');
-      if (current && tonesMap[current]) sel.value = current;
+        return t.key;
+      });
+      renderToneChips();
     }).catch(function () {});
+  }
+
+  /* ---------- 芯片式选择（语言/语气，点按即选） ---------- */
+
+  function renderLangChips(roomLangs) {
+    var box = $('lang-chips');
+    var langs = (roomLangs && roomLangs.length ? roomLangs : LANG_ORDER);
+    if (langs.indexOf(state.lang) < 0) state.lang = langs[0];
+    box.innerHTML = '';
+    langs.forEach(function (code) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip' + (code === state.lang ? ' active' : '');
+      chip.textContent = LANG_NAMES[code] || code;
+      chip.addEventListener('click', function () {
+        state.lang = code;
+        renderLangChips(roomLangs);
+      });
+      box.appendChild(chip);
+    });
+  }
+
+  function renderToneChips() {
+    var box = $('tone-chips');
+    if (!box) return;
+    if (toneKeys.indexOf(state.tone) < 0) state.tone = toneKeys[0];
+    box.innerHTML = '';
+    toneKeys.forEach(function (key) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip' + (key === state.tone ? ' active' : '');
+      chip.textContent = tonesMap[key] || key;
+      chip.addEventListener('click', function () {
+        state.tone = key;
+        renderToneChips();
+      });
+      box.appendChild(chip);
+    });
+  }
+
+  /* ---------- 开房页：语言预设（多选，默认全选） ---------- */
+
+  function renderRoomLangChips() {
+    var box = $('room-lang-chips');
+    box.innerHTML = '';
+    LANG_ORDER.forEach(function (code) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip active';
+      chip.dataset.lang = code;
+      chip.textContent = LANG_NAMES[code] || code;
+      chip.addEventListener('click', function () {
+        chip.classList.toggle('active');
+        var any = box.querySelector('.chip.active');
+        if (!any) chip.classList.add('active');  // 至少保留一种
+      });
+      box.appendChild(chip);
+    });
+  }
+
+  function selectedRoomLangs() {
+    return Array.prototype.map.call(
+      document.querySelectorAll('#room-lang-chips .chip.active'),
+      function (c) { return c.dataset.lang; });
   }
 
   function applyThemeIcon() {
@@ -212,9 +278,9 @@
     if (pass.length < 4) { toast('口令至少 4 位', true); return; }
     api('api/rooms/join', {
       method: 'POST',
-      body: { token: state.token, passphrase: pass }
+      body: { token: state.token, passphrase: pass, langs: selectedRoomLangs() }
     }).then(function (d) {
-      state.room = { room_id: d.room_id, name: d.room_name };
+      state.room = { room_id: d.room_id, name: d.room_name, langs: d.langs };
       localStorage.setItem(LS_ROOM, JSON.stringify(state.room));
       state.lastSince = '';
       renderTopbar();
@@ -228,6 +294,8 @@
     $('room-messages').innerHTML = '';
     $('t-input').value = '';                    // 防浏览器表单恢复带入旧内容
     $('t-result-wrap').classList.add('hidden');
+    renderLangChips(state.room ? state.room.langs : null);
+    renderToneChips();
     pollMessages();                       // 立即拉一次
     every(pollMessages, 2000);            // 房间共享历史 2s 轮询
     every(pollBadge, 15000);              // 收件箱角标 15s
@@ -306,8 +374,8 @@
       body: {
         token: state.token,
         text: text,
-        target_lang: $('t-lang').value,
-        tone: $('t-tone').value
+        target_lang: state.lang,
+        tone: state.tone
       }
     }).then(function (d) {
       state.lastResult = d.result;
@@ -754,6 +822,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     bind();
     toggleCommanderSelect();
+    renderRoomLangChips();
     loadTones();
     boot();
   });

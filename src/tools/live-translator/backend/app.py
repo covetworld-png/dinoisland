@@ -423,10 +423,16 @@ def room_join():
     phash = hashlib.sha256(passphrase.encode()).hexdigest()
     room = models.find_room_by_passphrase_hash(phash)
     if not room:
-        rid = models.create_room(phash, passphrase, user['id'] or None)
+        langs = data.get('langs')
+        if langs is not None:
+            if not isinstance(langs, list) or not langs or \
+                    any(l not in translate.LANGS for l in langs):
+                return err('langs 必须为至少一种支持的语言代码数组')
+        rid = models.create_room(phash, passphrase, user['id'] or None, langs)
         room = models.get_room(rid)
     models.touch_presence(room['id'], user['id'], user['nickname'])
-    return ok(room_id=room['id'], room_name=room['name'])
+    room_langs = room['langs'].split(',') if room['langs'] else None
+    return ok(room_id=room['id'], room_name=room['name'], langs=room_langs)
 
 
 @app.route('/api/rooms/<int:rid>/messages')
@@ -461,6 +467,9 @@ def room_add_message(rid):
         return err('内容不能为空')
     if target_lang not in translate.LANGS or tone not in translate.get_tones():
         return err('语言或语气无效')
+    room = models.get_room(rid)
+    if room['langs'] and target_lang not in room['langs'].split(','):
+        return err('该房间未开启此语言的翻译')
     mid = models.add_message(rid, user['id'], user['nickname'], source_text,
                              tone, target_lang, result_text, back_text, profanity)
     row = q_one_message(mid)

@@ -86,23 +86,17 @@
     <h1>进入直播房间</h1>
     <p class="muted">输入本场直播口令。同一口令进入同一房间，历史记录全员共享。</p>
     <input id="room-pass" maxlength="32" placeholder="直播口令（至少 4 位）">
+    <label>本房间支持的语言（开房人预设，默认全选）</label>
+    <div class="chip-row" id="room-lang-chips"></div>
     <button id="btn-join-room" class="primary">进入 / 创建房间</button>
   </section>
 
   <!-- 翻译主界面 -->
   <section id="view-main" class="hidden">
     <div class="translate-panel">
+      <div class="chip-row" id="lang-chips" title="目标语言"></div>
+      <div class="chip-row" id="tone-chips" title="语气"></div>
       <div class="t-row">
-        <select id="t-lang" title="目标语言">
-          <option value="vi">越南语</option>
-          <option value="id">印尼语</option>
-          <option value="th">泰语</option>
-          <option value="pt">葡萄牙语</option>
-          <option value="es">西班牙语</option>
-          <option value="ms">马来西亚语</option>
-          <option value="en">英语</option>
-        </select>
-        <select id="t-tone" title="语气"></select>
         <button id="btn-translate" class="primary">翻译并复制</button>
       </div>
       <textarea id="t-input" rows="3" maxlength="1000" autocomplete="off" placeholder="输入中文，回车+Ctrl 发送…"></textarea>

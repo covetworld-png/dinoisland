@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS rooms (
     passphrase_hash TEXT NOT NULL UNIQUE,
     name            TEXT NOT NULL,
     creator_id      INTEGER REFERENCES users(id),
+    langs           TEXT,
     created_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE TABLE IF NOT EXISTS messages (
@@ -116,6 +117,9 @@ def init_db():
     if 'profanity' not in cols:
         conn.execute('ALTER TABLE messages ADD COLUMN profanity INTEGER NOT NULL DEFAULT 0')
     # 存量库迁移：role CHECK 扩展 mentor + 修复 rename 遗留的 users_old 悬空外键
+    cols = [r['name'] for r in conn.execute('PRAGMA table_info(rooms)')]
+    if 'langs' not in cols:
+        conn.execute('ALTER TABLE rooms ADD COLUMN langs TEXT')
     conn.execute('PRAGMA foreign_keys=OFF')
     for tbl in ('users', 'applications', 'rooms'):
         row = conn.execute(
@@ -264,10 +268,10 @@ def find_room_by_passphrase_hash(phash):
     return q('SELECT * FROM rooms WHERE passphrase_hash = ?', (phash,), one=True)
 
 
-def create_room(phash, name, creator_id):
+def create_room(phash, name, creator_id, langs=None):
     return execute(
-        'INSERT INTO rooms(passphrase_hash, name, creator_id) VALUES(?,?,?)',
-        (phash, name, creator_id))
+        'INSERT INTO rooms(passphrase_hash, name, creator_id, langs) VALUES(?,?,?,?)',
+        (phash, name, creator_id, ','.join(langs) if langs else None))
 
 
 def get_room(rid):

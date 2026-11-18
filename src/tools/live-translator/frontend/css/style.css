@@ -117,6 +117,17 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
   padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;
 }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 5px 12px; border-radius: 14px; font-size: 13px;
+  background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+  cursor: pointer; user-select: none;
+}
+.chip:hover { border-color: var(--accent); }
+.chip.active {
+  background: var(--accent); border-color: var(--accent);
+  color: var(--on-accent); font-weight: 700;
+}
 .t-row { display: flex; gap: 10px; }
 .t-row select { width: auto; flex: 1; }
 .t-row button { flex-shrink: 0; margin-top: 0; }
