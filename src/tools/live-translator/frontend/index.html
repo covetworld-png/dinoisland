@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261118c">
+<link rel="stylesheet" href="css/style.css?v=20261118d">
 </head>
 <body>
 
@@ -87,7 +87,14 @@
   <section id="view-main" class="hidden">
     <div class="translate-panel">
       <div class="pick-row">
-        <span class="pick-label">译成</span>
+        <span class="pick-label">方向</span>
+        <div class="chip-row dir-row">
+          <button type="button" class="chip active" id="dir-from-zh">中 → 外</button>
+          <button type="button" class="chip" id="dir-to-zh">外 → 中</button>
+        </div>
+      </div>
+      <div class="pick-row">
+        <span class="pick-label" id="lang-label">译成</span>
         <div class="chip-row lang-row" id="lang-chips"></div>
       </div>
       <div class="pick-row">
@@ -180,6 +187,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261118c"></script>
+<script src="js/app.js?v=20261118d"></script>
 </body>
 </html>

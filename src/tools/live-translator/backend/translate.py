@@ -64,9 +64,23 @@ _SYSTEM_TMPL = (
     '"profanity": <true 或 false>}}。不要输出任何其他内容。'
 )
 
+_SYSTEM_TO_ZH = (
+    '你是游戏直播场景的翻译助手。将用户输入的{lang}翻译成中文。\n'
+    '要求：\n'
+    '1. 准确、通顺的中文，保留原意与说话语气。\n'
+    '2. 判断原文是否包含粗俗、侮辱或敏感用语（profanity）。\n'
+    '3. 把你的中文译文回译成{lang}（供发送者核对是否走样）。\n'
+    '只输出一个 JSON 对象，格式：{{"result": "<中文译文>", "back": "<回译为lang>", '
+    '"profanity": <true 或 false>}}。不要输出任何其他内容。'
+)
 
-def build_prompt(text, target_lang, tone, tones=None):
+
+def build_prompt(text, target_lang, tone, tones=None, to_zh=False):
     lang = LANGS.get(target_lang)
+    if to_zh:
+        if not lang:
+            return None
+        return _SYSTEM_TO_ZH.format(lang=lang), 0
     tones = tones or get_tones()
     tone_info = tones.get(tone)
     if not lang or not tone_info:
@@ -77,9 +91,9 @@ def build_prompt(text, target_lang, tone, tones=None):
     return _SYSTEM_TMPL.format(lang=lang, tone_desc=tone_info['desc'], glossary=g), len(hits)
 
 
-def translate(text, target_lang, tone, timeout=30, tones=None):
-    """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设。"""
-    built = build_prompt(text, target_lang, tone, tones)
+def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False):
+    """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设；to_zh=外语译中文。"""
+    built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
     if built is None:
         return None, '不支持的目标语言或语气'
     system, _n_hits = built

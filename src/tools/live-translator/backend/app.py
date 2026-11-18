@@ -518,10 +518,11 @@ def room_add_message(rid):
     target_lang = data.get('target_lang') or ''
     if not source_text or not result_text:
         return err('内容不能为空')
-    if target_lang not in translate.LANGS or tone not in translate.get_tones():
+    if (target_lang not in translate.LANGS and target_lang != 'zh') \
+            or tone not in translate.get_tones():
         return err('语言或语气无效')
     room = models.get_room(rid)
-    if room['langs'] and target_lang not in room['langs'].split(','):
+    if room['langs'] and target_lang != 'zh' and target_lang not in room['langs'].split(','):
         return err('该房间未开启此语言的翻译')
     mid = models.add_message(rid, user['id'], user['nickname'], source_text,
                              tone, target_lang, result_text, back_text, profanity)
@@ -544,13 +545,14 @@ def do_translate():
     text = (data.get('text') or '').strip()
     target_lang = data.get('target_lang') or ''
     tone = data.get('tone') or 'friendly'
+    to_zh = data.get('direction') == 'to_zh'   # 外语→中文反向翻译
     if not text:
         return err('请输入要翻译的内容')
     if len(text) > 1000:
         return err('内容过长（限 1000 字）')
     if target_lang not in translate.LANGS:
-        return err('不支持的目标语言')
-    if tone not in translate.get_tones():
+        return err('不支持的语言')
+    if not to_zh and tone not in translate.get_tones():
         return err('不支持的语气')
 
     # 限流：每 token 2 秒 1 次
@@ -572,7 +574,7 @@ def do_translate():
             tones_for_prompt = merged
 
     result, error = translate.translate(text, target_lang, tone,
-                                        tones=tones_for_prompt)
+                                        tones=tones_for_prompt, to_zh=to_zh)
     if error:
         return err(error, 502)
     return ok(result=result['result'], back=result['back'],

@@ -6,7 +6,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var LS_TOKEN = 'lt_token', LS_ROOM = 'lt_room', LS_HISTORY = 'lt_history', LS_ADMIN = 'lt_admin';
-  var LANG_NAMES = { vi: '越南语', id: '印尼语', th: '泰语', pt: '葡萄牙语', es: '西班牙语', ms: '马来西亚语', en: '英语' };
+  var LANG_NAMES = { vi: '越南语', id: '印尼语', th: '泰语', pt: '葡萄牙语', es: '西班牙语', ms: '马来西亚语', en: '英语', zh: '中文' };
   var LANG_ORDER = ['vi', 'id', 'th', 'pt', 'es', 'ms', 'en'];
   var ROLE_NAMES = { escort: '陪玩', commander: '指挥', mentor: '导师', admin: '管理员' };
   var tonesMap = { polite: '礼貌', friendly: '亲切', lively: '活泼' };  // 启动后由 /api/tones 刷新
@@ -31,7 +31,8 @@
     lastBack: '',
     lastProfanity: false,
     lang: 'vi',
-    tone: 'friendly'
+    tone: 'friendly',
+    dir: 'from_zh'
   };
 
   function loadTones() {
@@ -426,6 +427,20 @@
     $('btn-send').disabled = !hasResult;
   }
 
+  function recLang() { return state.dir === 'to_zh' ? 'zh' : state.lang; }  // 记录用目标语言
+
+  function applyDirUI() {
+    var toZh = state.dir === 'to_zh';
+    $('lang-label').textContent = toZh ? '译自' : '译成';
+    $('tone-chips').closest('.pick-row').classList.toggle('hidden', toZh);
+    $('dir-from-zh').classList.toggle('active', !toZh);
+    $('dir-to-zh').classList.toggle('active', toZh);
+    $('t-input').setAttribute('placeholder', toZh
+      ? '输入外语（如越南语），停顿翻译成中文'
+      : '输入中文，停顿实时预览；回车 = 复制 + 存入房间');
+    translateNow({ silent: true, force: true });
+  }
+
   function renderResult(text, d, statusMsg) {
     state.lastSource = text;
     state.lastResult = d.result;
@@ -443,7 +458,7 @@
       $('t-back').classList.add('hidden');
     }
     $('t-warn').classList.toggle('hidden', !d.profanity);
-    saveHistory(text, d.result, d.target_lang, d.tone, d.back, d.profanity);
+    saveHistory(text, d.result, recLang(), state.tone, d.back, d.profanity);
   }
 
   function translateNow(opts) {
@@ -460,10 +475,10 @@
     var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面是最新输入的完整译文
     api('api/translate', {
       method: 'POST',
-      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone }
+      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir }
     }).then(function (d) {
       if (seq !== translateSeq) return;  // 已有更新的请求
-      renderResult(text, d, '实时预览 · 回车复制并存入房间');
+      renderResult(text, d, state.dir === 'to_zh' ? '实时预览 · 回车复制并存入房间' : '实时预览 · 回车复制并存入房间');
     }).catch(function (e) {
       if (seq !== translateSeq) return;  // 过期请求的错误不再处理
       if (e.message && e.message.indexOf('太频繁') >= 0) {
@@ -523,12 +538,12 @@
     };
     if (text === state.lastSource && state.lastResult) {
       commit({ result: state.lastResult, back: state.lastBack,
-               profanity: state.lastProfanity, tone: state.tone, target_lang: state.lang });
+               profanity: state.lastProfanity, tone: state.tone, target_lang: recLang() });
     } else {
       $('t-status').textContent = '翻译中…完成后自动复制并存入房间';
       api('api/translate', {
         method: 'POST',
-        body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone }
+        body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir }
       }).then(commit).catch(function (e) { toast(e.message, true); });
     }
   }
@@ -954,6 +969,18 @@
         .catch(function () { toast('复制失败，请手动选择复制', true); });
     });
     $('btn-send').addEventListener('click', sendCurrent);
+    $('dir-from-zh').addEventListener('click', function () {
+      if (state.dir === 'from_zh') return;
+      state.dir = 'from_zh';
+      state.lastSource = null;
+      applyDirUI();
+    });
+    $('dir-to-zh').addEventListener('click', function () {
+      if (state.dir === 'to_zh') return;
+      state.dir = 'to_zh';
+      state.lastSource = null;
+      applyDirUI();
+    });
 
     // 顶栏
     $('btn-inbox').addEventListener('click', openInbox);
