@@ -6,6 +6,7 @@
 """
 import hashlib
 import os
+import re
 import sqlite3
 import time
 
@@ -69,6 +70,11 @@ def require_admin():
     return username, None
 
 
+def _valid_nickname(nickname):
+    """昵称规则（2026-11-18 裁定）：2-8 个汉字。"""
+    return bool(re.fullmatch(r'[\u4e00-\u9fff]{2,8}', nickname or ''))
+
+
 def user_payload(user):
     return {
         'id': user['id'],
@@ -107,8 +113,8 @@ def register():
     commander_id = data.get('commander_id')
     note = (data.get('note') or '').strip() or None
 
-    if not (1 <= len(nickname) <= 20):
-        return err('昵称长度需 1-20 字')
+    if not _valid_nickname(nickname):
+        return err('昵称需为 2-8 个汉字（例如：狗蛋）')
 
     approval_on = models.get_setting('approval_enabled', '1') == '1'
 
@@ -272,8 +278,8 @@ def decide(aid):
     if new_nickname:
         if action != 'approve':
             return err('仅通过时可修改昵称')
-        if not (1 <= len(new_nickname) <= 20):
-            return err('昵称长度需 1-20 字')
+        if not _valid_nickname(new_nickname):
+            return err('昵称需为 2-8 个汉字（例如：狗蛋）')
         taken = models.get_user_by_nickname(new_nickname)
         if taken and taken['id'] != app_row['applicant_id']:
             return err('该昵称已被占用', 409)

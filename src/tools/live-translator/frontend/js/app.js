@@ -374,7 +374,7 @@
           var div = document.createElement('div');
           div.className = 'app-item';
           div.innerHTML =
-            '<div class="app-head"><input class="app-nick-input" maxlength="20" value="' +
+            '<div class="app-head"><input class="app-nick-input" maxlength="8" value="' +
               esc(a.nickname).replace(/"/g, '&quot;') + '" title="通过前可修改昵称">' +
             '<span class="muted">申请成为「' + (ROLE_NAMES[a.apply_role] || a.apply_role) + '」 · ' +
             esc(a.created_at) + '</span></div>' +
@@ -632,11 +632,12 @@
     });
     $('btn-register').addEventListener('click', function () {
       var role = document.querySelector('input[name=role]:checked').value;
-      var body = {
-        nickname: $('reg-nickname').value.trim(),
-        role: role,
-        note: $('reg-note').value.trim()
-      };
+      var nickname = $('reg-nickname').value.trim();
+      if (!/[\u4e00-\u9fff]{2,8}/.test(nickname) || !/^([\u4e00-\u9fff]{2,8})$/.test(nickname)) {
+        toast('昵称需为 2-8 个汉字（例如：狗蛋）', true);
+        return;
+      }
+      var body = { nickname: nickname, role: role, note: $('reg-note').value.trim() };
       if (role === 'escort') body.commander_id = parseInt($('reg-commander').value, 10) || null;
       api('api/register', { method: 'POST', body: body })
         .then(function (d) {
