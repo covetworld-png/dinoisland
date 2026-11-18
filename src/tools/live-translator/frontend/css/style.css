@@ -142,18 +142,14 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   font-size: 13px; font-weight: 700; color: var(--muted);
 }
 .lang-row { flex: 1; }
-.t-send {
-  width: 100%; margin-top: 2px; padding: 12px; font-size: 15px; letter-spacing: 2px;
-}
-.t-row { display: flex; gap: 10px; }
-.t-row select { width: auto; flex: 1; }
-.t-row button { flex-shrink: 0; margin-top: 0; }
 textarea { resize: vertical; font-family: inherit; }
 .t-result {
   background: var(--panel2); border: 1px solid var(--accent); border-radius: 8px;
-  padding: 12px 38px 12px 12px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; word-break: break-word;
-  position: relative;
+  padding: 12px 38px 12px 12px; font-size: 16px; line-height: 1.6;
+  white-space: pre-wrap; word-break: break-word;
+  position: relative; display: block; min-height: 88px;
 }
+#t-result-text { display: block; }
 /* 译文框内右下角图标组：发送（左）+ 复制（右），常驻以禁用态表示不可用 */
 .t-copy, .t-send {
   position: absolute; bottom: 6px;
