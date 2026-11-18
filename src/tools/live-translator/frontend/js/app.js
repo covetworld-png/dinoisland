@@ -459,37 +459,35 @@
   function postToRoom() {
     var text = currentInput();
     if (!text) return;
-    var doPost = function (d) {
-      if (!state.room) {  // 无房间：仅清空，结果已复制
-        $('t-input').value = '';
-        state.lastSource = null;
-        return;
-      }
-      api('api/rooms/' + state.room.room_id + '/messages', {
-        method: 'POST',
-        body: {
-          token: state.token,
-          source_text: text, result_text: d.result,
-          back_text: d.back || undefined, profanity: d.profanity,
-          tone: d.tone, target_lang: d.target_lang
-        }
-      }).then(function (r) {
-        appendMessage(r.message);
-        $('t-input').value = '';
-        state.lastSource = null;
-        $('t-status').textContent = '已存入房间记录';
-        setResultState('empty');
-      }).catch(function (e) { toast('房间记录保存失败：' + e.message, true); });
-    };
-    if (text === state.lastSource && state.lastResult) {
-      doPost({ result: state.lastResult, back: state.lastBack,
-               profanity: state.lastProfanity, tone: state.tone, target_lang: state.lang });
-    } else {
-      api('api/translate', {
-        method: 'POST',
-        body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone }
-      }).then(doPost).catch(function (e) { toast(e.message, true); });
+    if (!(text === state.lastSource && state.lastResult)) {
+      // 译文未就绪：先翻译，停留输入框，不写入房间
+      translateNow({ silent: true, force: true });
+      $('t-status').textContent = '翻译中…完成后回车可存入房间';
+      return;
     }
+    var d = { result: state.lastResult, back: state.lastBack,
+              profanity: state.lastProfanity, tone: state.tone, target_lang: state.lang };
+    if (!state.room) {  // 无房间：仅清空，结果已复制
+      $('t-input').value = '';
+      state.lastSource = null;
+      setResultState('empty');
+      return;
+    }
+    api('api/rooms/' + state.room.room_id + '/messages', {
+      method: 'POST',
+      body: {
+        token: state.token,
+        source_text: text, result_text: d.result,
+        back_text: d.back || undefined, profanity: d.profanity,
+        tone: d.tone, target_lang: d.target_lang
+      }
+    }).then(function (r) {
+      appendMessage(r.message);
+      $('t-input').value = '';
+      state.lastSource = null;
+      $('t-status').textContent = '已存入房间记录';
+      setResultState('empty');
+    }).catch(function (e) { toast('房间记录保存失败：' + e.message, true); });
   }
 
   /* ---------- 收件箱 ---------- */
@@ -901,6 +899,7 @@
     });
     $('t-input').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
+        if (e.isComposing) return;   // 中文输入法选字回车，不触发
         e.preventDefault();
         clearTimeout(debounceTimer);
         if (e.ctrlKey || e.metaKey) { translateNow({ silent: false, force: true }); }
