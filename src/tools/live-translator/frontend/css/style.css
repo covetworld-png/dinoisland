@@ -136,6 +136,19 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   color: var(--text); font-weight: 700;
 }
 .chip.locked { pointer-events: none; opacity: .9; }
+/* 房间快捷预设（人名/前缀） */
+.preset-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  background: var(--panel2); border: 1px dashed var(--border); border-radius: 8px;
+  padding: 6px 10px;
+}
+.preset-label { font-size: 11px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+.preset-group { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.preset-chip { padding: 3px 10px; font-size: 12px; user-select: none; }
+.preset-chip .preset-del {
+  margin-left: 5px; color: var(--muted); font-style: normal; cursor: pointer;
+}
+.preset-chip .preset-del:hover { color: var(--danger); }
 /* 翻译面板：行标签 + 统一芯片尺寸 */
 .pick-row { display: flex; align-items: flex-start; gap: 10px; }
 .pick-label {

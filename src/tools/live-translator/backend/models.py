@@ -78,6 +78,15 @@ CREATE TABLE IF NOT EXISTS room_presence (
     last_seen TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     PRIMARY KEY (room_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS room_presets (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id    INTEGER NOT NULL REFERENCES rooms(id),
+    kind       TEXT NOT NULL CHECK(kind IN ('name','prefix')),
+    value      TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_presets_room ON room_presets(room_id);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
 """
@@ -382,3 +391,23 @@ def get_user_tones(uid):
 
 def set_user_tones(uid, tones_json):
     execute('UPDATE users SET tones = ? WHERE id = ?', (tones_json, uid))
+
+
+# ---------- room presets（房间快捷插入：人名/前缀） ----------
+
+def list_presets(rid):
+    return q('SELECT * FROM room_presets WHERE room_id = ? ORDER BY kind, id', (rid,))
+
+
+def add_preset(rid, kind, value, created_by):
+    return execute(
+        'INSERT INTO room_presets(room_id, kind, value, created_by) VALUES(?,?,?,?)',
+        (rid, kind, value, created_by))
+
+
+def get_preset(pid):
+    return q('SELECT * FROM room_presets WHERE id = ?', (pid,), one=True)
+
+
+def delete_preset(pid):
+    execute('DELETE FROM room_presets WHERE id = ?', (pid,))

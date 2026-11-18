@@ -295,6 +295,38 @@ def decide(aid):
     return ok(message=msg)
 
 
+# ---------- 房间快捷预设（人名/前缀，点击插入输入框） ----------
+
+@app.route('/api/rooms/<int:rid>/presets', methods=['POST'])
+def room_add_preset(rid):
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    if not models.get_room(rid):
+        return err('房间不存在', 404)
+    data = request.json or {}
+    kind = data.get('kind')
+    value = (data.get('value') or '').strip()
+    if kind not in ('name', 'prefix'):
+        return err('kind 必须为 name 或 prefix')
+    if not (1 <= len(value) <= 100):
+        return err('内容长度需 1-100 字')
+    pid = models.add_preset(rid, kind, value, user['nickname'])
+    return ok(id=pid)
+
+
+@app.route('/api/rooms/<int:rid>/presets/<int:pid>', methods=['DELETE'])
+def room_delete_preset(rid, pid):
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    p = models.get_preset(pid)
+    if not p or p['room_id'] != rid:
+        return err('预设不存在', 404)
+    models.delete_preset(pid)
+    return ok(message='已删除')
+
+
 # ---------- 审批总开关 ----------
 
 @app.route('/api/settings')
@@ -539,8 +571,10 @@ def room_messages(rid):
     online = [r['nickname'] for r in models.list_online(rid)]
     room = models.get_room(rid)
     room_langs = room['langs'].split(',') if room and room['langs'] else None
+    presets = [{'id': p['id'], 'kind': p['kind'], 'value': p['value']}
+               for p in models.list_presets(rid)]
     return ok(messages=[_msg_payload(r) for r in rows], online=online,
-              langs=room_langs)
+              langs=room_langs, presets=presets)
 
 
 @app.route('/api/rooms/<int:rid>/messages', methods=['POST'])

@@ -263,7 +263,6 @@
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
     $('btn-tones').classList.toggle('hidden', u.status !== 'approved');
-    $('btn-snippets').classList.toggle('hidden', u.status !== 'approved');
     if (state.room && u.status === 'approved') {
       $('tb-room').textContent = state.room.name;
       $('tb-room').classList.remove('hidden');
@@ -376,6 +375,8 @@
     renderLangChips(state.room ? state.room.langs : null);
     renderToneChips();
     setResultState('empty');
+    roomPresets = [];
+    renderPresets([]);
     pollMessages();                       // 立即拉一次
     every(pollMessages, 2000);            // 房间共享历史 2s 轮询
     every(pollBadge, 15000);              // 收件箱角标 15s
@@ -408,6 +409,7 @@
         localStorage.setItem(LS_ROOM, JSON.stringify(state.room));
         renderLangChips(d.langs);
       }
+      if (d.presets) renderPresets(d.presets);
       renderOnline(d.online || []);
     }).catch(function () {
       $('room-poll-status').textContent = '· 同步中断，重试中';
@@ -899,92 +901,70 @@
     }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
-  /* ---------- 快捷指令（本机自定义，{arg} 占位） ---------- */
+    /* ---------- 房间快捷预设（人名/前缀，点击插入输入框） ---------- */
 
-  var LS_SNIPPETS = 'lt_snippets';
-  var DEFAULT_SNIPPETS = [
-    { cmd: '/ann',   text: '/ann {arg}',   note: '小公屏' },
-    { cmd: '/bcall', text: '/bcall {arg}', note: '大公屏' },
-    { cmd: '/pf',    text: '/pf {arg}',    note: 'pf' },
-    { cmd: '/skin',  text: '/skin {arg}',  note: '皮肤代码' }
-  ];
+  var roomPresets = [];
 
-  function getSnippets() {
-    try {
-      var s = JSON.parse(localStorage.getItem(LS_SNIPPETS) || 'null');
-      if (Array.isArray(s)) return s;
-    } catch (e) {}
-    localStorage.setItem(LS_SNIPPETS, JSON.stringify(DEFAULT_SNIPPETS));
-    return DEFAULT_SNIPPETS.slice();
-  }
-
-  function saveSnippets(list) {
-    localStorage.setItem(LS_SNIPPETS, JSON.stringify(list));
-  }
-
-  var suppressExpand = false;
-
-  function expandSnippet(text) {
-    var m = text.match(/^(\/\S+)(?:\s+([\s\S]*))?$/);
-    if (!m) return text;
-    var cmd = m[1], arg = m[2] || '';
-    var list = getSnippets();
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].cmd === cmd) {
-        var tpl = list[i].text;
-        if (tpl.indexOf('{arg}') >= 0) return tpl.split('{arg}').join(arg);
-        return tpl;  // 无 {arg}：整句替换
-      }
-    }
-    return text;
-  }
-
-  function maybeExpandInput() {
-    if (suppressExpand) { suppressExpand = false; return; }
+  function insertAtCursor(text) {
     var el = $('t-input');
-    var val = el.value;
-    if (!/^\/\S+/.test(val)) return;
-    var expanded = expandSnippet(val.trim());
-    if (expanded !== val.trim()) {
-      suppressExpand = true;
-      el.value = expanded;
-    }
+    var start = el.selectionStart != null ? el.selectionStart : el.value.length;
+    var end = el.selectionEnd != null ? el.selectionEnd : start;
+    el.value = el.value.slice(0, start) + text + el.value.slice(end);
+    var pos = start + text.length;
+    el.setSelectionRange(pos, pos);
+    el.focus();
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
-  function renderSnippetList() {
-    var box = $('snippet-list');
-    if (!box) return;
-    var list = getSnippets();
-    box.innerHTML = '';
-    list.forEach(function (sn, i) {
-      var div = document.createElement('div');
-      div.className = 'app-item';
-      div.innerHTML =
-        '<div class="app-head"><b>' + esc(sn.cmd) + '</b><span class="muted">' + esc(sn.note || '') + '</span></div>' +
-        '<input class="sn-text" value="' + esc(sn.text).replace(/"/g, '&quot;') + '" placeholder="模板，{arg} = 指令后内容">' +
-        '<div class="app-actions"><button class="approve sn-save">保存</button>' +
-        '<button class="reject sn-del">删除</button></div>';
-      div.querySelector('.sn-save').addEventListener('click', function () {
-        list[i].text = div.querySelector('.sn-text').value;
-        saveSnippets(list);
-        toast('已保存 ' + sn.cmd);
+  function renderPresets(presets) {
+    roomPresets = presets || roomPresets || [];
+    var row = $('preset-row');
+    if (!state.room) { row.classList.add('hidden'); return; }
+    row.classList.remove('hidden');
+    ['name', 'prefix'].forEach(function (kind) {
+      var box = $('presets-' + kind);
+      box.innerHTML = '';
+      roomPresets.filter(function (p) { return p.kind === kind; }).forEach(function (p) {
+        var chip = document.createElement('span');
+        chip.className = 'chip preset-chip';
+        chip.title = '点击插入输入框';
+        chip.innerHTML = esc(p.value) + '<i class="preset-del" title="删除">×</i>';
+        chip.addEventListener('click', function (e) {
+          if (e.target.classList.contains('preset-del')) return;
+          insertAtCursor(p.value);
+        });
+        chip.querySelector('.preset-del').addEventListener('click', function () {
+          if (!confirm('删除预设「' + p.value + '」？')) return;
+          api('api/rooms/' + state.room.room_id + '/presets/' + p.id, {
+            method: 'DELETE',
+            body: { token: state.token }
+          }).then(function () {
+            roomPresets = roomPresets.filter(function (x) { return x.id !== p.id; });
+            renderPresets();
+          }).catch(function (err) { toast(err.message, true); });
+        });
+        box.appendChild(chip);
       });
-      div.querySelector('.sn-del').addEventListener('click', function () {
-        if (!confirm('删除指令 ' + sn.cmd + '？')) return;
-        list.splice(i, 1);
-        saveSnippets(list);
-        renderSnippetList();
-      });
-      box.appendChild(div);
     });
   }
 
-  function openSnippets() {
-    $('overlay-snippets').classList.remove('hidden');
-    renderSnippetList();
+  function addPreset(kind) {
+    var label = kind === 'name' ? '人名' : '前缀';
+    var value = window.prompt('输入要预设的' + label + '（点击插入输入框）：');
+    if (value === null) return;
+    value = value.trim();
+    if (!value) return;
+    api('api/rooms/' + state.room.room_id + '/presets', {
+      method: 'POST',
+      body: { token: state.token, kind: kind, value: value }
+    }).then(function (r) {
+      roomPresets.push({ id: r.id, kind: kind, value: value });
+      renderPresets();
+      toast('已添加' + label + '：' + value);
+    }).catch(function (e) { toast(e.message, true); });
   }
 
-  /* ---------- 我的语气预设（个人） ---------- */
+/* ---------- 我的语气预设（个人） ---------- */
 
   function openMyTones() {
     $('overlay-tones').classList.remove('hidden');
@@ -1170,7 +1150,6 @@
 
     // 翻译：输入即显示加载三点并停顿自动翻译；回车存房间；Ctrl+回车立即翻译
     $('t-input').addEventListener('input', function () {
-      maybeExpandInput();
       var text = currentInput();
       if (!text) { clearTimeout(debounceTimer); setResultState('empty'); state.lastSource = null; return; }
       if (text !== state.lastSource) setResultState('loading');
@@ -1211,21 +1190,8 @@
     $('btn-logout').addEventListener('click', logout);
     $('btn-theme').addEventListener('click', toggleTheme);
     $('btn-tones').addEventListener('click', openMyTones);
-    $('btn-snippets').addEventListener('click', openSnippets);
-    $('btn-sn-add').addEventListener('click', function () {
-      var cmd = $('sn-cmd').value.trim();
-      var text = $('sn-text').value.trim();
-      if (!/^\/\S+$/.test(cmd)) { toast('指令格式如 /ann', true); return; }
-      if (!text) { toast('填模板内容', true); return; }
-      var list = getSnippets();
-      if (list.some(function (s) { return s.cmd === cmd; })) { toast('该指令已存在', true); return; }
-      list.push({ cmd: cmd, text: text, note: '' });
-      saveSnippets(list);
-      $('sn-cmd').value = '';
-      $('sn-text').value = '';
-      renderSnippetList();
-      toast('已新增 ' + cmd);
-    });
+    $('btn-preset-add-name').addEventListener('click', function () { addPreset('name'); });
+    $('btn-preset-add-prefix').addEventListener('click', function () { addPreset('prefix'); });
     applyThemeIcon();
 
     // 弹层关闭
