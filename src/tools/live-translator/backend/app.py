@@ -499,7 +499,10 @@ def room_messages(rid):
     models.touch_presence(rid, user['id'], user['nickname'])   # 轮询即心跳
     rows = models.list_messages_since(rid, since)
     online = [r['nickname'] for r in models.list_online(rid)]
-    return ok(messages=[_msg_payload(r) for r in rows], online=online)
+    room = models.get_room(rid)
+    room_langs = room['langs'].split(',') if room and room['langs'] else None
+    return ok(messages=[_msg_payload(r) for r in rows], online=online,
+              langs=room_langs)
 
 
 @app.route('/api/rooms/<int:rid>/messages', methods=['POST'])

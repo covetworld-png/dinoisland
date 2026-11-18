@@ -360,6 +360,12 @@
       if (d.messages.length) {
         state.lastSince = d.messages[d.messages.length - 1].created_at;
       }
+      if (d.langs && state.room && !state.room.langs) {
+        // 旧房间本地无预设数据：从轮询收敛语言空间
+        state.room.langs = d.langs;
+        localStorage.setItem(LS_ROOM, JSON.stringify(state.room));
+        renderLangChips(d.langs);
+      }
       renderOnline(d.online || []);
     }).catch(function () {
       $('room-poll-status').textContent = '· 同步中断，重试中';
@@ -431,6 +437,17 @@
 
   function recLang() { return state.dir === 'to_zh' ? 'zh' : state.lang; }  // 记录用目标语言
 
+  function langAllowed() {
+    // 房间预设约束：中→外限制目标语，外→中限制源语言
+    if (state.room && state.room.langs &&
+        state.room.langs.indexOf(state.lang) < 0) {
+      $('t-status').textContent = '该房间未开启「' + (LANG_NAMES[state.lang] || state.lang) +
+        '」，请换语言或联系开房人';
+      return false;
+    }
+    return true;
+  }
+
   function applyDirUI() {
     var toZh = state.dir === 'to_zh';
     $('lang-label').textContent = toZh ? '译自' : '译成';
@@ -481,6 +498,7 @@
       return;
     }
     if (!opts.force && text === state.lastSource && state.lastResult) return;  // 无变化
+    if (!langAllowed()) return;
     setResultState('loading');
     $('t-status').textContent = '翻译中…';
     var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面是最新输入的完整译文
@@ -521,6 +539,7 @@
   function sendCurrent() {
     var text = currentInput();
     if (!text) return;
+    if (!langAllowed()) return;
     var commit = function (d) {
       renderResult(text, d, '已复制 · 存入房间记录');
       copyText(d.result).then(function () {
