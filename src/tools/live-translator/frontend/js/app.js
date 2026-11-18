@@ -662,6 +662,15 @@
     document.querySelectorAll('[data-close]').forEach(function (btn) {
       btn.addEventListener('click', function () { $(btn.dataset.close).classList.add('hidden'); });
     });
+    // 显示/隐藏密码
+    document.querySelectorAll('.toggle-pass').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var input = $(btn.dataset.target);
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? '隐藏' : '显示';
+      });
+    });
     document.querySelectorAll('.overlay').forEach(function (ov) {
       ov.addEventListener('click', function (e) { if (e.target === ov) ov.classList.add('hidden'); });
     });

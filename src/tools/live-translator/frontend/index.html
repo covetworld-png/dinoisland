@@ -53,7 +53,10 @@
     <details class="restore">
       <summary>管理员登录</summary>
       <input id="adm-user" placeholder="账号">
-      <input id="adm-pass" type="password" placeholder="密码">
+      <div class="pass-row">
+        <input id="adm-pass" type="password" placeholder="密码">
+        <button type="button" class="small toggle-pass" data-target="adm-pass">显示</button>
+      </div>
       <button id="btn-admin-login">登录</button>
     </details>
   </section>
@@ -133,7 +136,10 @@
     <div class="panel-head"><h2>管理面板</h2><button class="close" data-close="overlay-admin">✕</button></div>
     <div id="admin-login-wrap" class="panel-body">
       <input id="admin-username" placeholder="管理员账号">
-      <input id="admin-password" type="password" placeholder="密码">
+      <div class="pass-row">
+        <input id="admin-password" type="password" placeholder="密码">
+        <button type="button" class="small toggle-pass" data-target="admin-password">显示</button>
+      </div>
       <button id="btn-admin-do-login" class="primary">登录</button>
     </div>
     <div id="admin-main" class="panel-body hidden">
