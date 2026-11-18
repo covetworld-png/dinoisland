@@ -67,6 +67,7 @@ b { color: var(--accent); }
   color: var(--text); border-radius: 8px; padding: 5px 9px; cursor: pointer; font-size: 14px;
 }
 .tb-btn:hover { border-color: var(--accent); }
+.tb-btn-text { font-size: 12px; font-weight: 600; padding: 6px 10px; }
 .badge {
   position: absolute; top: -6px; right: -6px; background: var(--badge); color: #fff;
   font-size: 10px; border-radius: 9px; min-width: 16px; height: 16px; line-height: 16px;
