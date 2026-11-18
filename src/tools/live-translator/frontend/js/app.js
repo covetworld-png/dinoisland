@@ -164,20 +164,24 @@
   }
 
   function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise(function (resolve, reject) {
+    // HTTP 环境（非安全上下文）navigator.clipboard 不可用：
+    // 优先 execCommand 兜底（页面聚焦时可靠），失败再试 clipboard API
+    try {
       var ta = document.createElement('textarea');
       ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
       document.body.appendChild(ta);
+      ta.focus();
       ta.select();
-      try { document.execCommand('copy') ? resolve() : reject(new Error('copy failed')); }
-      catch (e) { reject(e); }
+      ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy');
       ta.remove();
-    });
+      if (ok) return Promise.resolve();
+    } catch (e) { /* fallthrough */ }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return Promise.reject(new Error('当前浏览器不支持自动复制'));
   }
 
   function esc(s) {
@@ -440,8 +444,8 @@
       saveHistory(text, d.result, d.target_lang, d.tone, d.back, d.profanity);
       copyText(d.result).then(function () {
         if (!opts.silent) toast('已复制到剪贴板');
-      }).catch(function () {
-        toast('自动复制失败，请手动复制', true);
+      }).catch(function (e) {
+        $('t-status').textContent = '自动复制失败，请点译文右下角复制图标（' + e.message + '）';
       });
     }).catch(function (e) {
       if (seq !== translateSeq) return;  // 过期请求的错误不再处理
