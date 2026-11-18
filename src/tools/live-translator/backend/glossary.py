@@ -10,6 +10,7 @@
 import json
 import os
 import re
+import unicodedata
 
 _MD_SOURCE = os.path.normpath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
@@ -79,15 +80,23 @@ def _load():
             _terms = []
 
 
+def _fold(s):
+    """小写 + 去变音符号（越南语玩家常省略声调）。"""
+    return ''.join(c for c in unicodedata.normalize('NFD', s)
+                   if unicodedata.category(c) != 'Mn').casefold()
+
+
 def match_terms(text, limit=30):
     """返回输入文本中命中的术语列表 [{zh,en,vn}]，按术语长度降序（长词优先）。
 
     同一中文词在表中多次出现时只保留首次出现（权威表主表在前）。
+    匹配大小写不敏感、变音符号不敏感（越南语/英语术语常有变体）。
     """
     _load()
+    text_f = _fold(text)
     seen_zh, hits = set(), []
     for t in sorted(_terms, key=lambda x: -len(x['zh'])):
-        if t['zh'] in seen_zh or not t['zh'] or t['zh'] not in text:
+        if t['zh'] in seen_zh or not t['zh'] or _fold(t['zh']) not in text_f:
             continue
         seen_zh.add(t['zh'])
         hits.append(t)
@@ -97,12 +106,16 @@ def match_terms(text, limit=30):
 
 
 def match_terms_by_col(col, text, limit=30):
-    """按指定列（'vn'/'en'）反向匹配：输入为外语时的术语命中。"""
+    """按指定列（'vn'/'en'）反向匹配：输入为外语时的术语命中。
+
+    大小写不敏感、变音符号不敏感。
+    """
     _load()
+    text_f = _fold(text)
     seen, hits = set(), []
     for t in sorted(_terms, key=lambda x: -len(x[col] or '')):
         val = t.get(col) or ''
-        if not val or val in seen or val not in text:
+        if not val or val in seen or _fold(val) not in text_f:
             continue
         seen.add(val)
         hits.append(t)
