@@ -98,17 +98,18 @@ def build_prompt(text, target_lang, tone, tones=None, to_zh=False):
 
 
 def _term_pairs(hits, target_lang, to_zh):
-    """命中术语的展示对 [{src, dst}]，按翻译方向生成。"""
+    """命中术语的展示对 [{src, dst}]，按翻译方向生成；src 优先显示实际命中的名称（含别名）。"""
     pairs = []
     for t in hits:
+        matched = t.get('matched') or t['zh']
         if to_zh:
             col = 'vn' if target_lang == 'vi' else 'en'
             if t.get(col) and t.get('zh'):
-                pairs.append({'src': t[col], 'dst': t['zh']})
+                pairs.append({'src': matched, 'dst': t['zh']})
         else:
             dst = t.get('vn') if (target_lang == 'vi' and t.get('vn')) else t.get('en')
             if dst:
-                pairs.append({'src': t['zh'], 'dst': dst})
+                pairs.append({'src': matched, 'dst': dst})
     return pairs
 
 
