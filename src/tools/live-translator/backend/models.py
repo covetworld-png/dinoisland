@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
     token         TEXT NOT NULL UNIQUE,
     reviewer_ref  TEXT,
     reject_reason TEXT,
+    tones         TEXT,
     created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     decided_at    TEXT
 );
@@ -117,6 +118,9 @@ def init_db():
     if 'profanity' not in cols:
         conn.execute('ALTER TABLE messages ADD COLUMN profanity INTEGER NOT NULL DEFAULT 0')
     # 存量库迁移：role CHECK 扩展 mentor + 修复 rename 遗留的 users_old 悬空外键
+    ucols = [r['name'] for r in conn.execute('PRAGMA table_info(users)')]
+    if 'tones' not in ucols:
+        conn.execute('ALTER TABLE users ADD COLUMN tones TEXT')
     cols = [r['name'] for r in conn.execute('PRAGMA table_info(rooms)')]
     if 'langs' not in cols:
         conn.execute('ALTER TABLE rooms ADD COLUMN langs TEXT')
@@ -360,3 +364,21 @@ def get_setting(key, default=None):
 
 def set_setting(key, value):
     execute('INSERT OR REPLACE INTO settings(key, value) VALUES(?,?)', (key, str(value)))
+
+
+# ---------- 个人语气预设 ----------
+
+def get_user_tones(uid):
+    """返回用户自定义语气 JSON（dict）或 None。"""
+    row = q('SELECT tones FROM users WHERE id = ?', (uid,), one=True)
+    if row and row['tones']:
+        try:
+            import json
+            return json.loads(row['tones'])
+        except ValueError:
+            return None
+    return None
+
+
+def set_user_tones(uid, tones_json):
+    execute('UPDATE users SET tones = ? WHERE id = ?', (tones_json, uid))

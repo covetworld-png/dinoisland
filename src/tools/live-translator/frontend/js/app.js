@@ -208,6 +208,7 @@
     var canReview = (u.role === 'commander' || u.role === 'mentor') && u.status === 'approved';
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
+    $('btn-tones').classList.toggle('hidden', u.status !== 'approved');
     if (state.room && u.status === 'approved') {
       $('tb-room').textContent = state.room.name;
       $('tb-room').classList.remove('hidden');
@@ -734,6 +735,74 @@
     }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
+  /* ---------- 我的语气预设（个人） ---------- */
+
+  function openMyTones() {
+    $('overlay-tones').classList.remove('hidden');
+    var box = $('my-tones');
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
+      box.innerHTML = '';
+      d.tones.forEach(function (t) {
+        var div = document.createElement('div');
+        div.className = 'app-item';
+        div.innerHTML =
+          '<div class="app-head"><b>' + esc(t.name) + '</b>' +
+          (t.custom ? '<span class="msg-tag">已自定义</span>' : '<span class="muted">默认</span>') + '</div>' +
+          '<input class="tone-name" maxlength="20" value="' + esc(t.name).replace(/"/g, '&quot;') + '">' +
+          '<textarea class="tone-desc" rows="2" maxlength="200">' + esc(t.desc) + '</textarea>' +
+          '<div class="app-actions"><button class="tone-ai">AI 填写</button>' +
+          '<button class="approve tone-save">保存</button></div>';
+        div.querySelector('.tone-ai').addEventListener('click', function () {
+          var btnAi = div.querySelector('.tone-ai');
+          var keyword = div.querySelector('.tone-name').value.trim();
+          if (!keyword) { toast('请先填写语气名称', true); return; }
+          btnAi.disabled = true;
+          api('api/tones/ai-desc', {
+            method: 'POST',
+            body: { token: state.token, keyword: keyword }
+          }).then(function (r) {
+            div.querySelector('.tone-desc').value = r.desc;
+            toast('已填入描述，确认后点保存');
+          }).catch(function (e) { toast(e.message, true); })
+            .finally(function () { btnAi.disabled = false; });
+        });
+        div.querySelector('.tone-save').addEventListener('click', function () {
+          saveMyTone(t.key, div);
+        });
+        box.appendChild(div);
+      });
+    }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  function saveMyTone(key, div) {
+    api('api/my-tones', {
+      method: 'PUT',
+      body: {
+        token: state.token,
+        tones: [{
+          key: key,
+          name: div.querySelector('.tone-name').value.trim(),
+          desc: div.querySelector('.tone-desc').value.trim()
+        }]
+      }
+    }).then(function () {
+      toast('已保存，翻译即时生效');
+      openMyTones();          // 刷新编辑态
+      refreshMyTonesChips();  // 更新翻译面板芯片
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function refreshMyTonesChips() {
+    api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
+      toneKeys = d.tones.map(function (t) {
+        tonesMap[t.key] = t.name;
+        return t.key;
+      });
+      renderToneChips();
+    }).catch(function () {});
+  }
+
   /* ---------- 个人历史（本机） ---------- */
 
   function getHistory() {
@@ -848,6 +917,7 @@
     $('btn-switch-room').addEventListener('click', leaveRoom);
     $('btn-logout').addEventListener('click', logout);
     $('btn-theme').addEventListener('click', toggleTheme);
+    $('btn-tones').addEventListener('click', openMyTones);
     applyThemeIcon();
 
     // 弹层关闭

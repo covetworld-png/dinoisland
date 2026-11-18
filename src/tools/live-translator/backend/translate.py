@@ -65,9 +65,9 @@ _SYSTEM_TMPL = (
 )
 
 
-def build_prompt(text, target_lang, tone):
+def build_prompt(text, target_lang, tone, tones=None):
     lang = LANGS.get(target_lang)
-    tones = get_tones()
+    tones = tones or get_tones()
     tone_info = tones.get(tone)
     if not lang or not tone_info:
         return None
@@ -77,9 +77,9 @@ def build_prompt(text, target_lang, tone):
     return _SYSTEM_TMPL.format(lang=lang, tone_desc=tone_info['desc'], glossary=g), len(hits)
 
 
-def translate(text, target_lang, tone, timeout=30):
-    """调用 DeepSeek，返回 (result_text, error)。"""
-    built = build_prompt(text, target_lang, tone)
+def translate(text, target_lang, tone, timeout=30, tones=None):
+    """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设。"""
+    built = build_prompt(text, target_lang, tone, tones)
     if built is None:
         return None, '不支持的目标语言或语气'
     system, _n_hits = built

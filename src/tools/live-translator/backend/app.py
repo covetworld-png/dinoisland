@@ -5,6 +5,7 @@
 本地调试：python app.py（FLASK 自带 5000 端口）
 """
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -323,6 +324,40 @@ def tones():
     return ok(tones=[{'key': r['key'], 'name': r['name'], 'desc': r['desc']} for r in rows])
 
 
+@app.route('/api/my-tones', methods=['GET', 'PUT'])
+def my_tones():
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    if request.method == 'GET':
+        merged = translate.get_tones()
+        custom = models.get_user_tones(user['id'])
+        if custom:
+            for k, v in custom.items():
+                if isinstance(v, dict) and v.get('desc'):
+                    merged[k] = v
+        return ok(tones=[{'key': k, 'name': t['name'], 'desc': t['desc'],
+                          'custom': bool(custom and k in custom)}
+                         for k, t in merged.items()])
+    data = request.json or {}
+    tones = data.get('tones')
+    if not isinstance(tones, list) or not tones:
+        return err('tones 必须为非空数组')
+    cleaned = {}
+    for t in tones:
+        if not isinstance(t, dict) or not t.get('key'):
+            return err('语气条目格式错误')
+        name = (t.get('name') or '').strip()
+        desc = (t.get('desc') or '').strip()
+        if not (1 <= len(name) <= 20):
+            return err('名称长度需 1-20 字')
+        if not (1 <= len(desc) <= 200):
+            return err('描述长度需 1-200 字')
+        cleaned[t['key']] = {'name': name, 'desc': desc}
+    models.set_user_tones(user['id'], json.dumps(cleaned, ensure_ascii=False))
+    return ok(message='已保存，翻译即时生效')
+
+
 @app.route('/api/admin/tones/<key>', methods=['PUT'])
 def admin_update_tone(key):
     admin, resp_err = require_admin()
@@ -347,6 +382,24 @@ def admin_tone_ai_desc():
     if resp_err:
         return resp_err
     data = request.json or {}
+    keyword = (data.get('keyword') or '').strip()
+    if not (1 <= len(keyword) <= 20):
+        return err('请先填写 1-20 字的语气名称')
+    desc, error = translate.ai_tone_desc(keyword)
+    if error:
+        return err(error, 502)
+    return ok(desc=desc)
+
+
+@app.route('/api/tones/ai-desc', methods=['POST'])
+def tone_ai_desc():
+    """AI 生成语气描述：管理员或通过审批的用户均可用。"""
+    data = request.json or {}
+    token = data.get('token') or ''
+    user = models.get_user_by_token(token)
+    admin = auth.verify_admin_token(token)
+    if not admin and not (user and user['status'] == 'approved'):
+        return err('未登录或未通过审批', 401)
     keyword = (data.get('keyword') or '').strip()
     if not (1 <= len(keyword) <= 20):
         return err('请先填写 1-20 字的语气名称')
@@ -507,7 +560,19 @@ def do_translate():
         return err('翻译太频繁，请稍候', 429)
     _last_translate[user['token']] = now
 
-    result, error = translate.translate(text, target_lang, tone)
+    # 个人语气预设（管理员的全局 tones 为默认/回退）
+    user_tones = models.get_user_tones(user['id'])
+    tones_for_prompt = None
+    if user_tones:
+        effective = {k: v for k, v in user_tones.items()
+                     if isinstance(v, dict) and v.get('desc')}
+        if effective:
+            merged = translate.get_tones()
+            merged.update(effective)
+            tones_for_prompt = merged
+
+    result, error = translate.translate(text, target_lang, tone,
+                                        tones=tones_for_prompt)
     if error:
         return err(error, 502)
     return ok(result=result['result'], back=result['back'],
