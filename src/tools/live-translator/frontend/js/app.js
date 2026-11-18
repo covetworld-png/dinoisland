@@ -106,7 +106,10 @@
     }).catch(function () {});
   }
 
-  /* ---------- 开房页：语言预设（多选，默认全选） ---------- */
+  /* ---------- 开房页：语言预设（多选，默认全不选） ---------- */
+
+  var roomPreset = null;   // {exists, langs} 口令查前结果
+  var lookupTimer = null;
 
   function renderRoomLangChips() {
     var box = $('room-lang-chips');
@@ -122,6 +125,38 @@
       });
       box.appendChild(chip);
     });
+  }
+
+  function updateRoomLangArea() {
+    var box = $('room-lang-chips');
+    var hint = $('room-lang-hint');
+    if (roomPreset && roomPreset.exists && roomPreset.langs) {
+      box.innerHTML = roomPreset.langs.map(function (code) {
+        return '<span class="chip active locked">' + esc(LANG_NAMES[code] || code) + '</span>';
+      }).join('');
+      hint.textContent = '该房间已由房主预设语言，遵循房主设置，不可修改';
+    } else if (roomPreset && roomPreset.exists) {
+      box.innerHTML = '';
+      hint.textContent = '该房间未预设语言（旧房间），进入后可用全部语言';
+    } else {
+      renderRoomLangChips();
+      hint.textContent = '你是开房人：按需勾选，至少一种';
+    }
+  }
+
+  function lookupRoomPreset() {
+    var pass = $('room-pass').value.trim();
+    if (pass.length < 4) {
+      roomPreset = null;
+      updateRoomLangArea();
+      return;
+    }
+    api('api/rooms/lookup?token=' + encodeURIComponent(state.token) +
+        '&passphrase=' + encodeURIComponent(pass)).then(function (d) {
+      if ($('room-pass').value.trim() !== pass) return;  // 输入已变，丢弃
+      roomPreset = d;
+      updateRoomLangArea();
+    }).catch(function () {});
   }
 
   function selectedRoomLangs() {
