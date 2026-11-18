@@ -384,7 +384,7 @@
 
   /* ---------- 翻译：停顿自动翻译（谷歌式）+ 回车存房间 ---------- */
 
-  var debounceTimer = null, retryTimer = null;
+  var debounceTimer = null, retryTimer = null, translateSeq = 0;
 
   function currentInput() { return $('t-input').value.trim(); }
 
@@ -414,10 +414,12 @@
     if (!opts.force && text === state.lastSource && state.lastResult) return;  // 无变化
     setResultState('loading');
     $('t-status').textContent = '翻译中…';
+    var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面与剪贴板始终是最新输入的完整译文
     api('api/translate', {
       method: 'POST',
       body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone }
     }).then(function (d) {
+      if (seq !== translateSeq) return;  // 已有更新的请求
       state.lastSource = text;
       state.lastResult = d.result;
       state.lastBack = d.back;
@@ -442,6 +444,7 @@
         toast('自动复制失败，请手动复制', true);
       });
     }).catch(function (e) {
+      if (seq !== translateSeq) return;  // 过期请求的错误不再处理
       if (e.message && e.message.indexOf('太频繁') >= 0) {
         clearTimeout(retryTimer);
         retryTimer = setTimeout(function () { translateNow({ silent: true, force: true }); }, 1600);
