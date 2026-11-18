@@ -105,7 +105,7 @@
 
   /* ---------- 视图切换 ---------- */
 
-  var VIEWS = ['view-auth', 'view-pending', 'view-room', 'view-main'];
+  var VIEWS = ['view-auth', 'view-pending', 'view-room', 'view-main', 'view-offline'];
   function show(view) {
     VIEWS.forEach(function (v) { $(v).classList.toggle('hidden', v !== view); });
     $('topbar').classList.toggle('hidden', view === 'view-auth');
@@ -625,6 +625,7 @@
       loadCommanders();
     });
     $('btn-pending-logout').addEventListener('click', logout);
+    $('btn-retry').addEventListener('click', boot);
 
     // 房间
     $('btn-join-room').addEventListener('click', joinRoom);
