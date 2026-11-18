@@ -145,23 +145,19 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 textarea { resize: vertical; font-family: inherit; }
 .t-result {
   background: var(--panel2); border: 1px solid var(--accent); border-radius: 8px;
-  padding: 10px 38px 10px 12px; font-size: 16px; line-height: 1.6;
+  padding: 10px 76px 10px 12px; font-size: 16px; line-height: 1.6;
   white-space: pre-wrap; word-break: break-word;
-  position: relative; display: block;
+  position: relative;
 }
 #t-result-text { display: block; }
-/* 译文框内右下角图标组：发送（左）+ 复制（右），常驻以禁用态表示不可用 */
-.t-copy, .t-send {
-  position: absolute; bottom: 6px;
+/* 译文框右下角图标组：发送 + 复制，常驻以禁用态表示不可用 */
+.t-actions { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 2px; }
+.t-actions button {
   background: none; border: none; color: var(--muted);
   padding: 5px; cursor: pointer; line-height: 0; border-radius: 6px;
 }
-.t-copy { right: 6px; }
-.t-send { right: 32px; }
-.t-copy:hover:not(:disabled), .t-send:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
-.t-copy:disabled, .t-send:disabled { opacity: .3; cursor: default; }
-#t-result-wrap { display: flex; align-items: flex-start; gap: 8px; }
-#t-result-wrap .result-col { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.t-actions button:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
+.t-actions button:disabled { opacity: .3; cursor: default; }
 .t-back {
   background: var(--panel2); border: 1px solid var(--border); border-left: 3px solid var(--accent);
   border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--text);
