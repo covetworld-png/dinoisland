@@ -7,6 +7,7 @@
   --muted: #8b98a9;
   --accent: #3fb68b;
   --accent-hover: #4fce9f;
+  --accent-soft: rgba(63, 182, 139, .16);
   --on-accent: #06110d;
   --danger: #e5534b;
   --badge: #e5534b;
@@ -22,6 +23,7 @@
   --muted: #75839a;
   --accent: #2f6fed;
   --accent-hover: #4a83f0;
+  --accent-soft: rgba(47, 111, 237, .12);
   --on-accent: #ffffff;
   --danger: #d64541;
   --badge: #e0534b;
@@ -122,31 +124,24 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
   padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;
 }
-.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
-  padding: 5px 12px; border-radius: 14px; font-size: 13px;
+  padding: 6px 14px; border-radius: 16px; font-size: 13px;
   background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
   cursor: pointer; user-select: none;
 }
-.chip:hover { border-color: var(--accent); }
+.chip:hover { border-color: var(--accent); color: var(--text); }
 .chip.active {
-  background: var(--accent); border-color: var(--accent);
-  color: var(--on-accent); font-weight: 700;
+  background: var(--accent-soft); border-color: var(--accent);
+  color: var(--text); font-weight: 700;
 }
-/* 翻译面板：行标签 + 主次层级 */
+/* 翻译面板：行标签 + 统一芯片尺寸 */
 .pick-row { display: flex; align-items: flex-start; gap: 10px; }
 .pick-label {
-  flex-shrink: 0; width: 32px; padding-top: 8px;
+  flex-shrink: 0; width: 32px; padding-top: 7px;
   font-size: 13px; font-weight: 700; color: var(--muted);
 }
 .lang-row { flex: 1; }
-.lang-row .chip {
-  padding: 7px 16px; font-size: 14px; border-radius: 16px;
-  color: var(--text);
-}
-.tone-row .chip {
-  padding: 4px 12px; font-size: 12px; border-radius: 12px;
-}
 .t-send {
   width: 100%; margin-top: 2px; padding: 12px; font-size: 15px; letter-spacing: 2px;
 }
