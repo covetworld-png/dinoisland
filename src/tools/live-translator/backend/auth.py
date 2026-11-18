@@ -55,3 +55,8 @@ def verify_admin_login(username, password):
             password.encode(), config.ADMIN_PASSWORD.encode()):
         return issue_admin_token(username)
     return None
+
+
+def verify_admin_login_request(username, password):
+    """容忍首尾空格的登录（如误触空格/全角转半角由前端提示）。"""
+    return verify_admin_login((username or '').strip(), (password or '').strip())

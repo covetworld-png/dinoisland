@@ -313,8 +313,8 @@ def admin_tone_ai_desc():
 @app.route('/api/admin/login', methods=['POST'])
 def admin_login():
     data = request.json or {}
-    token = auth.verify_admin_login((data.get('username') or '').strip(),
-                                    data.get('password') or '')
+    token = auth.verify_admin_login_request(data.get('username'),
+                                            data.get('password'))
     if not token:
         return err('账号或密码错误', 401)
     return ok(admin_token=token, username=config.ADMIN_USERNAME)
