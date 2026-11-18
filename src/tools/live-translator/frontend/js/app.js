@@ -6,7 +6,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var LS_TOKEN = 'lt_token', LS_ROOM = 'lt_room', LS_HISTORY = 'lt_history', LS_ADMIN = 'lt_admin';
-  var LANG_NAMES = { vi: '越南语', id: '印尼语', th: '泰语', pt: '葡萄牙语', es: '西班牙语', ms: '马来西亚语' };
+  var LANG_NAMES = { vi: '越南语', id: '印尼语', th: '泰语', pt: '葡萄牙语', es: '西班牙语', ms: '马来西亚语', en: '英语' };
   var ROLE_NAMES = { escort: '陪玩', commander: '指挥', mentor: '导师', admin: '管理员' };
   var tonesMap = { polite: '礼貌', friendly: '亲切', lively: '活泼' };  // 启动后由 /api/tones 刷新
 
