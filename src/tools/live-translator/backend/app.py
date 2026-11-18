@@ -464,6 +464,23 @@ def _msg_payload(r):
     }
 
 
+@app.route('/api/rooms/lookup')
+def room_lookup():
+    """入房前检查：房间是否已存在及语言预设（决定语言选择是否锁定）。"""
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    passphrase = (request.args.get('passphrase') or '').strip()
+    if len(passphrase) < 4:
+        return ok(exists=False, langs=None)
+    phash = hashlib.sha256(passphrase.encode()).hexdigest()
+    room = models.find_room_by_passphrase_hash(phash)
+    if not room:
+        return ok(exists=False, langs=None)
+    return ok(exists=True, name=room['name'],
+              langs=room['langs'].split(',') if room['langs'] else None)
+
+
 @app.route('/api/rooms/join', methods=['POST'])
 def room_join():
     user, resp_err = require_user()

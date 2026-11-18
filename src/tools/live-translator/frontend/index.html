@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261118f">
+<link rel="stylesheet" href="css/style.css?v=20261118g">
 </head>
 <body>
 
@@ -78,8 +78,9 @@
     <h1>进入直播房间</h1>
     <p class="muted">输入本场直播口令。同一口令进入同一房间，历史记录全员共享。</p>
     <input id="room-pass" maxlength="32" placeholder="直播口令（至少 4 位）">
-    <label>本房间支持的语言（按需勾选，至少一种）</label>
+    <label>本房间支持的语言</label>
     <div class="chip-row" id="room-lang-chips"></div>
+    <p class="muted" id="room-lang-hint">你是开房人：按需勾选，至少一种</p>
     <button id="btn-join-room" class="primary">进入 / 创建房间</button>
   </section>
 
@@ -188,6 +189,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261118f"></script>
+<script src="js/app.js?v=20261118g"></script>
 </body>
 </html>

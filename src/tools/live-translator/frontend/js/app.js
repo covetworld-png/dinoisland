@@ -312,11 +312,17 @@
   function joinRoom() {
     var pass = $('room-pass').value.trim();
     if (pass.length < 4) { toast('口令至少 4 位', true); return; }
-    var langs = selectedRoomLangs();
-    if (!langs.length) { toast('请至少选择一种本房间支持的语言', true); return; }
+    var body = { token: state.token, passphrase: pass };
+    if (roomPreset && roomPreset.exists) {
+      body.langs = undefined;   // 已存在房间：遵循房主预设，不带 langs
+    } else {
+      var langs = selectedRoomLangs();
+      if (!langs.length) { toast('请至少选择一种本房间支持的语言', true); return; }
+      body.langs = langs;
+    }
     api('api/rooms/join', {
       method: 'POST',
-      body: { token: state.token, passphrase: pass, langs: langs }
+      body: body
     }).then(function (d) {
       state.room = { room_id: d.room_id, name: d.room_name, langs: d.langs };
       localStorage.setItem(LS_ROOM, JSON.stringify(state.room));
@@ -974,6 +980,10 @@
 
     // 房间
     $('btn-join-room').addEventListener('click', joinRoom);
+    $('room-pass').addEventListener('input', function () {
+      clearTimeout(lookupTimer);
+      lookupTimer = setTimeout(lookupRoomPreset, 400);
+    });
     $('room-pass').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') joinRoom();
     });

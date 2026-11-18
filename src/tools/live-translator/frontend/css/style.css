@@ -135,6 +135,7 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   background: var(--accent-soft); border-color: var(--accent);
   color: var(--text); font-weight: 700;
 }
+.chip.locked { pointer-events: none; opacity: .9; }
 /* 翻译面板：行标签 + 统一芯片尺寸 */
 .pick-row { display: flex; align-items: flex-start; gap: 10px; }
 .pick-label {
