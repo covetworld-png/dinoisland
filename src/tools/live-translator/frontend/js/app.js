@@ -165,7 +165,19 @@
 
   function copyText(text) {
     // HTTP 环境（非安全上下文）navigator.clipboard 不可用：
-    // 优先 execCommand 兜底（页面聚焦时可靠），失败再试 clipboard API
+    // 优先 execCommand 兜底（页面聚焦时可靠），失败再试 clipboard API。
+    // 复制用的临时 textarea 会抢焦点：操作前后保存/恢复输入框焦点与光标。
+    var prevActive = document.activeElement;
+    var prevStart = prevActive && 'selectionStart' in prevActive ? prevActive.selectionStart : null;
+    var prevEnd = prevActive && 'selectionEnd' in prevActive ? prevActive.selectionEnd : null;
+    var restoreFocus = function () {
+      if (prevActive && prevActive.id === 't-input' && document.body.contains(prevActive)) {
+        prevActive.focus();
+        if (prevStart !== null) {
+          try { prevActive.setSelectionRange(prevStart, prevEnd); } catch (e) {}
+        }
+      }
+    };
     try {
       var ta = document.createElement('textarea');
       ta.value = text;
@@ -176,10 +188,11 @@
       ta.setSelectionRange(0, text.length);
       var ok = document.execCommand('copy');
       ta.remove();
+      restoreFocus();
       if (ok) return Promise.resolve();
     } catch (e) { /* fallthrough */ }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text);
+      return navigator.clipboard.writeText(text).then(function () { restoreFocus(); });
     }
     return Promise.reject(new Error('当前浏览器不支持自动复制'));
   }
