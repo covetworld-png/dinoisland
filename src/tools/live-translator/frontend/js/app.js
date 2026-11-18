@@ -408,16 +408,22 @@
   var DOTS_HTML = '<span class="t-dots"><i>·</i><i>·</i><i>·</i></span>';
 
   function setResultState(mode) {
+    var textEl = $('t-result-text');
     if (mode === 'loading') {
-      $('t-result').innerHTML = DOTS_HTML;
+      textEl.innerHTML = DOTS_HTML;
+      textEl.className = '';
     } else if (mode === 'empty') {
-      $('t-result').innerHTML = '<span class="t-placeholder">译文将显示在这里</span>';
+      textEl.innerHTML = '译文将显示在这里';
+      textEl.className = 't-placeholder';
       $('t-status').textContent = '';
     }
     if (mode !== 'done') {
       $('t-back').classList.add('hidden');
       $('t-warn').classList.add('hidden');
     }
+    var hasResult = mode === 'done';
+    $('btn-copy').disabled = !hasResult;
+    $('btn-send').disabled = !hasResult;
   }
 
   function translateNow(opts) {
@@ -442,11 +448,10 @@
       state.lastBack = d.back;
       state.lastProfanity = d.profanity;
       $('t-status').textContent = '点右下角图标复制 · 回车/纸飞机存入房间';
-      $('t-result').textContent = d.result;
-      $('t-result').appendChild($('btn-send'));   // 图标组挂译文框内右下角
-      $('t-result').appendChild($('btn-copy'));
-      $('btn-send').classList.remove('hidden');
-      $('btn-copy').classList.remove('hidden');
+      $('t-result-text').textContent = d.result;
+      $('t-result-text').className = '';
+      $('btn-send').disabled = false;
+      $('btn-copy').disabled = false;
       if (d.back) {
         $('t-back').textContent = d.back;
         $('t-back').classList.remove('hidden');
@@ -927,8 +932,7 @@
       }
     });
     $('btn-copy').addEventListener('click', function () {
-      var text = $('t-result').textContent;   // 复制屏幕上已显示的译文，零延迟
-      copyText(text).then(function () { toast('已复制'); $('t-input').focus(); })
+      copyText(state.lastResult).then(function () { toast('已复制'); $('t-input').focus(); })
         .catch(function () { toast('复制失败，请手动选择复制', true); });
     });
     $('btn-send').addEventListener('click', postToRoom);

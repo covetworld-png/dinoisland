@@ -154,7 +154,7 @@ textarea { resize: vertical; font-family: inherit; }
   padding: 12px 38px 12px 12px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; word-break: break-word;
   position: relative;
 }
-/* 译文框内右下角图标组：发送（左）+ 复制（右） */
+/* 译文框内右下角图标组：发送（左）+ 复制（右），常驻以禁用态表示不可用 */
 .t-copy, .t-send {
   position: absolute; bottom: 6px;
   background: none; border: none; color: var(--muted);
@@ -162,7 +162,8 @@ textarea { resize: vertical; font-family: inherit; }
 }
 .t-copy { right: 6px; }
 .t-send { right: 32px; }
-.t-copy:hover, .t-send:hover { color: var(--accent); background: var(--accent-soft); }
+.t-copy:hover:not(:disabled), .t-send:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
+.t-copy:disabled, .t-send:disabled { opacity: .3; cursor: default; }
 #t-result-wrap { display: flex; align-items: flex-start; gap: 8px; }
 #t-result-wrap .result-col { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .t-back {
