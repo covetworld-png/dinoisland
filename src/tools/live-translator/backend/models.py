@@ -65,6 +65,10 @@ CREATE TABLE IF NOT EXISTS tones (
     desc TEXT NOT NULL,
     sort INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
 """
@@ -317,3 +321,14 @@ def get_tone(key):
 
 def update_tone(key, name, desc):
     execute('UPDATE tones SET name = ?, desc = ? WHERE key = ?', (name, desc, key))
+
+
+# ---------- settings ----------
+
+def get_setting(key, default=None):
+    row = q('SELECT value FROM settings WHERE key = ?', (key,), one=True)
+    return row['value'] if row else default
+
+
+def set_setting(key, value):
+    execute('INSERT OR REPLACE INTO settings(key, value) VALUES(?,?)', (key, str(value)))

@@ -93,6 +93,12 @@ def static_proxy(path):
 
 # ---------- 身份 ----------
 
+def _auto_application(applicant_id, apply_role, reviewer_ref, note):
+    """开放模式下留痕：直接生成已通过的申请记录。"""
+    aid = models.create_application(applicant_id, apply_role, reviewer_ref, note)
+    models.decide_application(aid, 'approve', 'system(审批关闭)', None)
+
+
 @app.route('/api/register', methods=['POST'])
 def register():
     data = request.json or {}
@@ -104,6 +110,8 @@ def register():
     if not (1 <= len(nickname) <= 20):
         return err('昵称长度需 1-20 字')
 
+    approval_on = models.get_setting('approval_enabled', '1') == '1'
+
     existing = models.get_user_by_nickname(nickname)
     # 昵称即账号（2026-11-18 裁定）：已注册昵称沿用原角色
     effective_role = existing['role'] if existing else role
@@ -111,36 +119,49 @@ def register():
         return err('申请角色无效')
 
     # 审批路由（2026-11-18 导师制）：陪玩→指挥或导师；指挥→导师；导师→管理员
+    # 开放模式（审批关闭）下审批人无意义，跳过选择校验
     reviewer_ref = 'admin'
-    if effective_role == 'escort':
-        if commander_id == 'mentor':
+    if approval_on:
+        if effective_role == 'escort':
+            if commander_id == 'mentor':
+                reviewer_ref = 'mentor'
+            else:
+                commander = models.get_user_by_id(int(commander_id)) if commander_id else None
+                if not commander or commander['role'] != 'commander' or commander['status'] != 'approved':
+                    return err('请选择一位已通过审批的指挥，或由导师审批')
+                reviewer_ref = str(commander['id'])
+        elif effective_role == 'commander':
             reviewer_ref = 'mentor'
-        else:
-            commander = models.get_user_by_id(int(commander_id)) if commander_id else None
-            if not commander or commander['role'] != 'commander' or commander['status'] != 'approved':
-                return err('请选择一位已通过审批的指挥，或由导师审批')
-            reviewer_ref = str(commander['id'])
-    elif effective_role == 'commander':
-        reviewer_ref = 'mentor'
 
     if existing:
-        # 已注册昵称再次提交 = 重新申请。
-        # token 轮换（旧登录态失效）、状态回到 pending、按原角色重新走审批。
-        # 已知边界：无法区分「本人换设备」与「他人冒名」，由审批人把关；
-        # 反复提交可将他人账号置于待审（骚扰向量），属内部工具可接受风险。
+        # 已注册昵称再次提交 = 重新申请/找回（token 轮换，旧登录态失效）
         token = auth.gen_user_token()
+        if approval_on:
+            models.execute(
+                "UPDATE users SET token = ?, status = 'pending', reviewer_ref = ?, "
+                "reject_reason = NULL, decided_at = NULL WHERE id = ?",
+                (token, reviewer_ref, existing['id']))
+            models.create_application(existing['id'], effective_role, reviewer_ref, note)
+            return ok(token=token, status='pending',
+                      message='该昵称已注册，已重新提交申请，审批通过后即可使用')
+        # 开放模式：找回即开通
         models.execute(
-            "UPDATE users SET token = ?, status = 'pending', reviewer_ref = ?, "
-            "reject_reason = NULL, decided_at = NULL WHERE id = ?",
+            "UPDATE users SET token = ?, status = 'approved', reviewer_ref = ?, "
+            "reject_reason = NULL, decided_at = datetime('now','localtime') WHERE id = ?",
             (token, reviewer_ref, existing['id']))
-        models.create_application(existing['id'], effective_role, reviewer_ref, note)
-        return ok(token=token, status='pending',
-                  message='该昵称已注册，已重新提交申请，审批通过后即可使用')
+        _auto_application(existing['id'], effective_role, reviewer_ref, note)
+        return ok(token=token, status='approved',
+                  message='该昵称已找回，已自动开通（审批已关闭）')
 
     token = auth.gen_user_token()
     uid = models.create_user(nickname, role, token, reviewer_ref)
-    models.create_application(uid, role, reviewer_ref, note)
-    return ok(token=token, status='pending', message='申请已提交，等待审批')
+    if approval_on:
+        models.create_application(uid, role, reviewer_ref, note)
+        return ok(token=token, status='pending', message='申请已提交，等待审批')
+    # 开放模式：直接开通（留痕）
+    models.set_user_status(uid, 'approved')
+    _auto_application(uid, role, reviewer_ref, note)
+    return ok(token=token, status='approved', message='已自动开通（审批已关闭），开始使用')
 
 
 @app.route('/api/me')
@@ -265,6 +286,27 @@ def decide(aid):
     if new_nickname:
         msg += f'（昵称已改为 {new_nickname}）'
     return ok(message=msg)
+
+
+# ---------- 审批总开关 ----------
+
+@app.route('/api/settings')
+def settings():
+    return ok(approval_enabled=models.get_setting('approval_enabled', '1') == '1')
+
+
+@app.route('/api/admin/settings', methods=['PUT'])
+def admin_update_settings():
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    data = request.json or {}
+    enabled = data.get('approval_enabled')
+    if not isinstance(enabled, bool):
+        return err('approval_enabled 必须为布尔值')
+    models.set_setting('approval_enabled', '1' if enabled else '0')
+    return ok(approval_enabled=enabled,
+              message='审批机制已开启' if enabled else '审批机制已关闭，所有人输入昵称即可使用')
 
 
 # ---------- 语气预设 ----------

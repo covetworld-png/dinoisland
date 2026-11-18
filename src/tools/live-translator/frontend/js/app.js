@@ -133,7 +133,17 @@
 
   function boot() {
     clearTimers();
-    if (!state.token) { show('view-auth'); loadCommanders(); return; }
+    if (!state.token) {
+      show('view-auth'); loadCommanders();
+      api('api/settings').then(function (d) {
+        state.approvalOff = !d.approval_enabled;
+        toggleCommanderSelect();
+        if (!d.approval_enabled) {
+          toast('当前为开放模式：输入昵称即可直接使用（无需审批）');
+        }
+      }).catch(function () {});
+      return;
+    }
     api('api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
       state.user = d.user;
       if (d.user.status === 'approved') {
@@ -191,7 +201,8 @@
 
   function toggleCommanderSelect() {
     var role = document.querySelector('input[name=role]:checked').value;
-    $('reg-commander-wrap').classList.toggle('hidden', role !== 'escort');
+    $('reg-commander-wrap').classList.toggle('hidden',
+      role !== 'escort' || state.approvalOff === true);
   }
 
   /* ---------- 房间 ---------- */
@@ -407,12 +418,38 @@
     if (state.adminToken) {
       $('admin-login-wrap').classList.add('hidden');
       $('admin-main').classList.remove('hidden');
+      loadSettings();
       loadAdminRooms();
       loadInbox($('admin-apps'), true);
     } else {
       $('admin-login-wrap').classList.remove('hidden');
       $('admin-main').classList.add('hidden');
     }
+  }
+
+  function loadSettings() {
+    api('api/settings').then(function (d) {
+      $('approval-toggle').checked = d.approval_enabled;
+      $('approval-hint').textContent = d.approval_enabled
+        ? '已开启：昵称需审批后使用'
+        : '已关闭：任何人输入昵称即可直接使用';
+    }).catch(function () {});
+  }
+
+  function bindSettings() {
+    $('approval-toggle').addEventListener('change', function () {
+      var enabled = $('approval-toggle').checked;
+      api('api/admin/settings', {
+        method: 'PUT',
+        body: { token: state.adminToken, approval_enabled: enabled }
+      }).then(function (d) {
+        toast(d.message);
+        loadSettings();
+      }).catch(function (e) {
+        toast(e.message, true);
+        $('approval-toggle').checked = !enabled;
+      });
+    });
   }
 
   function adminLogin() {
@@ -677,6 +714,7 @@
 
     // 管理面板
     $('btn-admin-do-login').addEventListener('click', adminLogin);
+    bindSettings();
     document.querySelectorAll('.admin-tabs .tab').forEach(function (tab) {
       tab.addEventListener('click', function () {
         document.querySelectorAll('.admin-tabs .tab').forEach(function (t) { t.classList.remove('active'); });

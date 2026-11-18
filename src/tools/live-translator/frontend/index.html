@@ -143,6 +143,16 @@
       <button id="btn-admin-do-login" class="primary">登录</button>
     </div>
     <div id="admin-main" class="panel-body hidden">
+      <div class="settings-card">
+        <div>
+          <div class="settings-title">审批机制</div>
+          <div class="muted small-text" id="approval-hint">开启时昵称需审批；关闭后任何人输入昵称即可直接使用</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="approval-toggle">
+          <span class="slider"></span>
+        </label>
+      </div>
       <div class="admin-tabs">
         <button class="tab active" data-tab="rooms">房间记录</button>
         <button class="tab" data-tab="apps">申请收件箱 <span id="admin-app-badge" class="badge hidden">0</span></button>
