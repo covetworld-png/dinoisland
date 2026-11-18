@@ -168,6 +168,18 @@ textarea { resize: vertical; font-family: inherit; }
   background: var(--accent-soft); color: var(--accent);
   font-size: 11px; font-weight: 700; vertical-align: 1px;
 }
+/* 术语命中展示 */
+.t-terms {
+  background: var(--panel2); border: 1px solid var(--border); border-left: 3px solid #b48ce8;
+  border-radius: 8px; padding: 8px 12px; font-size: 13px; line-height: 1.8;
+  word-break: break-word;
+}
+.term-chip {
+  display: inline-block; margin: 0 6px 2px 0; padding: 1px 8px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--border);
+  font-size: 12px; color: var(--text);
+}
+.term-chip b { color: #b48ce8; margin: 0 2px; }
 /* 翻译区域占位与加载三点 */
 .t-placeholder { color: var(--muted); }
 .t-dots { display: inline-flex; gap: 4px; }

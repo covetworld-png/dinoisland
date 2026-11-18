@@ -77,6 +77,7 @@ _SYSTEM_TO_ZH = (
 
 
 def build_prompt(text, target_lang, tone, tones=None, to_zh=False):
+    """返回 (system_prompt, 命中术语列表)。"""
     lang = LANGS.get(target_lang)
     if to_zh:
         if not lang:
@@ -85,7 +86,7 @@ def build_prompt(text, target_lang, tone, tones=None, to_zh=False):
         hits = glossary.match_terms_by_col(col, text) if col else []
         note = glossary.glossary_note_to_zh(target_lang, hits)
         g = note if note else '普通词汇按常用译法即可。\n'
-        return _SYSTEM_TO_ZH.format(lang=lang, glossary=g), len(hits)
+        return _SYSTEM_TO_ZH.format(lang=lang, glossary=g), hits
     tones = tones or get_tones()
     tone_info = tones.get(tone)
     if not lang or not tone_info:
@@ -93,7 +94,22 @@ def build_prompt(text, target_lang, tone, tones=None, to_zh=False):
     hits = glossary.match_terms(text)
     note = glossary.glossary_note(target_lang, hits)
     g = note if note else '普通词汇按常用译法即可。\n'
-    return _SYSTEM_TMPL.format(lang=lang, tone_desc=tone_info['desc'], glossary=g), len(hits)
+    return _SYSTEM_TMPL.format(lang=lang, tone_desc=tone_info['desc'], glossary=g), hits
+
+
+def _term_pairs(hits, target_lang, to_zh):
+    """命中术语的展示对 [{src, dst}]，按翻译方向生成。"""
+    pairs = []
+    for t in hits:
+        if to_zh:
+            col = 'vn' if target_lang == 'vi' else 'en'
+            if t.get(col) and t.get('zh'):
+                pairs.append({'src': t[col], 'dst': t['zh']})
+        else:
+            dst = t.get('vn') if (target_lang == 'vi' and t.get('vn')) else t.get('en')
+            if dst:
+                pairs.append({'src': t['zh'], 'dst': dst})
+    return pairs
 
 
 def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False):
@@ -101,7 +117,7 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False):
     built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
     if built is None:
         return None, '不支持的目标语言或语气'
-    system, _n_hits = built
+    system, hits = built
     if not config.DEEPSEEK_API_KEY:
         return None, '服务器未配置 DeepSeek API Key'
 
@@ -133,7 +149,9 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False):
         content = data['choices'][0]['message']['content'].strip()
         if not content:
             return None, '模型返回空内容'
-        return parse_result(content), None
+        result = parse_result(content)
+        result['terms'] = _term_pairs(hits or [], target_lang, to_zh)
+        return result, None
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors='replace')[:300]
         return None, f'DeepSeek 接口错误 {e.code}: {detail}'

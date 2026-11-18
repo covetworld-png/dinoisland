@@ -578,7 +578,8 @@ def do_translate():
     if error:
         return err(error, 502)
     return ok(result=result['result'], back=result['back'],
-              profanity=result['profanity'], target_lang=target_lang, tone=tone)
+              profanity=result['profanity'], terms=result.get('terms', []),
+              target_lang=target_lang, tone=tone)
 
 
 if __name__ == '__main__':

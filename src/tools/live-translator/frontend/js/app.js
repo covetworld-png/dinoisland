@@ -30,6 +30,7 @@
     lastSource: null,
     lastBack: '',
     lastProfanity: false,
+    lastTerms: [],
     lang: 'vi',
     tone: 'friendly',
     dir: 'from_zh'
@@ -421,6 +422,7 @@
     if (mode !== 'done') {
       $('t-back').classList.add('hidden');
       $('t-warn').classList.add('hidden');
+      $('t-terms').classList.add('hidden');
     }
     var hasResult = mode === 'done';
     $('btn-copy').disabled = !hasResult;
@@ -446,6 +448,7 @@
     state.lastResult = d.result;
     state.lastBack = d.back;
     state.lastProfanity = d.profanity;
+    state.lastTerms = d.terms || [];
     $('t-status').textContent = statusMsg;
     $('t-result-text').textContent = d.result;
     $('t-result-text').className = '';
@@ -458,6 +461,14 @@
       $('t-back').classList.add('hidden');
     }
     $('t-warn').classList.toggle('hidden', !d.profanity);
+    if (d.terms && d.terms.length) {
+      $('t-terms-list').innerHTML = d.terms.map(function (t) {
+        return '<span class="term-chip">' + esc(t.src) + '<b>⇄</b>' + esc(t.dst) + '</span>';
+      }).join('');
+      $('t-terms').classList.remove('hidden');
+    } else {
+      $('t-terms').classList.add('hidden');
+    }
     saveHistory(text, d.result, recLang(), state.tone, d.back, d.profanity);
   }
 
@@ -538,7 +549,7 @@
     };
     if (text === state.lastSource && state.lastResult) {
       commit({ result: state.lastResult, back: state.lastBack,
-               profanity: state.lastProfanity, tone: state.tone, target_lang: recLang() });
+               profanity: state.lastProfanity, terms: state.lastTerms, tone: state.tone, target_lang: recLang() });
     } else {
       $('t-status').textContent = '翻译中…完成后自动复制并存入房间';
       api('api/translate', {
