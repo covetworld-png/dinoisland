@@ -263,6 +263,7 @@
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
     $('btn-tones').classList.toggle('hidden', u.status !== 'approved');
+    $('btn-snippets').classList.toggle('hidden', u.status !== 'approved');
     if (state.room && u.status === 'approved') {
       $('tb-room').textContent = state.room.name;
       $('tb-room').classList.remove('hidden');
@@ -495,6 +496,8 @@
     $('tone-chips').closest('.pick-row').classList.toggle('hidden', toZh);
     $('dir-from-zh').classList.toggle('active', !toZh);
     $('dir-to-zh').classList.toggle('active', toZh);
+    $('t-result').classList.toggle('dir-to-zh', toZh);
+    $('t-back').classList.toggle('dir-to-zh', toZh);
     $('t-input').setAttribute('placeholder', toZh
       ? '输入外语（如越南语），停顿翻译成中文'
       : '输入中文，停顿实时预览；回车 = 复制 + 存入房间');
@@ -820,7 +823,23 @@
     var box = $('admin-tones');
     box.innerHTML = '<div class="empty">加载中…</div>';
     api('api/tones').then(function (d) {
-      box.innerHTML = '<p class="muted">名称与描述保存后立即生效；描述会作为语气要求发给翻译模型。</p>';
+      box.innerHTML = '<p class="muted">全局默认语气（所有人可用）。名称与描述保存后立即生效；描述会作为语气要求发给翻译模型。</p>' +
+        '<div class="app-item"><input class="tone-name" id="at-new-name" maxlength="20" placeholder="新语气名称，如：狡黠">' +
+        '<textarea class="tone-desc" id="at-new-desc" rows="2" maxlength="200" placeholder="描述：这种语气的口吻、用词特点、适用场景"></textarea>' +
+        '<div class="app-actions"><button class="approve" id="at-new-add">新增语气</button></div></div>';
+      $('at-new-add').addEventListener('click', function () {
+        var name = $('at-new-name').value.trim();
+        var desc = $('at-new-desc').value.trim();
+        if (!name || !desc) { toast('填名称和描述', true); return; }
+        api('api/admin/tones', {
+          method: 'POST',
+          body: { token: state.adminToken, name: name, desc: desc }
+        }).then(function () {
+          toast('已新增语气');
+          loadToneEditor();
+          loadTones();
+        }).catch(function (e) { toast(e.message, true); });
+      });
       d.tones.forEach(function (t) {
         var div = document.createElement('div');
         div.className = 'app-item';
@@ -864,6 +883,91 @@
     }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
+  /* ---------- 快捷指令（本机自定义，{arg} 占位） ---------- */
+
+  var LS_SNIPPETS = 'lt_snippets';
+  var DEFAULT_SNIPPETS = [
+    { cmd: '/ann',   text: '/ann {arg}',   note: '小公屏' },
+    { cmd: '/bcall', text: '/bcall {arg}', note: '大公屏' },
+    { cmd: '/pf',    text: '/pf {arg}',    note: 'pf' },
+    { cmd: '/skin',  text: '/skin {arg}',  note: '皮肤代码' }
+  ];
+
+  function getSnippets() {
+    try {
+      var s = JSON.parse(localStorage.getItem(LS_SNIPPETS) || 'null');
+      if (Array.isArray(s)) return s;
+    } catch (e) {}
+    localStorage.setItem(LS_SNIPPETS, JSON.stringify(DEFAULT_SNIPPETS));
+    return DEFAULT_SNIPPETS.slice();
+  }
+
+  function saveSnippets(list) {
+    localStorage.setItem(LS_SNIPPETS, JSON.stringify(list));
+  }
+
+  var suppressExpand = false;
+
+  function expandSnippet(text) {
+    var m = text.match(/^(\/\S+)(?:\s+([\s\S]*))?$/);
+    if (!m) return text;
+    var cmd = m[1], arg = m[2] || '';
+    var list = getSnippets();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].cmd === cmd) {
+        var tpl = list[i].text;
+        if (tpl.indexOf('{arg}') >= 0) return tpl.split('{arg}').join(arg);
+        return tpl;  // 无 {arg}：整句替换
+      }
+    }
+    return text;
+  }
+
+  function maybeExpandInput() {
+    if (suppressExpand) { suppressExpand = false; return; }
+    var el = $('t-input');
+    var val = el.value;
+    if (!/^\/\S+/.test(val)) return;
+    var expanded = expandSnippet(val.trim());
+    if (expanded !== val.trim()) {
+      suppressExpand = true;
+      el.value = expanded;
+    }
+  }
+
+  function renderSnippetList() {
+    var box = $('snippet-list');
+    if (!box) return;
+    var list = getSnippets();
+    box.innerHTML = '';
+    list.forEach(function (sn, i) {
+      var div = document.createElement('div');
+      div.className = 'app-item';
+      div.innerHTML =
+        '<div class="app-head"><b>' + esc(sn.cmd) + '</b><span class="muted">' + esc(sn.note || '') + '</span></div>' +
+        '<input class="sn-text" value="' + esc(sn.text).replace(/"/g, '&quot;') + '" placeholder="模板，{arg} = 指令后内容">' +
+        '<div class="app-actions"><button class="approve sn-save">保存</button>' +
+        '<button class="reject sn-del">删除</button></div>';
+      div.querySelector('.sn-save').addEventListener('click', function () {
+        list[i].text = div.querySelector('.sn-text').value;
+        saveSnippets(list);
+        toast('已保存 ' + sn.cmd);
+      });
+      div.querySelector('.sn-del').addEventListener('click', function () {
+        if (!confirm('删除指令 ' + sn.cmd + '？')) return;
+        list.splice(i, 1);
+        saveSnippets(list);
+        renderSnippetList();
+      });
+      box.appendChild(div);
+    });
+  }
+
+  function openSnippets() {
+    $('overlay-snippets').classList.remove('hidden');
+    renderSnippetList();
+  }
+
   /* ---------- 我的语气预设（个人） ---------- */
 
   function openMyTones() {
@@ -871,7 +975,16 @@
     var box = $('my-tones');
     box.innerHTML = '<div class="empty">加载中…</div>';
     api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
-      box.innerHTML = '';
+      box.innerHTML = '<div class="app-item"><input class="tone-name" id="mt-new-name" maxlength="20" placeholder="新语气名称，如：狡黠">' +
+        '<textarea class="tone-desc" id="mt-new-desc" rows="2" maxlength="200" placeholder="描述：口吻、用词特点、适用场景"></textarea>' +
+        '<div class="app-actions"><button class="approve" id="mt-new-add">新增我的语气</button></div></div>';
+      $('mt-new-add').addEventListener('click', function () {
+        var name = $('mt-new-name').value.trim();
+        var desc = $('mt-new-desc').value.trim();
+        if (!name || !desc) { toast('填名称和描述', true); return; }
+        var key = 'my_' + Math.random().toString(36).slice(2, 8);
+        saveMyTone(key, { name: name, desc: desc }, name);
+      });
       d.tones.forEach(function (t) {
         var div = document.createElement('div');
         div.className = 'app-item';
@@ -1025,6 +1138,7 @@
 
     // 翻译：输入即显示加载三点并停顿自动翻译；回车存房间；Ctrl+回车立即翻译
     $('t-input').addEventListener('input', function () {
+      maybeExpandInput();
       var text = currentInput();
       if (!text) { clearTimeout(debounceTimer); setResultState('empty'); state.lastSource = null; return; }
       if (text !== state.lastSource) setResultState('loading');
@@ -1065,6 +1179,21 @@
     $('btn-logout').addEventListener('click', logout);
     $('btn-theme').addEventListener('click', toggleTheme);
     $('btn-tones').addEventListener('click', openMyTones);
+    $('btn-snippets').addEventListener('click', openSnippets);
+    $('btn-sn-add').addEventListener('click', function () {
+      var cmd = $('sn-cmd').value.trim();
+      var text = $('sn-text').value.trim();
+      if (!/^\/\S+$/.test(cmd)) { toast('指令格式如 /ann', true); return; }
+      if (!text) { toast('填模板内容', true); return; }
+      var list = getSnippets();
+      if (list.some(function (s) { return s.cmd === cmd; })) { toast('该指令已存在', true); return; }
+      list.push({ cmd: cmd, text: text, note: '' });
+      saveSnippets(list);
+      $('sn-cmd').value = '';
+      $('sn-text').value = '';
+      renderSnippetList();
+      toast('已新增 ' + cmd);
+    });
     applyThemeIcon();
 
     // 弹层关闭

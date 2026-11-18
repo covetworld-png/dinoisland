@@ -146,7 +146,7 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 textarea { resize: vertical; font-family: inherit; }
 .t-result {
   background: var(--panel2); border: 1px solid var(--accent); border-radius: 8px;
-  padding: 10px 76px 10px 12px; font-size: 16px; line-height: 1.6;
+  padding: 10px 118px 10px 12px; font-size: 16px; line-height: 1.6;
   white-space: pre-wrap; word-break: break-word;
   position: relative;
 }
@@ -156,9 +156,18 @@ textarea { resize: vertical; font-family: inherit; }
 .t-actions button {
   background: none; border: none; color: var(--muted);
   padding: 5px; cursor: pointer; line-height: 0; border-radius: 6px;
+  display: inline-flex; align-items: center;
 }
+.t-actions button span { font-size: 12px; margin-left: 3px; line-height: 1; }
 .t-actions button:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
 .t-actions button:disabled { opacity: .3; cursor: default; }
+/* 方向色块：中→外=主色；外→中=紫 */
+#dir-to-zh.chip.active {
+  background: rgba(180, 140, 232, .16); border-color: #b48ce8; color: var(--text); font-weight: 700;
+}
+.t-result.dir-to-zh { border-color: #b48ce8; }
+.t-back.dir-to-zh { border-left-color: #b48ce8; }
+.t-back.dir-to-zh .t-back-label { background: rgba(180, 140, 232, .16); color: #b48ce8; }
 .t-back {
   background: var(--panel2); border: 1px solid var(--border); border-left: 3px solid var(--accent);
   border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--text);

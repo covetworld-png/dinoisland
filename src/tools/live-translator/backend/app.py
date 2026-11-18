@@ -358,6 +358,27 @@ def my_tones():
     return ok(message='已保存，翻译即时生效')
 
 
+@app.route('/api/admin/tones', methods=['POST'])
+def admin_create_tone():
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    data = request.json or {}
+    name = (data.get('name') or '').strip()
+    desc = (data.get('desc') or '').strip()
+    if not (1 <= len(name) <= 20):
+        return err('名称长度需 1-20 字')
+    if not (1 <= len(desc) <= 200):
+        return err('描述长度需 1-200 字')
+    # 键自动分配：t<max+1>
+    existing = [t['key'] for t in models.list_tones()]
+    nums = [int(k[1:]) for k in existing if k.startswith('t') and k[1:].isdigit()]
+    key = f't{(max(nums) if nums else 0) + 1}'
+    models.execute('INSERT INTO tones(key, name, desc, sort) VALUES(?,?,?,?)',
+                   (key, name, desc, (max(nums) if nums else 0) + 10))
+    return ok(key=key, message='已创建')
+
+
 @app.route('/api/admin/tones/<key>', methods=['PUT'])
 def admin_update_tone(key):
     admin, resp_err = require_admin()
