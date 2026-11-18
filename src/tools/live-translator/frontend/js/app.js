@@ -441,7 +441,7 @@
       state.lastResult = d.result;
       state.lastBack = d.back;
       state.lastProfanity = d.profanity;
-      $('t-status').textContent = '已自动复制 · 回车或纸飞机图标存入房间';
+      $('t-status').textContent = '点右下角图标复制 · 回车/纸飞机存入房间';
       $('t-result').textContent = d.result;
       $('t-result').appendChild($('btn-send'));   // 图标组挂译文框内右下角
       $('t-result').appendChild($('btn-copy'));
@@ -455,11 +455,7 @@
       }
       $('t-warn').classList.toggle('hidden', !d.profanity);
       saveHistory(text, d.result, d.target_lang, d.tone, d.back, d.profanity);
-      copyText(d.result).then(function () {
-        if (!opts.silent) toast('已复制到剪贴板');
-      }).catch(function (e) {
-        $('t-status').textContent = '自动复制失败，请点译文右下角复制图标（' + e.message + '）';
-      });
+      // 不自动复制：复制由用户点图标触发（自动复制必然慢用户一拍，粘贴到旧译文）
     }).catch(function (e) {
       if (seq !== translateSeq) return;  // 过期请求的错误不再处理
       if (e.message && e.message.indexOf('太频繁') >= 0) {
@@ -489,11 +485,11 @@
     }
     var d = { result: state.lastResult, back: state.lastBack,
               profanity: state.lastProfanity, tone: state.tone, target_lang: state.lang };
-    if (!state.room) {  // 无房间：仅清空，结果已复制
+    if (!state.room) {  // 无房间：仅清空
       $('t-input').value = '';
       state.lastSource = null;
       setResultState('empty');
-      toast('已复制译文（未进入房间，不存档）');
+      toast('已存入历史（未进入房间，不共享）');
       return;
     }
     api('api/rooms/' + state.room.room_id + '/messages', {
@@ -931,8 +927,9 @@
       }
     });
     $('btn-copy').addEventListener('click', function () {
-      copyText(state.lastResult).then(function () { toast('已复制'); })
-        .catch(function () { toast('复制失败', true); });
+      var text = $('t-result').textContent;   // 复制屏幕上已显示的译文，零延迟
+      copyText(text).then(function () { toast('已复制'); $('t-input').focus(); })
+        .catch(function () { toast('复制失败，请手动选择复制', true); });
     });
     $('btn-send').addEventListener('click', postToRoom);
 
