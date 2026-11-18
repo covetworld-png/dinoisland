@@ -68,8 +68,9 @@ _SYSTEM_TO_ZH = (
     '你是游戏直播场景的翻译助手。将用户输入的{lang}翻译成中文。\n'
     '要求：\n'
     '1. 准确、通顺的中文，保留原意与说话语气。\n'
-    '2. 判断原文是否包含粗俗、侮辱或敏感用语（profanity）。\n'
-    '3. 把你的中文译文回译成{lang}（供发送者核对是否走样）。\n'
+    '2. {glossary}'
+    '3. 判断原文是否包含粗俗、侮辱或敏感用语（profanity）。\n'
+    '4. 把你的中文译文回译成{lang}（供发送者核对是否走样）。\n'
     '只输出一个 JSON 对象，格式：{{"result": "<中文译文>", "back": "<回译为lang>", '
     '"profanity": <true 或 false>}}。不要输出任何其他内容。'
 )
@@ -80,7 +81,11 @@ def build_prompt(text, target_lang, tone, tones=None, to_zh=False):
     if to_zh:
         if not lang:
             return None
-        return _SYSTEM_TO_ZH.format(lang=lang), 0
+        col = 'vn' if target_lang == 'vi' else ('en' if target_lang == 'en' else None)
+        hits = glossary.match_terms_by_col(col, text) if col else []
+        note = glossary.glossary_note_to_zh(target_lang, hits)
+        g = note if note else '普通词汇按常用译法即可。\n'
+        return _SYSTEM_TO_ZH.format(lang=lang, glossary=g), len(hits)
     tones = tones or get_tones()
     tone_info = tones.get(tone)
     if not lang or not tone_info:

@@ -96,6 +96,21 @@ def match_terms(text, limit=30):
     return hits
 
 
+def match_terms_by_col(col, text, limit=30):
+    """按指定列（'vn'/'en'）反向匹配：输入为外语时的术语命中。"""
+    _load()
+    seen, hits = set(), []
+    for t in sorted(_terms, key=lambda x: -len(x[col] or '')):
+        val = t.get(col) or ''
+        if not val or val in seen or val not in text:
+            continue
+        seen.add(val)
+        hits.append(t)
+        if len(hits) >= limit:
+            break
+    return hits
+
+
 def glossary_note(target_lang, hits):
     """按目标语言拼装术语提示词片段；无命中返回空串。"""
     if not hits:
@@ -108,4 +123,18 @@ def glossary_note(target_lang, hits):
     if not lines:
         return ''
     return ('以下游戏术语以英文官方名为准，翻译时按游戏官方叫法准确表达，不得随意改写：\n'
+            + '\n'.join(lines) + '\n')
+
+
+def glossary_note_to_zh(source_lang, hits):
+    """外→中反向翻译的术语注入：vi 源匹配 vn 列，en 源匹配 en 列。"""
+    if not hits:
+        return ''
+    col = 'vn' if source_lang == 'vi' else ('en' if source_lang == 'en' else None)
+    if not col:
+        return ''
+    lines = [f"- {t[col]} = {t['zh']}" for t in hits if t.get(col) and t['zh']]
+    if not lines:
+        return ''
+    return ('必须严格遵守以下游戏术语对照（原文 = 中文），不得自行改写：\n'
             + '\n'.join(lines) + '\n')
