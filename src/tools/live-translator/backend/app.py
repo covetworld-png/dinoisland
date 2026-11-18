@@ -307,8 +307,8 @@ def room_add_preset(rid):
     data = request.json or {}
     kind = data.get('kind')
     value = (data.get('value') or '').strip()
-    if kind not in ('name', 'prefix'):
-        return err('kind 必须为 name 或 prefix')
+    if kind not in models.PRESET_KINDS:
+        return err('kind 必须为 name/guild/server/prefix')
     if not (1 <= len(value) <= 100):
         return err('内容长度需 1-100 字')
     pid = models.add_preset(rid, kind, value, user['nickname'])

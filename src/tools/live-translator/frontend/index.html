@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261118m">
+<link rel="stylesheet" href="css/style.css?v=20261118n">
 </head>
 <body>
 
@@ -106,8 +106,12 @@
       <div id="t-status" class="muted small-text"></div>
       <div id="preset-row" class="preset-row hidden">
         <span class="preset-label">人名</span><span id="presets-name" class="preset-group"></span>
+        <span class="preset-label">军团</span><span id="presets-guild" class="preset-group"></span>
+        <span class="preset-label">服务器</span><span id="presets-server" class="preset-group"></span>
         <span class="preset-label">前缀</span><span id="presets-prefix" class="preset-group"></span>
         <button type="button" class="chip" id="btn-preset-add-name">+人名</button>
+        <button type="button" class="chip" id="btn-preset-add-guild">+军团</button>
+        <button type="button" class="chip" id="btn-preset-add-server">+服务器</button>
         <button type="button" class="chip" id="btn-preset-add-prefix">+前缀</button>
       </div>
       <div id="t-result" class="t-result"><span id="t-result-text" class="t-placeholder">译文将显示在这里</span><span class="t-actions"><button id="btn-send" type="button" disabled title="存入房间共享记录"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button><button id="btn-copy" type="button" disabled title="复制译文"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制译文</span></button></span></div>
@@ -195,6 +199,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261118m"></script>
+<script src="js/app.js?v=20261118n"></script>
 </body>
 </html>

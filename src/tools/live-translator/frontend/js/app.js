@@ -921,7 +921,7 @@
     var row = $('preset-row');
     if (!state.room) { row.classList.add('hidden'); return; }
     row.classList.remove('hidden');
-    ['name', 'prefix'].forEach(function (kind) {
+    ['name', 'guild', 'server', 'prefix'].forEach(function (kind) {
       var box = $('presets-' + kind);
       box.innerHTML = '';
       roomPresets.filter(function (p) { return p.kind === kind; }).forEach(function (p) {
@@ -948,8 +948,10 @@
     });
   }
 
+  var PRESET_LABELS = { name: '人名', guild: '军团名', server: '服务器名', prefix: '前缀' };
+
   function addPreset(kind) {
-    var label = kind === 'name' ? '人名' : '前缀';
+    var label = PRESET_LABELS[kind] || kind;
     var value = window.prompt('输入要预设的' + label + '（点击插入输入框）：');
     if (value === null) return;
     value = value.trim();
@@ -1191,6 +1193,8 @@
     $('btn-theme').addEventListener('click', toggleTheme);
     $('btn-tones').addEventListener('click', openMyTones);
     $('btn-preset-add-name').addEventListener('click', function () { addPreset('name'); });
+    $('btn-preset-add-guild').addEventListener('click', function () { addPreset('guild'); });
+    $('btn-preset-add-server').addEventListener('click', function () { addPreset('server'); });
     $('btn-preset-add-prefix').addEventListener('click', function () { addPreset('prefix'); });
     applyThemeIcon();
 

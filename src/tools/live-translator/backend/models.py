@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS room_presence (
 CREATE TABLE IF NOT EXISTS room_presets (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     room_id    INTEGER NOT NULL REFERENCES rooms(id),
-    kind       TEXT NOT NULL CHECK(kind IN ('name','prefix')),
+    kind       TEXT NOT NULL,
     value      TEXT NOT NULL,
     created_by TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
@@ -151,6 +151,12 @@ def init_db():
                 "CHECK(%s IN ('escort','commander','mentor'))" % col)
             _rebuild_table(conn, tbl, new_sql)
     conn.execute('PRAGMA foreign_keys=ON')
+    # 存量库迁移：room_presets 去除 kind CHECK（扩充分组用，校验在应用层）
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='room_presets'").fetchone()
+    if row and 'CHECK' in row['sql']:
+        _rebuild_table(conn, 'room_presets', row['sql'].replace(
+            "CHECK(kind IN ('name','prefix'))", ''))
     # 语气预设种子数据（仅空表时写入；管理员可后续修改）
     if not conn.execute('SELECT COUNT(*) c FROM tones').fetchone()['c']:
         for key, name, desc, sort in DEFAULT_TONES:
@@ -391,6 +397,9 @@ def get_user_tones(uid):
 
 def set_user_tones(uid, tones_json):
     execute('UPDATE users SET tones = ? WHERE id = ?', (tones_json, uid))
+
+
+PRESET_KINDS = ('name', 'guild', 'server', 'prefix')   # 人名/军团名/服务器名/前缀
 
 
 # ---------- room presets（房间快捷插入：人名/前缀） ----------
