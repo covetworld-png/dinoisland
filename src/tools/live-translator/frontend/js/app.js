@@ -311,9 +311,9 @@
     show('view-main');
     $('room-messages').innerHTML = '';
     $('t-input').value = '';                    // 防浏览器表单恢复带入旧内容
-    $('t-result-wrap').classList.add('hidden');
     renderLangChips(state.room ? state.room.langs : null);
     renderToneChips();
+    setResultState('empty');
     pollMessages();                       // 立即拉一次
     every(pollMessages, 2000);            // 房间共享历史 2s 轮询
     every(pollBadge, 15000);              // 收件箱角标 15s
@@ -387,16 +387,31 @@
 
   function currentInput() { return $('t-input').value.trim(); }
 
+  var DOTS_HTML = '<span class="t-dots"><i>·</i><i>·</i><i>·</i></span>';
+
+  function setResultState(mode) {
+    if (mode === 'loading') {
+      $('t-result').innerHTML = DOTS_HTML;
+    } else if (mode === 'empty') {
+      $('t-result').innerHTML = '<span class="t-placeholder">译文将显示在这里</span>';
+      $('t-status').textContent = '';
+    }
+    if (mode !== 'done') {
+      $('t-back').classList.add('hidden');
+      $('t-warn').classList.add('hidden');
+    }
+  }
+
   function translateNow(opts) {
     opts = opts || {};
     var text = currentInput();
     if (!text) {
-      $('t-result-wrap').classList.add('hidden');
-      $('t-status').textContent = '';
       state.lastSource = null;
+      setResultState('empty');
       return;
     }
     if (!opts.force && text === state.lastSource && state.lastResult) return;  // 无变化
+    setResultState('loading');
     $('t-status').textContent = '翻译中…';
     api('api/translate', {
       method: 'POST',
@@ -415,7 +430,6 @@
         $('t-back').classList.add('hidden');
       }
       $('t-warn').classList.toggle('hidden', !d.profanity);
-      $('t-result-wrap').classList.remove('hidden');
       saveHistory(text, d.result, d.target_lang, d.tone, d.back, d.profanity);
       copyText(d.result).then(function () {
         if (!opts.silent) toast('已复制到剪贴板');
@@ -461,7 +475,7 @@
         $('t-input').value = '';
         state.lastSource = null;
         $('t-status').textContent = '已存入房间记录';
-        $('t-result-wrap').classList.add('hidden');
+        setResultState('empty');
       }).catch(function (e) { toast('房间记录保存失败：' + e.message, true); });
     };
     if (text === state.lastSource && state.lastResult) {
@@ -807,8 +821,13 @@
       if (e.key === 'Enter') joinRoom();
     });
 
-    // 翻译：输入停顿自动翻译；回车存房间；Ctrl+回车立即翻译
-    $('t-input').addEventListener('input', scheduleAutoTranslate);
+    // 翻译：输入即显示加载三点并停顿自动翻译；回车存房间；Ctrl+回车立即翻译
+    $('t-input').addEventListener('input', function () {
+      var text = currentInput();
+      if (!text) { clearTimeout(debounceTimer); setResultState('empty'); state.lastSource = null; return; }
+      if (text !== state.lastSource) setResultState('loading');
+      scheduleAutoTranslate();
+    });
     $('t-input').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
