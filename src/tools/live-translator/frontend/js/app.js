@@ -107,13 +107,11 @@
     LANG_ORDER.forEach(function (code) {
       var chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'chip active';
+      chip.className = 'chip';   // 默认全不选，由开房人按需勾选
       chip.dataset.lang = code;
       chip.textContent = LANG_NAMES[code] || code;
       chip.addEventListener('click', function () {
         chip.classList.toggle('active');
-        var any = box.querySelector('.chip.active');
-        if (!any) chip.classList.add('active');  // 至少保留一种
       });
       box.appendChild(chip);
     });
@@ -289,9 +287,11 @@
   function joinRoom() {
     var pass = $('room-pass').value.trim();
     if (pass.length < 4) { toast('口令至少 4 位', true); return; }
+    var langs = selectedRoomLangs();
+    if (!langs.length) { toast('请至少选择一种本房间支持的语言', true); return; }
     api('api/rooms/join', {
       method: 'POST',
-      body: { token: state.token, passphrase: pass, langs: selectedRoomLangs() }
+      body: { token: state.token, passphrase: pass, langs: langs }
     }).then(function (d) {
       state.room = { room_id: d.room_id, name: d.room_name, langs: d.langs };
       localStorage.setItem(LS_ROOM, JSON.stringify(state.room));
