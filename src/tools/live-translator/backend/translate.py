@@ -86,6 +86,9 @@ def translate(text, target_lang, tone, timeout=30, tones=None):
     if not config.DEEPSEEK_API_KEY:
         return None, '服务器未配置 DeepSeek API Key'
 
+    # 输出预算随输入长度放大：译文+回译，避免长文本时译文被截短
+    max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
+
     body = json.dumps({
         'model': config.DEEPSEEK_MODEL,
         'messages': [
@@ -93,7 +96,7 @@ def translate(text, target_lang, tone, timeout=30, tones=None):
             {'role': 'user', 'content': text},
         ],
         'temperature': 0.4,
-        'max_tokens': 1500,
+        'max_tokens': max_tokens,
         'response_format': {'type': 'json_object'},
     }).encode()
 
