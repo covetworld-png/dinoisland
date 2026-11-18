@@ -426,6 +426,26 @@
     $('btn-send').disabled = !hasResult;
   }
 
+  function renderResult(text, d, statusMsg) {
+    state.lastSource = text;
+    state.lastResult = d.result;
+    state.lastBack = d.back;
+    state.lastProfanity = d.profanity;
+    $('t-status').textContent = statusMsg;
+    $('t-result-text').textContent = d.result;
+    $('t-result-text').className = '';
+    $('btn-send').disabled = false;
+    $('btn-copy').disabled = false;
+    if (d.back) {
+      $('t-back-text').textContent = d.back;
+      $('t-back').classList.remove('hidden');
+    } else {
+      $('t-back').classList.add('hidden');
+    }
+    $('t-warn').classList.toggle('hidden', !d.profanity);
+    saveHistory(text, d.result, d.target_lang, d.tone, d.back, d.profanity);
+  }
+
   function translateNow(opts) {
     opts = opts || {};
     var text = currentInput();
@@ -437,30 +457,13 @@
     if (!opts.force && text === state.lastSource && state.lastResult) return;  // 无变化
     setResultState('loading');
     $('t-status').textContent = '翻译中…';
-    var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面与剪贴板始终是最新输入的完整译文
+    var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面是最新输入的完整译文
     api('api/translate', {
       method: 'POST',
       body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone }
     }).then(function (d) {
       if (seq !== translateSeq) return;  // 已有更新的请求
-      state.lastSource = text;
-      state.lastResult = d.result;
-      state.lastBack = d.back;
-      state.lastProfanity = d.profanity;
-      $('t-status').textContent = '点右下角图标复制 · 回车/纸飞机存入房间';
-      $('t-result-text').textContent = d.result;
-      $('t-result-text').className = '';
-      $('btn-send').disabled = false;
-      $('btn-copy').disabled = false;
-      if (d.back) {
-        $('t-back-text').textContent = d.back;
-        $('t-back').classList.remove('hidden');
-      } else {
-        $('t-back').classList.add('hidden');
-      }
-      $('t-warn').classList.toggle('hidden', !d.profanity);
-      saveHistory(text, d.result, d.target_lang, d.tone, d.back, d.profanity);
-      // 不自动复制：复制由用户点图标触发（自动复制必然慢用户一拍，粘贴到旧译文）
+      renderResult(text, d, '实时预览 · 回车复制并存入房间');
     }).catch(function (e) {
       if (seq !== translateSeq) return;  // 过期请求的错误不再处理
       if (e.message && e.message.indexOf('太频繁') >= 0) {
@@ -479,40 +482,55 @@
     debounceTimer = setTimeout(function () { translateNow({ silent: true }); }, 1000);
   }
 
-  function postToRoom() {
+  /* ---------- 回车/纸飞机 = 发送：复制 + 存房间 + 清空 ---------- */
+
+  function clearAfterSend(msg) {
+    $('t-input').value = '';
+    state.lastSource = null;
+    $('t-status').textContent = msg;
+    setResultState('empty');
+    $('t-input').focus();
+  }
+
+  function sendCurrent() {
     var text = currentInput();
     if (!text) return;
-    if (!(text === state.lastSource && state.lastResult)) {
-      // 译文未就绪：先翻译，停留输入框，不写入房间
-      translateNow({ silent: true, force: true });
-      $('t-status').textContent = '翻译中…完成后回车可存入房间';
-      return;
-    }
-    var d = { result: state.lastResult, back: state.lastBack,
-              profanity: state.lastProfanity, tone: state.tone, target_lang: state.lang };
-    if (!state.room) {  // 无房间：仅清空
-      $('t-input').value = '';
-      state.lastSource = null;
-      setResultState('empty');
-      toast('已存入历史（未进入房间，不共享）');
-      return;
-    }
-    api('api/rooms/' + state.room.room_id + '/messages', {
-      method: 'POST',
-      body: {
-        token: state.token,
-        source_text: text, result_text: d.result,
-        back_text: d.back || undefined, profanity: d.profanity,
-        tone: d.tone, target_lang: d.target_lang
+    var commit = function (d) {
+      renderResult(text, d, '已复制 · 存入房间记录');
+      copyText(d.result).then(function () {
+        $('t-status').textContent = '已复制并存入房间记录';
+      }).catch(function (e) {
+        $('t-status').textContent = '存入房间成功，但复制失败：' + e.message;
+      });
+      if (!state.room) {
+        clearAfterSend('已复制（未进入房间，不共享）');
+        return;
       }
-    }).then(function (r) {
-      appendMessage(r.message);
-      $('t-input').value = '';
-      state.lastSource = null;
-      $('t-status').textContent = '已存入房间记录';
-      setResultState('empty');
-      $('t-input').focus();      // 回到输入框继续下一句
-    }).catch(function (e) { toast('房间记录保存失败：' + e.message, true); });
+      api('api/rooms/' + state.room.room_id + '/messages', {
+        method: 'POST',
+        body: {
+          token: state.token,
+          source_text: text, result_text: d.result,
+          back_text: d.back || undefined, profanity: d.profanity,
+          tone: d.tone, target_lang: d.target_lang
+        }
+      }).then(function (r) {
+        appendMessage(r.message);
+        clearAfterSend('已复制并存入房间记录');
+      }).catch(function (e) {
+        toast('房间记录保存失败：' + e.message, true);
+      });
+    };
+    if (text === state.lastSource && state.lastResult) {
+      commit({ result: state.lastResult, back: state.lastBack,
+               profanity: state.lastProfanity, tone: state.tone, target_lang: state.lang });
+    } else {
+      $('t-status').textContent = '翻译中…完成后自动复制并存入房间';
+      api('api/translate', {
+        method: 'POST',
+        body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone }
+      }).then(commit).catch(function (e) { toast(e.message, true); });
+    }
   }
 
   /* ---------- 收件箱 ---------- */
@@ -928,14 +946,14 @@
         e.preventDefault();
         clearTimeout(debounceTimer);
         if (e.ctrlKey || e.metaKey) { translateNow({ silent: false, force: true }); }
-        else { postToRoom(); }
+        else { sendCurrent(); }
       }
     });
     $('btn-copy').addEventListener('click', function () {
       copyText(state.lastResult).then(function () { toast('已复制'); $('t-input').focus(); })
         .catch(function () { toast('复制失败，请手动选择复制', true); });
     });
-    $('btn-send').addEventListener('click', postToRoom);
+    $('btn-send').addEventListener('click', sendCurrent);
 
     // 顶栏
     $('btn-inbox').addEventListener('click', openInbox);
