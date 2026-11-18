@@ -288,7 +288,5 @@ textarea { resize: vertical; font-family: inherit; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
 
 @media (max-width: 560px) {
-  .t-row { flex-wrap: wrap; }
-  .t-row select { flex: 1 1 40%; }
   #topbar { flex-wrap: wrap; gap: 6px; }
 }
