@@ -74,9 +74,12 @@ def _fetch_remote():
     with urllib.request.urlopen(req, timeout=5) as r:
         data = json.loads(r.read().decode())
     terms = data.get('terms', [])
-    os.makedirs(os.path.dirname(CACHE_PATH), exist_ok=True)
-    with open(CACHE_PATH, 'w', encoding='utf-8') as f:
-        json.dump({'fetched_at': time.time(), 'terms': terms}, f, ensure_ascii=False)
+    try:  # 缓存写失败（如无家目录权限）不影响本次返回
+        os.makedirs(os.path.dirname(CACHE_PATH), exist_ok=True)
+        with open(CACHE_PATH, 'w', encoding='utf-8') as f:
+            json.dump({'fetched_at': time.time(), 'terms': terms}, f, ensure_ascii=False)
+    except OSError:
+        pass
     return terms
 
 
