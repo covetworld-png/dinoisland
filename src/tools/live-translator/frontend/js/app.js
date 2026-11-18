@@ -424,6 +424,8 @@
       state.lastProfanity = d.profanity;
       $('t-status').textContent = '已自动复制 · 回车存入房间';
       $('t-result').textContent = d.result;
+      $('t-result').appendChild($('btn-copy'));   // 复制图标挂译文框内右下角
+      $('btn-copy').classList.remove('hidden');
       if (d.back) {
         $('t-back').textContent = d.back;
         $('t-back').classList.remove('hidden');
