@@ -905,6 +905,13 @@
 
   var roomPresets = [];
 
+  function wrapBrackets(v) {
+    v = (v || '').trim();
+    if (!v) return v;
+    if (v.charAt(0) === '【' && v.charAt(v.length - 1) === '】') return v;
+    return '【' + v + '】';
+  }
+
   function insertAtCursor(text) {
     var el = $('t-input');
     var start = el.selectionStart != null ? el.selectionStart : el.value.length;
@@ -931,7 +938,7 @@
         chip.innerHTML = esc(p.value) + '<i class="preset-del" title="删除">×</i>';
         chip.addEventListener('click', function (e) {
           if (e.target.classList.contains('preset-del')) return;
-          insertAtCursor(p.value);
+          insertAtCursor(wrapBrackets(p.value));
         });
         chip.querySelector('.preset-del').addEventListener('click', function () {
           if (!confirm('删除预设「' + p.value + '」？')) return;
