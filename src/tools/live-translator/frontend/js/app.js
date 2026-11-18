@@ -453,7 +453,7 @@
       $('btn-send').disabled = false;
       $('btn-copy').disabled = false;
       if (d.back) {
-        $('t-back').textContent = d.back;
+        $('t-back-text').textContent = d.back;
         $('t-back').classList.remove('hidden');
       } else {
         $('t-back').classList.add('hidden');
