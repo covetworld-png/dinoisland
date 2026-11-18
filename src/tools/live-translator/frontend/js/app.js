@@ -422,9 +422,11 @@
       state.lastResult = d.result;
       state.lastBack = d.back;
       state.lastProfanity = d.profanity;
-      $('t-status').textContent = '已自动复制 · 回车存入房间';
+      $('t-status').textContent = '已自动复制 · 回车或纸飞机图标存入房间';
       $('t-result').textContent = d.result;
-      $('t-result').appendChild($('btn-copy'));   // 复制图标挂译文框内右下角
+      $('t-result').appendChild($('btn-send'));   // 图标组挂译文框内右下角
+      $('t-result').appendChild($('btn-copy'));
+      $('btn-send').classList.remove('hidden');
       $('btn-copy').classList.remove('hidden');
       if (d.back) {
         $('t-back').textContent = d.back;
@@ -471,6 +473,7 @@
       $('t-input').value = '';
       state.lastSource = null;
       setResultState('empty');
+      toast('已复制译文（未进入房间，不存档）');
       return;
     }
     api('api/rooms/' + state.room.room_id + '/messages', {
@@ -487,6 +490,7 @@
       state.lastSource = null;
       $('t-status').textContent = '已存入房间记录';
       setResultState('empty');
+      $('t-input').focus();      // 回到输入框继续下一句
     }).catch(function (e) { toast('房间记录保存失败：' + e.message, true); });
   }
 
@@ -910,6 +914,7 @@
       copyText(state.lastResult).then(function () { toast('已复制'); })
         .catch(function () { toast('复制失败', true); });
     });
+    $('btn-send').addEventListener('click', postToRoom);
 
     // 顶栏
     $('btn-inbox').addEventListener('click', openInbox);

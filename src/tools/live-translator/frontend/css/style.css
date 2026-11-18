@@ -154,13 +154,15 @@ textarea { resize: vertical; font-family: inherit; }
   padding: 12px 38px 12px 12px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; word-break: break-word;
   position: relative;
 }
-/* 复制图标：译文框内右下角 */
-.t-copy {
-  position: absolute; right: 6px; bottom: 6px;
+/* 译文框内右下角图标组：发送（左）+ 复制（右） */
+.t-copy, .t-send {
+  position: absolute; bottom: 6px;
   background: none; border: none; color: var(--muted);
   padding: 5px; cursor: pointer; line-height: 0; border-radius: 6px;
 }
-.t-copy:hover { color: var(--accent); background: var(--accent-soft); }
+.t-copy { right: 6px; }
+.t-send { right: 32px; }
+.t-copy:hover, .t-send:hover { color: var(--accent); background: var(--accent-soft); }
 #t-result-wrap { display: flex; align-items: flex-start; gap: 8px; }
 #t-result-wrap .result-col { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .t-back {
