@@ -69,6 +69,13 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS room_presence (
+    room_id   INTEGER NOT NULL,
+    user_id   INTEGER NOT NULL,
+    nickname  TEXT NOT NULL,
+    last_seen TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (room_id, user_id)
+);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
 """
@@ -307,6 +314,23 @@ def list_messages_since(room_id, since=None, limit=500):
 def list_room_messages(rid, limit=500):
     return q('SELECT * FROM messages WHERE room_id = ? ORDER BY created_at ASC, id ASC LIMIT ?',
              (rid, limit))
+
+
+# ---------- presence（在线状态，复用轮询做心跳） ----------
+
+def touch_presence(room_id, user_id, nickname):
+    execute(
+        'INSERT OR REPLACE INTO room_presence(room_id, user_id, nickname, last_seen) '
+        "VALUES(?,?,?,datetime('now','localtime'))",
+        (room_id, user_id, nickname))
+
+
+def list_online(room_id, within_seconds=45):
+    """最近 N 秒内有轮询心跳的用户（在线）。"""
+    return q(
+        "SELECT nickname FROM room_presence WHERE room_id = ? "
+        "AND last_seen > datetime('now','localtime','-%d seconds') "
+        'ORDER BY last_seen DESC' % within_seconds, (room_id,))
 
 
 # ---------- tones ----------

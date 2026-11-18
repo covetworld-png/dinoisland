@@ -425,6 +425,7 @@ def room_join():
     if not room:
         rid = models.create_room(phash, passphrase, user['id'] or None)
         room = models.get_room(rid)
+    models.touch_presence(room['id'], user['id'], user['nickname'])
     return ok(room_id=room['id'], room_name=room['name'])
 
 
@@ -436,8 +437,10 @@ def room_messages(rid):
     if not models.get_room(rid):
         return err('房间不存在', 404)
     since = request.args.get('since') or None
+    models.touch_presence(rid, user['id'], user['nickname'])   # 轮询即心跳
     rows = models.list_messages_since(rid, since)
-    return ok(messages=[_msg_payload(r) for r in rows])
+    online = [r['nickname'] for r in models.list_online(rid)]
+    return ok(messages=[_msg_payload(r) for r in rows], online=online)
 
 
 @app.route('/api/rooms/<int:rid>/messages', methods=['POST'])

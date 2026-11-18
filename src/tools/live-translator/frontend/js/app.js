@@ -254,9 +254,19 @@
       if (d.messages.length) {
         state.lastSince = d.messages[d.messages.length - 1].created_at;
       }
+      renderOnline(d.online || []);
     }).catch(function () {
       $('room-poll-status').textContent = '· 同步中断，重试中';
     });
+  }
+
+  function renderOnline(online) {
+    var el = $('room-online');
+    if (!online.length) {
+      el.textContent = '';
+      return;
+    }
+    el.textContent = '· 在线：' + online.join('、') + '（' + online.length + '人）';
   }
 
   function appendMessage(m) {
