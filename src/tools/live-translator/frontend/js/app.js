@@ -726,21 +726,7 @@
         })
         .catch(function (e) { toast(e.message, true); });
     });
-    $('btn-admin-login').addEventListener('click', function () {
-      api('api/admin/login', {
-        method: 'POST',
-        body: { username: $('adm-user').value.trim(), password: $('adm-pass').value }
-      }).then(function (d) {
-        state.adminToken = d.admin_token;
-        localStorage.setItem(LS_ADMIN, d.admin_token);
-        state.token = d.admin_token;
-        localStorage.setItem(LS_TOKEN, d.admin_token);   // 刷新恢复登录态（此前漏写）
-        state.user = { role: 'admin', nickname: d.username, status: 'approved' };
-        renderTopbar();
-        show('view-room');
-        toast('管理员登录成功');
-      }).catch(function (e) { toast(e.message, true); });
-    });
+    $('btn-admin-entry').addEventListener('click', openAdmin);
 
     // 等待审批
     $('btn-reapply').addEventListener('click', function () {
