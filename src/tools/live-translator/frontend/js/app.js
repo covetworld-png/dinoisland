@@ -1081,8 +1081,8 @@
         btn.className = 'preset-btn pk-' + kind + (presetsEditing ? ' editing' : '');
         var display = esc(p.value);
         if (!presetsEditing && kind === 'name') {
-          var learned = presetInsertText(p);   // 已学译文（中→外方向）= 艺名，直显
-          if (learned !== p.value) display = esc(learned);
+          var learned = presetInsertText(p);   // 已学译文（中→外方向）
+          if (learned !== p.value) display += ' <span class="pt-trans">' + esc(learned) + '</span>';
         }
         btn.innerHTML = '<i>' + esc(PRESET_LABELS[kind]) + '</i>' + display;
         btn.title = presetsEditing ? '点击删除该预设' : '点击插入输入框：' + presetInsertText(p);
