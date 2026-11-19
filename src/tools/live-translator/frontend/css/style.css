@@ -316,7 +316,7 @@ textarea { resize: vertical; font-family: inherit; }
   padding: 0 6px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--border);
   font-size: 11px;
 }
-.msg-src { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.msg-src { color: var(--muted); font-size: 11px; margin-top: 3px; opacity: .75; }
 .msg-result { font-size: 15px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
 .msg-copy {
   margin-left: auto;

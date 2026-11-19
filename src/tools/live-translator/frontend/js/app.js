@@ -457,8 +457,8 @@
       (m.target_lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +
-      '<div class="msg-src">' + esc(m.source_text) + '</div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>' +
+      '<div class="msg-src">' + esc(m.source_text) + '</div>' +
       (m.back_text ? '<div class="msg-back">' + esc(m.back_text) + '</div>' : '');
     div.querySelector('.msg-copy').addEventListener('click', function () {
       copyText(m.result_text).then(function () { toast('已复制'); })
@@ -912,8 +912,8 @@
       '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
       (m.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
       '<span>' + esc(m.created_at) + '</span></div>' +
-      '<div class="msg-src">' + esc(m.source_text) + '</div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>' +
+      '<div class="msg-src">' + esc(m.source_text) + '</div>' +
       (m.back_text ? '<div class="msg-back">' + esc(m.back_text) + '</div>' : '');
     container.appendChild(div);
   }
@@ -1383,8 +1383,8 @@
         (item.room ? '<span class="msg-tag">' + esc(item.room) + '</span>' : '') +
         '<span>' + esc(item.at) + '</span>' +
         '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +
-        '<div class="msg-src">' + esc(item.src) + '</div>' +
         '<div class="msg-result">' + esc(item.result) + '</div>' +
+        '<div class="msg-src">' + esc(item.src) + '</div>' +
         (item.back ? '<div class="msg-back">' + esc(item.back) + '</div>' : '');
       div.querySelector('.msg-copy').addEventListener('click', function () {
         copyText(item.result).then(function () { toast('已复制'); })
