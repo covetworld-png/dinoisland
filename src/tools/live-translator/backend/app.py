@@ -622,8 +622,11 @@ def do_translate():
     tone = data.get('tone') or 'friendly'
     to_zh = data.get('direction') == 'to_zh'   # 外语→中文反向翻译
     engine = data.get('engine') or 'deepseek'
-    compare = data.get('compare') or 'off'   # off | qwen(双模型) | polish(双语润色) | twice(双次)
-    if compare not in ('off', 'qwen', 'polish', 'twice'):
+    if engine not in ('deepseek', 'qwen'):
+        return err('不支持的引擎')
+    # off=关闭 | other=双模型(右栏跑另一引擎) | polish=双语(右栏 DeepSeek 润色)
+    compare = data.get('compare') or 'off'
+    if compare not in ('off', 'other', 'polish'):
         return err('不支持的对比模式')
     if not text:
         return err('请输入要翻译的内容')
@@ -662,19 +665,23 @@ def do_translate():
     if error:
         return err(error, 502)
 
-    # 对比模式：同请求内跑第二引擎，结果放 cmp 字段；房间历史只存主栏
+    # 对比模式：同请求内跑第二引擎，结果放 cmp 字段；提交哪栏由前端「采用」决定
     cmp_result = None
-    if compare != 'off':
-        if compare == 'qwen':
+    if compare == 'other':
+        other = 'qwen' if engine != 'qwen' else 'deepseek'
+        if other == 'qwen':
             cmp_result, cmp_error = translate.qwen_translate(
                 text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh)
-        elif compare == 'polish':
-            cmp_result, cmp_error = translate.polish_translate(
-                text, result['result'], target_lang, tone,
-                tones=tones_for_prompt, to_zh=to_zh)
-        else:  # twice：同引擎再译一遍，验证稳定性
+        else:
             cmp_result, cmp_error = translate.translate(
                 text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh)
+        if cmp_error:
+            cmp_result = {'result': '', 'back': '', 'profanity': False,
+                          'terms': [], 'error': cmp_error}
+    elif compare == 'polish':
+        cmp_result, cmp_error = translate.polish_translate(
+            text, result['result'], target_lang, tone,
+            tones=tones_for_prompt, to_zh=to_zh)
         if cmp_error:
             cmp_result = {'result': '', 'back': '', 'profanity': False,
                           'terms': [], 'error': cmp_error}

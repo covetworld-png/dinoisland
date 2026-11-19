@@ -34,16 +34,23 @@
     lang: 'vi',
     tone: 'friendly',
     dir: 'from_zh',
-    cmp: 'off',   // 对比模式：off | qwen 双模型 | polish 双语润色 | twice 双次
+    engine: 'deepseek',   // 左栏主引擎：deepseek | qwen
+    cmp: 'off',           // 对比：off | other 双模型 | polish 双语润色
+    pendingCol: 'main',   // 将采用哪栏提交：main | cmp
+    pending: null,        // 被采用栏的 {result, back, profanity, terms}
+    lastMain: null,       // 左栏最新数据
     cmpResult: '',
     lastCmp: null
   };
 
-  var CMP_TITLES = {
-    qwen: '千问 MT · 双模型',
-    polish: 'DeepSeek 润色版 · 双语',
-    twice: 'DeepSeek 二次 · 双次'
-  };
+  function engineName(e) { return e === 'qwen' ? '千问 MT' : 'DeepSeek'; }
+
+  // 右栏标题：双模型=另一引擎名；双语=DeepSeek 润色版
+  function cmpTitle() {
+    if (state.cmp === 'polish') return 'DeepSeek 润色版 · 双语';
+    if (state.cmp === 'other') return engineName(state.engine === 'qwen' ? 'deepseek' : 'qwen') + ' · 对比';
+    return '对比译文';
+  }
 
   function loadTones() {
     return api('api/tones').then(function (d) {
@@ -485,6 +492,8 @@
       $('t-terms').classList.add('hidden');
       // 对比栏同步复位
       $('c-btn-copy').disabled = true;
+      $('btn-adopt-main').disabled = true;
+      $('btn-adopt-cmp').disabled = true;
       if (state.cmp !== 'off') {
         $('c-result-text').innerHTML = mode === 'loading' ? DOTS_HTML : '对比译文将显示在这里';
         $('c-result-text').className = mode === 'loading' ? '' : 't-placeholder';
@@ -496,6 +505,10 @@
     var hasResult = mode === 'done';
     $('btn-copy').disabled = !hasResult;
     $('btn-send').disabled = !hasResult;
+    if (hasResult) {
+      $('btn-adopt-main').disabled = false;
+      $('btn-adopt-cmp').disabled = false;
+    }
   }
 
   function recLang() { return state.dir === 'to_zh' ? 'zh' : state.lang; }  // 记录用目标语言
@@ -533,11 +546,14 @@
     state.lastBack = d.back;
     state.lastProfanity = d.profanity;
     state.lastTerms = d.terms || [];
+    state.lastMain = { result: d.result, back: d.back, profanity: d.profanity, terms: d.terms };
+    $('main-title').textContent = engineName(state.engine) + ' · 主译文';
     $('t-status').textContent = statusMsg;
     $('t-result-text').textContent = d.result;
     $('t-result-text').className = '';
     $('btn-send').disabled = false;
     $('btn-copy').disabled = false;
+    adoptCol('main', true);   // 新译文到达，默认采用左栏
     if (d.back) {
       $('t-back-text').textContent = d.back;
       $('t-back').classList.remove('hidden');
@@ -553,14 +569,29 @@
     } else {
       $('t-terms').classList.add('hidden');
     }
-    saveHistory(text, d.result, recLang(), state.tone, d.back, d.profanity);
+    saveHistory(text, state.pending.result, recLang(), state.tone, state.pending.back, state.pending.profanity);
     renderCmp(d.cmp !== undefined ? d.cmp : state.lastCmp);
   }
 
-  // 对比栏渲染：主请求内第二引擎结果；仅左栏进房间历史
+  // 采用某栏作为提交对象：回车/复制/房间历史一律走被采用栏
+  function adoptCol(col, silent) {
+    var d = col === 'cmp' ? state.lastCmp : state.lastMain;
+    if (!d || d.error || !d.result) return;
+    state.pendingCol = col;
+    state.pending = { result: d.result, back: d.back, profanity: d.profanity, terms: d.terms };
+    $('main-col').classList.toggle('adopted', col === 'main');
+    $('cmp-col').classList.toggle('adopted', col === 'cmp');
+    $('btn-adopt-main').classList.toggle('adopted', col === 'main');
+    $('btn-adopt-cmp').classList.toggle('adopted', col === 'cmp');
+    $('btn-adopt-main').textContent = col === 'main' ? '✓ 将提交' : '采用此栏';
+    $('btn-adopt-cmp').textContent = col === 'cmp' ? '✓ 将提交' : '采用此栏';
+    if (!silent) toast(col === 'cmp' ? '已采用右栏译文，回车提交此栏' : '已采用左栏译文');
+  }
+
+  // 对比栏渲染：主请求内第二引擎结果；哪栏进历史由「采用」决定
   function renderCmp(c) {
     if (state.cmp === 'off') return;
-    $('cmp-title').textContent = CMP_TITLES[state.cmp] || '对比译文';
+    $('cmp-title').textContent = cmpTitle();
     if (!c) {
       $('c-result-text').textContent = '对比译文将显示在这里';
       $('c-result-text').className = 't-placeholder';
@@ -568,6 +599,7 @@
       return;
     }
     if (c.error) {
+      state.lastCmp = null;
       $('c-result-text').textContent = '对比失败：' + c.error;
       $('c-result-text').className = 't-placeholder';
       $('c-btn-copy').disabled = true;
@@ -576,6 +608,8 @@
     }
     state.cmpResult = c.result;
     state.lastCmp = c;
+    // 新结果到达：右栏采用状态失效，重置回左栏
+    adoptCol('main', true);
     $('c-result-text').textContent = c.result;
     $('c-result-text').className = '';
     $('c-btn-copy').disabled = false;
@@ -611,7 +645,7 @@
     var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面是最新输入的完整译文
     api('api/translate', {
       method: 'POST',
-      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir, compare: state.cmp }
+      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir, engine: state.engine, compare: state.cmp }
     }).then(function (d) {
       if (seq !== translateSeq) return;  // 已有更新的请求
       renderResult(text, d, state.dir === 'to_zh' ? '实时预览 · 回车复制并存入房间' : '实时预览 · 回车复制并存入房间');
@@ -648,7 +682,7 @@
     if (!text) return;
     if (!langAllowed()) return;
     var commit = function (d) {
-      renderResult(text, d, '已复制 · 存入房间记录');
+      saveHistory(text, d.result, recLang(), state.tone, d.back, d.profanity);
       copyText(d.result).then(function () {
         $('t-status').textContent = '已复制并存入房间记录';
       }).catch(function (e) {
@@ -664,7 +698,7 @@
           token: state.token,
           source_text: text, result_text: d.result,
           back_text: d.back || undefined, profanity: d.profanity,
-          tone: d.tone, target_lang: d.target_lang
+          tone: state.tone, target_lang: recLang()
         }
       }).then(function (r) {
         appendMessage(r.message);
@@ -673,15 +707,13 @@
         toast('房间记录保存失败：' + e.message, true);
       });
     };
-    if (text === state.lastSource && state.lastResult) {
-      commit({ result: state.lastResult, back: state.lastBack,
-               profanity: state.lastProfanity, terms: state.lastTerms,
-               cmp: state.lastCmp, tone: state.tone, target_lang: recLang() });
+    if (text === state.lastSource && state.pending) {
+      commit(state.pending);   // 提交被「采用」的那栏（可能为右栏）
     } else {
       $('t-status').textContent = '翻译中…完成后自动复制并存入房间';
       api('api/translate', {
         method: 'POST',
-        body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir }
+        body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir, engine: state.engine }
       }).then(commit).catch(function (e) { toast(e.message, true); });
     }
   }
@@ -1270,6 +1302,23 @@
         translateNow({ silent: true, force: true });
       });
     });
+    // 引擎开关：左栏主引擎切换；双模型下右栏自动变为另一引擎
+    Array.prototype.forEach.call(document.querySelectorAll('#engine-row .chip'), function (btn) {
+      btn.addEventListener('click', function () {
+        var e = btn.getAttribute('data-engine');
+        if (e === state.engine) return;
+        state.engine = e;
+        Array.prototype.forEach.call(document.querySelectorAll('#engine-row .chip'), function (b) {
+          b.classList.toggle('active', b === btn);
+        });
+        state.lastSource = null;
+        state.lastCmp = null;
+        translateNow({ silent: true, force: true });
+      });
+    });
+    // 采用此栏：决定回车/复制/房间历史提交哪一栏
+    $('btn-adopt-main').addEventListener('click', function () { adoptCol('main'); });
+    $('btn-adopt-cmp').addEventListener('click', function () { adoptCol('cmp'); });
     $('btn-send').addEventListener('click', sendCurrent);
     $('dir-from-zh').addEventListener('click', function () {
       if (state.dir === 'from_zh') return;

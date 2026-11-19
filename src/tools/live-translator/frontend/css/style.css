@@ -242,6 +242,18 @@ textarea { resize: vertical; font-family: inherit; }
 .cmp-col .t-result { border-color: var(--border); }
 .cmp-col .t-back { border-left-color: #8a919e; }
 .cmp-col .t-back .t-back-label { background: rgba(138, 145, 158, .16); color: #8a919e; }
+.adopt-btn {
+  padding: 2px 10px; border-radius: 10px; font-size: 11px; cursor: pointer;
+  background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+  font-family: inherit; flex-shrink: 0;
+}
+.adopt-btn:hover:not(.adopted) { border-color: var(--accent); color: var(--text); }
+.adopt-btn.adopted {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+  font-weight: 700; cursor: default;
+}
+/* 被采用栏的译文框高亮 */
+.t-cols .t-col.adopted .t-result { border-color: var(--accent); }
 @media (max-width: 720px) { .t-cols { flex-direction: column; } }
 
 .room-panel h2 { font-size: 15px; margin-bottom: 10px; }
