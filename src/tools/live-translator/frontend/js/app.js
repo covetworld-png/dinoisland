@@ -45,9 +45,9 @@
 
   function engineName(e) { return e === 'qwen' ? '千问 MT' : 'DeepSeek'; }
 
-  // 右栏标题：双模型=另一引擎名；双语=DeepSeek 润色版
+  // 右栏标题：双模型=另一引擎名；双语=当前主引擎润色版
   function cmpTitle() {
-    if (state.cmp === 'polish') return 'DeepSeek 润色版 · 双语';
+    if (state.cmp === 'polish') return engineName(state.engine) + ' 润色版 · 双语';
     if (state.cmp === 'other') return engineName(state.engine === 'qwen' ? 'deepseek' : 'qwen') + ' · 对比';
     return '对比译文';
   }

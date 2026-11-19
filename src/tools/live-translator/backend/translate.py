@@ -312,8 +312,9 @@ _POLISH_TO_ZH = (
 )
 
 
-def polish_translate(text, first, target_lang, tone, tones=None, to_zh=False, timeout=30):
-    """DeepSeek 二次润色（双语模式）：输入原文+第一版译文，返回更地道版本。"""
+def polish_translate(text, first, target_lang, tone, tones=None, to_zh=False,
+                     engine='deepseek', timeout=30):
+    """二次润色（双语模式）：输入原文+第一版译文，用指定引擎输出更地道版本。"""
     lang = LANGS.get(target_lang)
     if not lang:
         return None, '不支持的目标语言'
@@ -332,14 +333,24 @@ def polish_translate(text, first, target_lang, tone, tones=None, to_zh=False, ti
         note = glossary.glossary_note(target_lang, hits)
         g = note if note else '普通词汇按常用译法即可。\n'
         system = _POLISH_TMPL.format(lang=lang, tone_desc=tone_info['desc'], glossary=g)
-    if not config.DEEPSEEK_API_KEY:
-        return None, '服务器未配置 DeepSeek API Key'
-    max_tokens = min(4096, max(1500, int((len(text) + len(first)) * 3) + 800))
-    content, error = _post_chat(
-        [{'role': 'system', 'content': system},
-         {'role': 'user', 'content': f'原始输入：\n{text}\n\n第一版译文：\n{first}'}],
-        timeout=timeout, response_format={'type': 'json_object'},
-        max_tokens=max_tokens)
+    if engine == 'qwen':
+        if not config.QWEN_API_KEY:
+            return None, '服务器未配置 Qwen API Key'
+        max_tokens = min(4096, max(1500, int((len(text) + len(first)) * 3) + 800))
+        content, error = _post_qwen(
+            [{'role': 'user', 'content': system +
+              f'\n\n原始输入：\n{text}\n\n第一版译文：\n{first}'}],
+            timeout=timeout, response_format={'type': 'json_object'},
+            max_tokens=max_tokens)
+    else:
+        if not config.DEEPSEEK_API_KEY:
+            return None, '服务器未配置 DeepSeek API Key'
+        max_tokens = min(4096, max(1500, int((len(text) + len(first)) * 3) + 800))
+        content, error = _post_chat(
+            [{'role': 'system', 'content': system},
+             {'role': 'user', 'content': f'原始输入：\n{text}\n\n第一版译文：\n{first}'}],
+            timeout=timeout, response_format={'type': 'json_object'},
+            max_tokens=max_tokens)
     if error:
         return None, error
     text = content.strip()

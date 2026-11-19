@@ -750,7 +750,7 @@ def do_translate():
     elif compare == 'polish':
         cmp_result, cmp_error = translate.polish_translate(
             text, result['result'], target_lang, tone,
-            tones=tones_for_prompt, to_zh=to_zh)
+            tones=tones_for_prompt, to_zh=to_zh, engine=engine)
         if cmp_error:
             cmp_result = {'result': '', 'back': '', 'profanity': False,
                           'terms': [], 'error': cmp_error}
