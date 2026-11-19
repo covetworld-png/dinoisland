@@ -954,7 +954,7 @@
               renderPresets();
             }).catch(function (err) { toast(err.message, true); });
           } else {
-            insertAtCursor(p.kind === 'cmd' ? p.value : wrapBrackets(p.value));
+            insertAtCursor(p.kind === 'cmd' ? p.value + ' ' : wrapBrackets(p.value));
           }
         });
         box.appendChild(btn);
