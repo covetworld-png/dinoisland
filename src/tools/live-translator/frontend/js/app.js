@@ -1049,8 +1049,13 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'preset-btn pk-' + kind + (presetsEditing ? ' editing' : '');
-        btn.innerHTML = '<i>' + esc(PRESET_LABELS[kind]) + '</i>' + esc(p.value);
-        btn.title = presetsEditing ? '点击删除该预设' : '点击插入输入框：' + p.value;
+        var display = esc(p.value);
+        if (!presetsEditing && kind === 'name') {
+          var learned = presetInsertText(p);   // 已学译文（中→外方向）
+          if (learned !== p.value) display += ' <span class="pt-trans">' + esc(learned) + '</span>';
+        }
+        btn.innerHTML = '<i>' + esc(PRESET_LABELS[kind]) + '</i>' + display;
+        btn.title = presetsEditing ? '点击删除该预设' : '点击插入输入框：' + presetInsertText(p);
         btn.addEventListener('click', function (e) {
           if (presetsEditing) {
             if (!confirm('删除预设「' + p.value + '」？')) return;
