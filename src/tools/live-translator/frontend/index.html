@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261119g">
+<link rel="stylesheet" href="css/style.css?v=20261119h">
 </head>
 <body>
 
@@ -87,36 +87,6 @@
   <!-- 翻译主界面 -->
   <section id="view-main" class="hidden">
     <div class="workspace">
-    <aside class="side-bar">
-      <div class="pick-row">
-        <span class="pick-label">方向</span>
-        <div class="chip-row dir-row">
-          <button type="button" class="chip active" id="dir-from-zh">中 → 外</button>
-          <button type="button" class="chip" id="dir-to-zh">外 → 中</button>
-        </div>
-      </div>
-      <div class="pick-row">
-        <span class="pick-label" id="lang-label">译成</span>
-        <div class="chip-row lang-row" id="lang-chips"></div>
-      </div>
-      <div class="side-sep"></div>
-      <div class="pick-row" id="engine-row">
-        <span class="pick-label">引擎</span>
-        <div class="chip-row">
-          <button type="button" class="chip active" data-engine="deepseek">DeepSeek</button>
-          <button type="button" class="chip" data-engine="qwen">千问 MT</button>
-        </div>
-      </div>
-      <div class="pick-row" id="cmp-row">
-        <span class="pick-label">对比</span>
-        <div class="chip-row">
-          <button type="button" class="chip active" data-cmp="off">关闭</button>
-          <button type="button" class="chip" data-cmp="other" title="右栏自动用另一引擎与左栏逐条对照">双模型</button>
-          <button type="button" class="chip" data-cmp="polish" title="右栏 DeepSeek 润色版，供挑选">双语</button>
-        </div>
-      </div>
-      <p class="muted small-text side-note">主引擎译左栏；双模型 = 右栏用另一引擎对照；双语 = 右栏 DeepSeek 润色版。提交哪栏由译文区点击对应译文框决定。</p>
-    </aside>
     <div class="main-area">
     <div class="translate-panel">
       <div class="pick-row">
@@ -163,6 +133,36 @@
       <div id="room-messages" class="msg-list"></div>
     </div>
     </div>
+    <aside class="side-bar">
+      <div class="pick-row">
+        <span class="pick-label">方向</span>
+        <div class="chip-row dir-row">
+          <button type="button" class="chip active" id="dir-from-zh">中 → 外</button>
+          <button type="button" class="chip" id="dir-to-zh">外 → 中</button>
+        </div>
+      </div>
+      <div class="pick-row">
+        <span class="pick-label" id="lang-label">译成</span>
+        <div class="chip-row lang-row" id="lang-chips"></div>
+      </div>
+      <div class="side-sep"></div>
+      <div class="pick-row" id="engine-row">
+        <span class="pick-label">引擎</span>
+        <div class="chip-row">
+          <button type="button" class="chip active" data-engine="deepseek">DeepSeek</button>
+          <button type="button" class="chip" data-engine="qwen">千问 MT</button>
+        </div>
+      </div>
+      <div class="pick-row" id="cmp-row">
+        <span class="pick-label">对比</span>
+        <div class="chip-row">
+          <button type="button" class="chip active" data-cmp="off">关闭</button>
+          <button type="button" class="chip" data-cmp="other" title="右栏自动用另一引擎与左栏逐条对照">双模型</button>
+          <button type="button" class="chip" data-cmp="polish" title="右栏 DeepSeek 润色版，供挑选">双语</button>
+        </div>
+      </div>
+      <p class="muted small-text side-note">主引擎译左栏；双模型 = 右栏用另一引擎对照；双语 = 右栏 DeepSeek 润色版。提交哪栏由译文区点击对应译文框决定。</p>
+    </aside>
     </div>
   </section>
 </main>
@@ -237,6 +237,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261119g"></script>
+<script src="js/app.js?v=20261119h"></script>
 </body>
 </html>
