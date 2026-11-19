@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261118u">
+<link rel="stylesheet" href="css/style.css?v=20261118v">
 </head>
 <body>
 
@@ -113,7 +113,18 @@
         <button type="button" class="chip" id="btn-preset-add-cmd">+指令</button>
         <button type="button" class="chip" id="btn-preset-edit">编辑</button>
       </div>
-      <div id="t-status" class="muted small-text"></div>
+      <div class="pick-row" id="cmp-row">
+        <span class="pick-label">对比</span>
+        <div class="chip-row">
+          <button type="button" class="chip active" data-cmp="off">关闭</button>
+          <button type="button" class="chip" data-cmp="qwen" title="右栏千问 MT 与左栏逐条对照">双模型</button>
+          <button type="button" class="chip" data-cmp="polish" title="右栏 DeepSeek 润色版，供挑选">双语</button>
+          <button type="button" class="chip" data-cmp="twice" title="右栏 DeepSeek 再译一遍，验证稳定性">双次</button>
+        </div>
+      </div>
+      <div id="t-cols" class="t-cols">
+      <div class="t-col">
+      <div class="cmp-head main-head"><span>DeepSeek · 主译文</span><span class="cmp-note">回车提交此栏</span></div>
       <div id="t-result" class="t-result"><span id="t-result-text" class="t-placeholder">译文将显示在这里</span><span class="t-actions"><button id="btn-send" type="button" disabled title="存入房间共享记录"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button><button id="btn-copy" type="button" disabled title="复制译文"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制译文</span></button></span></div>
       <div id="t-terms" class="t-terms hidden"><span class="t-back-label">术语</span><span id="t-terms-list"></span></div>
       <div id="t-back" class="t-back hidden"><span class="t-back-label">回译核对</span><span id="t-back-text"></span></div>
@@ -121,6 +132,19 @@
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         检测到原文含粗俗 / 侮辱 / 敏感用语，请注意措辞与玩家感受
       </div>
+      </div>
+      <div class="t-col cmp-col hidden" id="cmp-col">
+        <div class="cmp-head"><span id="cmp-title">对比译文</span><span class="cmp-note">仅左栏存入房间</span></div>
+        <div id="c-result" class="t-result"><span id="c-result-text" class="t-placeholder">对比译文将显示在这里</span><span class="t-actions"><button id="c-btn-copy" type="button" disabled title="复制对比译文"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制译文</span></button></span></div>
+        <div id="c-terms" class="t-terms hidden"><span class="t-back-label">术语</span><span id="c-terms-list"></span></div>
+        <div id="c-back" class="t-back hidden"><span class="t-back-label">回译核对</span><span id="c-back-text"></span></div>
+        <div id="c-warn" class="t-warn hidden">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          对比译文检测到粗俗 / 侮辱 / 敏感用语
+        </div>
+      </div>
+      </div>
+      <div id="t-status" class="muted small-text"></div>
     </div>
     <div class="room-panel">
       <h2>房间共享记录 <span id="room-online" class="room-online"></span> <span id="room-poll-status" class="muted small-text"></span></h2>
@@ -199,6 +223,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261118u"></script>
+<script src="js/app.js?v=20261118v"></script>
 </body>
 </html>

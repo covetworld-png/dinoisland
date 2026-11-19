@@ -221,6 +221,138 @@ def ai_tone_desc(keyword):
     return content, None
 
 
+def qwen_translate(text, target_lang, tone, tones=None, to_zh=False, timeout=45):
+    """千问 MT 引擎：不支持 system 角色（合并进 user）；JSON 不合规时降级为裸译文。"""
+    built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
+    if built is None:
+        return None, '不支持的目标语言或语气'
+    system, hits = built
+    max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
+    content, error = _post_qwen(
+        [{'role': 'user', 'content': system + '\n\n用户输入：\n' + text}],
+        timeout=timeout, response_format={'type': 'json_object'},
+        max_tokens=max_tokens)
+    if error:
+        return None, error
+    if content.strip().startswith('{'):
+        result = parse_result(content)
+    else:  # 未按 JSON 返回：降级为裸译文
+        result = {'result': content.strip().strip('"'), 'back': '',
+                  'profanity': False, 'raw': True}
+    result['terms'] = _term_pairs(hits or [], target_lang, to_zh)
+    return result, None
+
+
+def _post_qwen(messages, timeout=45, response_format=None, max_tokens=1500):
+    """千问 chat 通用调用（OpenAI 兼容端点），返回 (content, error)。"""
+    if not config.QWEN_API_KEY:
+        return None, '服务器未配置 Qwen API Key'
+    payload = {
+        'model': config.QWEN_MODEL,
+        'messages': messages,
+        'temperature': 0.4,
+        'max_tokens': max_tokens,
+    }
+    if response_format:
+        payload['response_format'] = response_format
+    req = urllib.request.Request(
+        f'{config.QWEN_BASE_URL.rstrip("/")}/chat/completions',
+        data=json.dumps(payload).encode(),
+        headers={
+            'Content-Type': 'application/json',
+            'Authorization': f'Bearer {config.QWEN_API_KEY}',
+        },
+        method='POST')
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
+            data = json.loads(resp.read().decode())
+        content = data['choices'][0]['message']['content'].strip()
+        if not content:
+            return None, '千问返回空内容'
+        return content, None
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors='replace')[:300]
+        return None, f'千问接口错误 {e.code}: {detail}'
+    except Exception as e:
+        return None, f'千问请求失败: {e}'
+
+
+_POLISH_TMPL = (
+    '你是游戏直播场景的翻译润色专家。用户会给出「原始输入」和「第一版{lang}译文」，'
+    '请输出一个更地道自然的润色版本。\n'
+    '要求：\n'
+    '1. 语气{tone_desc}，符合{lang}直播口播/弹幕的口语习惯，不生硬。\n'
+    '2. {glossary}'
+    '3. 保持原意完整，不删减、不添加内容；第一版译文中已是{lang}的内容'
+    '（命令、前缀、名称、编号等）原样保留在原有位置；'
+    '开场称呼与人称代词（如 anh/chị/em/cậu/mày/tớ 等）与第一版保持一致，不得更换。\n'
+    '4. 把你的润色版逐句回译成中文（回译要忠实于你的润色版）。\n'
+    '只输出一个 JSON 对象，格式：{{"result": "<润色译文>", "back": "<回译中文>"}}。'
+    '不要输出任何其他内容。'
+)
+
+_POLISH_TO_ZH = (
+    '你是游戏直播场景的翻译润色专家。用户会给出「原始输入」和「第一版中文译文」，'
+    '请输出一个更准确通顺的中文润色版本。\n'
+    '要求：\n'
+    '1. 保留原意与说话语气，符合中文直播沟通习惯。\n'
+    '2. {glossary}'
+    '3. 第一版译文中已是中文的内容（命令、前缀、名称、编号等）原样保留在原有位置；'
+    '称呼与人称措辞与第一版保持一致。\n'
+    '4. 把你的润色版回译成{lang}（回译要忠实于你的润色版）。\n'
+    '只输出一个 JSON 对象，格式：{{"result": "<润色中文>", "back": "<回译为lang>"}}。'
+    '不要输出任何其他内容。'
+)
+
+
+def polish_translate(text, first, target_lang, tone, tones=None, to_zh=False, timeout=30):
+    """DeepSeek 二次润色（双语模式）：输入原文+第一版译文，返回更地道版本。"""
+    lang = LANGS.get(target_lang)
+    if not lang:
+        return None, '不支持的目标语言'
+    if to_zh:
+        col = 'vn' if target_lang == 'vi' else ('en' if target_lang == 'en' else None)
+        hits = glossary.match_terms_by_col(col, text) if col else []
+        note = glossary.glossary_note_to_zh(target_lang, hits)
+        g = note if note else '普通词汇按常用译法即可。\n'
+        system = _POLISH_TO_ZH.format(lang=lang, glossary=g)
+    else:
+        tones = tones or get_tones()
+        tone_info = tones.get(tone)
+        if not tone_info:
+            return None, '不支持的语气'
+        hits = glossary.match_terms(text)
+        note = glossary.glossary_note(target_lang, hits)
+        g = note if note else '普通词汇按常用译法即可。\n'
+        system = _POLISH_TMPL.format(lang=lang, tone_desc=tone_info['desc'], glossary=g)
+    if not config.DEEPSEEK_API_KEY:
+        return None, '服务器未配置 DeepSeek API Key'
+    max_tokens = min(4096, max(1500, int((len(text) + len(first)) * 3) + 800))
+    content, error = _post_chat(
+        [{'role': 'system', 'content': system},
+         {'role': 'user', 'content': f'原始输入：\n{text}\n\n第一版译文：\n{first}'}],
+        timeout=timeout, response_format={'type': 'json_object'},
+        max_tokens=max_tokens)
+    if error:
+        return None, error
+    text = content.strip()
+    if text.startswith('```'):
+        text = text.strip('`')
+        if text.startswith('json'):
+            text = text[4:]
+    try:
+        obj = json.loads(text)
+        result = (obj.get('result') or '').strip()
+        if result:
+            return {'result': result,
+                    'back': (obj.get('back') or '').strip(),
+                    'profanity': False,
+                    'terms': _term_pairs(hits or [], target_lang, to_zh)}, None
+    except ValueError:
+        pass
+    return None, '润色输出解析失败'
+
+
 def parse_result(content):
     """解析模型 JSON 输出；失败时降级为纯译文。返回 {result, back, profanity}。"""
     text = content.strip()

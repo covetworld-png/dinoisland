@@ -15,6 +15,11 @@ DEEPSEEK_API_KEY = os.environ.get('DEEPSEEK_API_KEY', '')
 DEEPSEEK_BASE_URL = os.environ.get('DEEPSEEK_BASE_URL', 'https://api.deepseek.com')
 DEEPSEEK_MODEL = os.environ.get('DEEPSEEK_MODEL', 'deepseek-chat')
 
+# Qwen MT（对比引擎）：不支持 system 角色，端点 OpenAI 兼容
+QWEN_API_KEY = os.environ.get('QWEN_API_KEY', '')
+QWEN_BASE_URL = os.environ.get('QWEN_BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode')
+QWEN_MODEL = os.environ.get('QWEN_MODEL', 'qwen-mt-plus')
+
 # 管理员（单账号）
 ADMIN_USERNAME = os.environ.get('LT_ADMIN_USERNAME', 'admin')
 ADMIN_PASSWORD = os.environ.get('LT_ADMIN_PASSWORD', 'admin123')

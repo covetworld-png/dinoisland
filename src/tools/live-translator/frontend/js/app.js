@@ -33,7 +33,16 @@
     lastTerms: [],
     lang: 'vi',
     tone: 'friendly',
-    dir: 'from_zh'
+    dir: 'from_zh',
+    cmp: 'off',   // 对比模式：off | qwen 双模型 | polish 双语润色 | twice 双次
+    cmpResult: '',
+    lastCmp: null
+  };
+
+  var CMP_TITLES = {
+    qwen: '千问 MT · 双模型',
+    polish: 'DeepSeek 润色版 · 双语',
+    twice: 'DeepSeek 二次 · 双次'
   };
 
   function loadTones() {
@@ -474,6 +483,15 @@
       $('t-back').classList.add('hidden');
       $('t-warn').classList.add('hidden');
       $('t-terms').classList.add('hidden');
+      // 对比栏同步复位
+      $('c-btn-copy').disabled = true;
+      if (state.cmp !== 'off') {
+        $('c-result-text').innerHTML = mode === 'loading' ? DOTS_HTML : '对比译文将显示在这里';
+        $('c-result-text').className = mode === 'loading' ? '' : 't-placeholder';
+        $('c-back').classList.add('hidden');
+        $('c-warn').classList.add('hidden');
+        $('c-terms').classList.add('hidden');
+      }
     }
     var hasResult = mode === 'done';
     $('btn-copy').disabled = !hasResult;
@@ -501,6 +519,8 @@
     $('dir-to-zh').classList.toggle('active', toZh);
     $('t-result').classList.toggle('dir-to-zh', toZh);
     $('t-back').classList.toggle('dir-to-zh', toZh);
+    $('c-result').classList.toggle('dir-to-zh', toZh);
+    $('c-back').classList.toggle('dir-to-zh', toZh);
     $('t-input').setAttribute('placeholder', toZh
       ? '输入外语（如越南语），停顿翻译成中文'
       : '输入中文，停顿实时预览；回车 = 复制 + 存入房间');
@@ -534,6 +554,46 @@
       $('t-terms').classList.add('hidden');
     }
     saveHistory(text, d.result, recLang(), state.tone, d.back, d.profanity);
+    renderCmp(d.cmp !== undefined ? d.cmp : state.lastCmp);
+  }
+
+  // 对比栏渲染：主请求内第二引擎结果；仅左栏进房间历史
+  function renderCmp(c) {
+    if (state.cmp === 'off') return;
+    $('cmp-title').textContent = CMP_TITLES[state.cmp] || '对比译文';
+    if (!c) {
+      $('c-result-text').textContent = '对比译文将显示在这里';
+      $('c-result-text').className = 't-placeholder';
+      $('c-btn-copy').disabled = true;
+      return;
+    }
+    if (c.error) {
+      $('c-result-text').textContent = '对比失败：' + c.error;
+      $('c-result-text').className = 't-placeholder';
+      $('c-btn-copy').disabled = true;
+      $('c-back').classList.add('hidden');
+      return;
+    }
+    state.cmpResult = c.result;
+    state.lastCmp = c;
+    $('c-result-text').textContent = c.result;
+    $('c-result-text').className = '';
+    $('c-btn-copy').disabled = false;
+    if (c.back) {
+      $('c-back-text').textContent = c.back;
+      $('c-back').classList.remove('hidden');
+    } else {
+      $('c-back').classList.add('hidden');
+    }
+    $('c-warn').classList.toggle('hidden', !c.profanity);
+    if (c.terms && c.terms.length) {
+      $('c-terms-list').innerHTML = c.terms.map(function (t) {
+        return '<span class="term-chip">' + esc(t.src) + '<b>⇄</b>' + esc(t.dst) + '</span>';
+      }).join('');
+      $('c-terms').classList.remove('hidden');
+    } else {
+      $('c-terms').classList.add('hidden');
+    }
   }
 
   function translateNow(opts) {
@@ -551,7 +611,7 @@
     var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面是最新输入的完整译文
     api('api/translate', {
       method: 'POST',
-      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir }
+      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir, compare: state.cmp }
     }).then(function (d) {
       if (seq !== translateSeq) return;  // 已有更新的请求
       renderResult(text, d, state.dir === 'to_zh' ? '实时预览 · 回车复制并存入房间' : '实时预览 · 回车复制并存入房间');
@@ -615,7 +675,8 @@
     };
     if (text === state.lastSource && state.lastResult) {
       commit({ result: state.lastResult, back: state.lastBack,
-               profanity: state.lastProfanity, terms: state.lastTerms, tone: state.tone, target_lang: recLang() });
+               profanity: state.lastProfanity, terms: state.lastTerms,
+               cmp: state.lastCmp, tone: state.tone, target_lang: recLang() });
     } else {
       $('t-status').textContent = '翻译中…完成后自动复制并存入房间';
       api('api/translate', {
@@ -1189,6 +1250,24 @@
     $('btn-copy').addEventListener('click', function () {
       copyText(state.lastResult).then(function () { toast('已复制'); $('t-input').focus(); })
         .catch(function () { toast('复制失败，请手动选择复制', true); });
+    });
+    $('c-btn-copy').addEventListener('click', function () {
+      copyText(state.cmpResult || '').then(function () { toast('已复制对比译文'); $('t-input').focus(); })
+        .catch(function () { toast('复制失败，请手动选择复制', true); });
+    });
+    // 对比模式开关：切换后若有输入立即重译
+    Array.prototype.forEach.call(document.querySelectorAll('#cmp-row .chip'), function (btn) {
+      btn.addEventListener('click', function () {
+        var mode = btn.getAttribute('data-cmp');
+        if (mode === state.cmp) return;
+        state.cmp = mode;
+        Array.prototype.forEach.call(document.querySelectorAll('#cmp-row .chip'), function (b) {
+          b.classList.toggle('active', b === btn);
+        });
+        $('cmp-col').classList.toggle('hidden', mode === 'off');
+        state.lastSource = null;
+        translateNow({ silent: true, force: true });
+      });
     });
     $('btn-send').addEventListener('click', sendCurrent);
     $('dir-from-zh').addEventListener('click', function () {

@@ -621,6 +621,10 @@ def do_translate():
     target_lang = data.get('target_lang') or ''
     tone = data.get('tone') or 'friendly'
     to_zh = data.get('direction') == 'to_zh'   # 外语→中文反向翻译
+    engine = data.get('engine') or 'deepseek'
+    compare = data.get('compare') or 'off'   # off | qwen(双模型) | polish(双语润色) | twice(双次)
+    if compare not in ('off', 'qwen', 'polish', 'twice'):
+        return err('不支持的对比模式')
     if not text:
         return err('请输入要翻译的内容')
     if len(text) > 1000:
@@ -630,12 +634,13 @@ def do_translate():
     if not to_zh and tone not in translate.get_tones():
         return err('不支持的语气')
 
-    # 限流：每 token 2 秒 1 次
+    # 限流：每 token×引擎 2 秒 1 次
     now = time.time()
-    last = _last_translate.get(user['token'], 0)
+    limit_key = user['token'] + ':' + engine
+    last = _last_translate.get(limit_key, 0)
     if now - last < 2:
         return err('翻译太频繁，请稍候', 429)
-    _last_translate[user['token']] = now
+    _last_translate[limit_key] = now
 
     # 个人语气预设（管理员的全局 tones 为默认/回退）
     user_tones = models.get_user_tones(user['id'])
@@ -648,12 +653,35 @@ def do_translate():
             merged.update(effective)
             tones_for_prompt = merged
 
-    result, error = translate.translate(text, target_lang, tone,
-                                        tones=tones_for_prompt, to_zh=to_zh)
+    if engine == 'qwen':
+        result, error = translate.qwen_translate(text, target_lang, tone,
+                                                 tones=tones_for_prompt, to_zh=to_zh)
+    else:
+        result, error = translate.translate(text, target_lang, tone,
+                                            tones=tones_for_prompt, to_zh=to_zh)
     if error:
         return err(error, 502)
+
+    # 对比模式：同请求内跑第二引擎，结果放 cmp 字段；房间历史只存主栏
+    cmp_result = None
+    if compare != 'off':
+        if compare == 'qwen':
+            cmp_result, cmp_error = translate.qwen_translate(
+                text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh)
+        elif compare == 'polish':
+            cmp_result, cmp_error = translate.polish_translate(
+                text, result['result'], target_lang, tone,
+                tones=tones_for_prompt, to_zh=to_zh)
+        else:  # twice：同引擎再译一遍，验证稳定性
+            cmp_result, cmp_error = translate.translate(
+                text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh)
+        if cmp_error:
+            cmp_result = {'result': '', 'back': '', 'profanity': False,
+                          'terms': [], 'error': cmp_error}
+
     return ok(result=result['result'], back=result['back'],
               profanity=result['profanity'], terms=result.get('terms', []),
+              cmp=cmp_result,
               target_lang=target_lang, tone=tone)
 
 
