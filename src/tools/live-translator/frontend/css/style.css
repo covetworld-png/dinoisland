@@ -234,7 +234,7 @@ textarea { resize: vertical; font-family: inherit; }
 /* ---------- 整页侧栏布局：左开关栏 + 右主工作区 ---------- */
 .workspace { display: flex; gap: 14px; align-items: flex-start; }
 .side-bar {
-  width: 200px; flex-shrink: 0;
+  width: 264px; flex-shrink: 0;
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
   padding: 14px; display: flex; flex-direction: column; gap: 12px;
   position: sticky; top: 14px;
