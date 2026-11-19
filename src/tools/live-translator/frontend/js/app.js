@@ -923,34 +923,41 @@
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  var presetsEditing = false;
+
   function renderPresets(presets) {
     roomPresets = presets || roomPresets || [];
     var row = $('preset-row');
     if (!state.room) { row.classList.add('hidden'); return; }
     row.classList.remove('hidden');
+    $('btn-preset-edit').classList.toggle('active', presetsEditing);
+    $('preset-hint').textContent = presetsEditing
+      ? '编辑模式：点击彩色按钮可删除该预设'
+      : '快捷插入：点按钮插入输入框';
+    var box = $('presets-all');
+    box.innerHTML = '';
     ['name', 'guild', 'server', 'prefix'].forEach(function (kind) {
-      var box = $('presets-' + kind);
-      box.innerHTML = '';
       roomPresets.filter(function (p) { return p.kind === kind; }).forEach(function (p) {
-        var chip = document.createElement('span');
-        chip.className = 'chip preset-chip';
-        chip.title = '点击插入输入框';
-        chip.innerHTML = esc(p.value) + '<i class="preset-del" title="删除">×</i>';
-        chip.addEventListener('click', function (e) {
-          if (e.target.classList.contains('preset-del')) return;
-          insertAtCursor(wrapBrackets(p.value));
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-btn pk-' + kind + (presetsEditing ? ' editing' : '');
+        btn.innerHTML = '<i>' + esc(PRESET_LABELS[kind]) + '</i>' + esc(p.value);
+        btn.title = presetsEditing ? '点击删除该预设' : '点击插入输入框：' + p.value;
+        btn.addEventListener('click', function () {
+          if (presetsEditing) {
+            if (!confirm('删除预设「' + p.value + '」？')) return;
+            api('api/rooms/' + state.room.room_id + '/presets/' + p.id, {
+              method: 'DELETE',
+              body: { token: state.token }
+            }).then(function () {
+              roomPresets = roomPresets.filter(function (x) { return x.id !== p.id; });
+              renderPresets();
+            }).catch(function (err) { toast(err.message, true); });
+          } else {
+            insertAtCursor(wrapBrackets(p.value));
+          }
         });
-        chip.querySelector('.preset-del').addEventListener('click', function () {
-          if (!confirm('删除预设「' + p.value + '」？')) return;
-          api('api/rooms/' + state.room.room_id + '/presets/' + p.id, {
-            method: 'DELETE',
-            body: { token: state.token }
-          }).then(function () {
-            roomPresets = roomPresets.filter(function (x) { return x.id !== p.id; });
-            renderPresets();
-          }).catch(function (err) { toast(err.message, true); });
-        });
-        box.appendChild(chip);
+        box.appendChild(btn);
       });
     });
   }
@@ -1203,6 +1210,10 @@
     $('btn-preset-add-guild').addEventListener('click', function () { addPreset('guild'); });
     $('btn-preset-add-server').addEventListener('click', function () { addPreset('server'); });
     $('btn-preset-add-prefix').addEventListener('click', function () { addPreset('prefix'); });
+    $('btn-preset-edit').addEventListener('click', function () {
+      presetsEditing = !presetsEditing;
+      renderPresets();
+    });
     applyThemeIcon();
 
     // 弹层关闭

@@ -136,19 +136,29 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   color: var(--text); font-weight: 700;
 }
 .chip.locked { pointer-events: none; opacity: .9; }
-/* 房间快捷预设（人名/前缀） */
+/* 房间快捷预设：彩色按钮（按类别着色）+ 编辑模式 */
 .preset-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
   background: var(--panel2); border: 1px dashed var(--border); border-radius: 8px;
   padding: 6px 10px;
 }
-.preset-label { font-size: 11px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+.preset-hint { font-size: 11px; color: var(--muted); flex-basis: 100%; margin-bottom: 2px; }
 .preset-group { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.preset-chip { padding: 3px 10px; font-size: 12px; user-select: none; }
-.preset-chip .preset-del {
-  margin-left: 5px; color: var(--muted); font-style: normal; cursor: pointer;
+.preset-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
+  background: var(--panel); color: var(--text);
+  border: 1px solid; font-family: inherit;
 }
-.preset-chip .preset-del:hover { color: var(--danger); }
+.preset-btn i { font-style: normal; font-size: 10px; font-weight: 700; }
+.preset-btn.pk-name   { border-color: #6cb6ff; } .preset-btn.pk-name i   { color: #6cb6ff; }
+.preset-btn.pk-guild  { border-color: #ffd166; } .preset-btn.pk-guild i  { color: #ffd166; }
+.preset-btn.pk-server { border-color: #3fb68b; } .preset-btn.pk-server i { color: #3fb68b; }
+.preset-btn.pk-prefix { border-color: #b48ce8; } .preset-btn.pk-prefix i { color: #b48ce8; }
+.preset-btn:hover { background: var(--accent-soft); }
+.preset-btn.editing { border-style: dashed; border-color: var(--danger); }
+.preset-btn.editing i { color: var(--danger) !important; }
+#btn-preset-edit.active { border-color: var(--danger); color: var(--danger); }
 /* 翻译面板：行标签 + 统一芯片尺寸 */
 .pick-row { display: flex; align-items: flex-start; gap: 10px; }
 .pick-label {
