@@ -1279,7 +1279,14 @@
         var desc = $('mt-new-desc').value.trim();
         if (!name || !desc) { toast('填名称和描述', true); return; }
         var key = 'my_' + Math.random().toString(36).slice(2, 8);
-        saveMyTone(key, { name: name, desc: desc }, name);
+        api('api/my-tones', {
+          method: 'PUT',
+          body: { token: state.token, tones: [{ key: key, name: name, desc: desc }] }
+        }).then(function () {
+          toast('已新增，翻译即时生效');
+          openMyTones();          // 刷新编辑态
+          refreshMyTonesChips();  // 更新翻译面板芯片
+        }).catch(function (e) { toast(e.message, true); });
       });
       d.tones.forEach(function (t) {
         var div = document.createElement('div');
