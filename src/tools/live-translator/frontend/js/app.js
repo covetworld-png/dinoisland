@@ -1085,17 +1085,31 @@
       return;
     }
     box.innerHTML = '';
+    var ICON_EDIT = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>';
+    var ICON_TRASH = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+    var ICON_COPY = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
     chars.forEach(function (p) {
       var item = document.createElement('div');
       item.className = 'char-item';
       var trans = (p.meta && p.meta.translations) ? p.meta.translations[state.lang] : '';
+      var cmdRow = function (cmd) {
+        return '<div class="char-cmd copyable" data-cmd="' + esc(cmd) + '" title="点击复制指令">' +
+          '<span>' + esc(cmd) + '</span>' + ICON_COPY + '</div>';
+      };
       item.innerHTML =
         '<div class="char-main"><b>' + esc(p.value) + '</b>' +
         (trans ? '<span class="char-trans">' + esc(trans) + '</span>' : '') + '</div>' +
-        (p.meta && p.meta.pf ? '<div class="char-cmd">' + esc(p.meta.pf) + '</div>' : '') +
-        (p.meta && p.meta.skin ? '<div class="char-cmd">' + esc(p.meta.skin) + '</div>' : '') +
-        '<div class="char-ops"><button type="button" data-act="edit">✎ 编辑</button>' +
-        '<button type="button" class="danger" data-act="del">✕ 删除</button></div>';
+        (p.meta && p.meta.pf ? cmdRow(p.meta.pf) : '') +
+        (p.meta && p.meta.skin ? cmdRow(p.meta.skin) : '') +
+        '<div class="char-ops"><button type="button" data-act="edit" title="编辑">' + ICON_EDIT + '</button>' +
+        '<button type="button" class="danger" data-act="del" title="删除">' + ICON_TRASH + '</button></div>';
+      Array.prototype.forEach.call(item.querySelectorAll('.char-cmd.copyable'), function (el) {
+        el.addEventListener('click', function () {
+          var cmd = el.getAttribute('data-cmd');
+          copyText(cmd).then(function () { toast('已复制指令：' + cmd); })
+            .catch(function () { toast('复制失败，请手动选择', true); });
+        });
+      });
       item.querySelector('[data-act="edit"]').addEventListener('click', function () {
         openCharForm(p);
       });
