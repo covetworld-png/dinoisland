@@ -1265,6 +1265,7 @@
           b.classList.toggle('active', b === btn);
         });
         $('cmp-col').classList.toggle('hidden', mode === 'off');
+        $('main-head').classList.toggle('hidden', mode === 'off');
         state.lastSource = null;
         translateNow({ silent: true, force: true });
       });
