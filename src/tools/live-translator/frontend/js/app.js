@@ -1032,6 +1032,36 @@
     return p.value;
   }
 
+  // 预设插入模块字典：指令含尾随空格变体；最长优先匹配
+  function presetModuleCandidates() {
+    var out = [];
+    roomPresets.forEach(function (p) {
+      if (p.kind === 'cmd') {
+        out.push(p.value + ' ');
+        out.push(p.value);
+      } else {
+        out.push(presetInsertText(p));
+      }
+    });
+    return out.filter(Boolean).sort(function (a, b) { return b.length - a.length; });
+  }
+
+  function matchModuleBefore(value, pos) {
+    var cands = presetModuleCandidates();
+    for (var i = 0; i < cands.length; i++) {
+      if (value.slice(pos - cands[i].length, pos) === cands[i]) return cands[i];
+    }
+    return null;
+  }
+
+  function matchModuleAfter(value, pos) {
+    var cands = presetModuleCandidates();
+    for (var i = 0; i < cands.length; i++) {
+      if (value.slice(pos, pos + cands[i].length) === cands[i]) return cands[i];
+    }
+    return null;
+  }
+
   function renderPresets(presets) {
     roomPresets = presets || roomPresets || [];
     renderSideChars();
@@ -1411,7 +1441,30 @@
       scheduleAutoTranslate();
     });
     $('t-input').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
+      if (e.key === 'Backspace' && !e.isComposing) {
+        // 模块回退：光标贴快捷插入片段末尾时整块删除，不逐字
+        var ta = e.target, pos = ta.selectionStart;
+        if (pos === ta.selectionEnd && pos > 0) {
+          var mod = matchModuleBefore(ta.value, pos);
+          if (mod) {
+            e.preventDefault();
+            ta.value = ta.value.slice(0, pos - mod.length) + ta.value.slice(pos);
+            ta.setSelectionRange(pos - mod.length, pos - mod.length);
+            ta.dispatchEvent(new Event('input'));
+          }
+        }
+      } else if (e.key === 'Delete' && !e.isComposing) {
+        var ta2 = e.target, pos2 = ta2.selectionStart;
+        if (pos2 === ta2.selectionEnd) {
+          var mod2 = matchModuleAfter(ta2.value, pos2);
+          if (mod2) {
+            e.preventDefault();
+            ta2.value = ta2.value.slice(0, pos2) + ta2.value.slice(pos2 + mod2.length);
+            ta2.setSelectionRange(pos2, pos2);
+            ta2.dispatchEvent(new Event('input'));
+          }
+        }
+      } else if (e.key === 'Enter') {
         if (e.isComposing) return;   // 中文输入法选字回车，不触发
         e.preventDefault();
         clearTimeout(debounceTimer);
