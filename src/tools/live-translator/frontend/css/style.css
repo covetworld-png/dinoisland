@@ -155,7 +155,16 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 .preset-btn.pk-prefix { border-color: #b48ce8; } .preset-btn.pk-prefix i { color: #b48ce8; }
 .preset-btn.pk-cmd    { border-color: #e8833f; } .preset-btn.pk-cmd i    { color: #e8833f; }
 .preset-btn:hover { background: var(--accent-soft); }
-.preset-btn .pt-trans { color: var(--accent); font-weight: 600; }
+/* 已学译文人名：译文为主文本，原文缩为右上角角标（弱化识别，不占宽度） */
+.preset-btn { position: relative; }
+.preset-btn .pt-main { font-weight: 600; }
+.pt-badge {
+  position: absolute; top: -8px; right: -4px;
+  font-size: 9px; line-height: 1; padding: 2px 4px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--muted); white-space: nowrap; max-width: 56px;
+  overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+}
 .preset-btn.editing { border-style: dashed; border-color: var(--danger); }
 .preset-btn.editing i { color: var(--danger) !important; }
 #btn-preset-edit.active { border-color: var(--danger); color: var(--danger); }
