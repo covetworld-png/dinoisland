@@ -155,6 +155,7 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 .preset-btn.pk-guild  { border-color: #ffd166; } .preset-btn.pk-guild i  { color: #ffd166; }
 .preset-btn.pk-server { border-color: #3fb68b; } .preset-btn.pk-server i { color: #3fb68b; }
 .preset-btn.pk-prefix { border-color: #b48ce8; } .preset-btn.pk-prefix i { color: #b48ce8; }
+.preset-btn.pk-cmd    { border-color: #e8833f; } .preset-btn.pk-cmd i    { color: #e8833f; }
 .preset-btn:hover { background: var(--accent-soft); }
 .preset-btn.editing { border-style: dashed; border-color: var(--danger); }
 .preset-btn.editing i { color: var(--danger) !important; }

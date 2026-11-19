@@ -399,13 +399,25 @@ def set_user_tones(uid, tones_json):
     execute('UPDATE users SET tones = ? WHERE id = ?', (tones_json, uid))
 
 
-PRESET_KINDS = ('name', 'guild', 'server', 'prefix')   # 人名/军团名/服务器名/前缀
+PRESET_KINDS = ('name', 'guild', 'server', 'prefix', 'cmd')   # 人名/军团名/服务器名/前缀/指令
+PRESET_DEFAULTS = [
+    ('cmd', '/ann'),
+    ('cmd', '/bcall'),
+    ('cmd', '/pf'),
+    ('cmd', '/skin'),
+]
 
 
 # ---------- room presets（房间快捷插入：人名/前缀） ----------
 
 def list_presets(rid):
-    return q('SELECT * FROM room_presets WHERE room_id = ? ORDER BY kind, id', (rid,))
+    rows = q('SELECT * FROM room_presets WHERE room_id = ? ORDER BY kind, id', (rid,))
+    if not any(r['kind'] == 'cmd' for r in rows):
+        # 每个房间预置 4 条指令
+        for kind, value in PRESET_DEFAULTS:
+            add_preset(rid, kind, value, 'system')
+        rows = q('SELECT * FROM room_presets WHERE room_id = ? ORDER BY kind, id', (rid,))
+    return rows
 
 
 def add_preset(rid, kind, value, created_by):

@@ -936,7 +936,7 @@
       : '快捷插入：点按钮插入输入框';
     var box = $('presets-all');
     box.innerHTML = '';
-    ['name', 'guild', 'server', 'prefix'].forEach(function (kind) {
+    ['cmd', 'name', 'guild', 'server', 'prefix'].forEach(function (kind) {
       roomPresets.filter(function (p) { return p.kind === kind; }).forEach(function (p) {
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -954,7 +954,7 @@
               renderPresets();
             }).catch(function (err) { toast(err.message, true); });
           } else {
-            insertAtCursor(wrapBrackets(p.value));
+            insertAtCursor(p.kind === 'cmd' ? p.value : wrapBrackets(p.value));
           }
         });
         box.appendChild(btn);
@@ -962,7 +962,7 @@
     });
   }
 
-  var PRESET_LABELS = { name: '人名', guild: '军团名', server: '服务器名', prefix: '前缀' };
+  var PRESET_LABELS = { name: '人名', guild: '军团名', server: '服务器名', prefix: '前缀', cmd: '指令' };
 
   function addPreset(kind) {
     var label = PRESET_LABELS[kind] || kind;
@@ -1210,6 +1210,7 @@
     $('btn-preset-add-guild').addEventListener('click', function () { addPreset('guild'); });
     $('btn-preset-add-server').addEventListener('click', function () { addPreset('server'); });
     $('btn-preset-add-prefix').addEventListener('click', function () { addPreset('prefix'); });
+    $('btn-preset-add-cmd').addEventListener('click', function () { addPreset('cmd'); });
     $('btn-preset-edit').addEventListener('click', function () {
       presetsEditing = !presetsEditing;
       renderPresets();
