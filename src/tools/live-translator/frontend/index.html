@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261119e">
+<link rel="stylesheet" href="css/style.css?v=20261119f">
 </head>
 <body>
 
@@ -99,10 +99,6 @@
         <span class="pick-label" id="lang-label">译成</span>
         <div class="chip-row lang-row" id="lang-chips"></div>
       </div>
-      <div class="pick-row">
-        <span class="pick-label">语气</span>
-        <div class="chip-row tone-row" id="tone-chips"></div>
-      </div>
       <div class="side-sep"></div>
       <div class="pick-row" id="engine-row">
         <span class="pick-label">引擎</span>
@@ -123,6 +119,10 @@
     </aside>
     <div class="main-area">
     <div class="translate-panel">
+      <div class="pick-row">
+        <span class="pick-label">语气</span>
+        <div class="chip-row tone-row" id="tone-chips"></div>
+      </div>
       <textarea id="t-input" rows="3" maxlength="1000" autocomplete="off" placeholder="输入中文，停顿实时预览；回车 = 复制 + 存入房间"></textarea>
       <div id="preset-row" class="preset-row hidden">
         <span class="preset-hint" id="preset-hint">快捷插入：点按钮插入输入框</span>
@@ -237,6 +237,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261119e"></script>
+<script src="js/app.js?v=20261119f"></script>
 </body>
 </html>
