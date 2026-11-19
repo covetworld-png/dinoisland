@@ -438,8 +438,8 @@ def my_tones():
                          for k, t in merged.items()])
     data = request.json or {}
     tones = data.get('tones')
-    if not isinstance(tones, list) or not tones:
-        return err('tones 必须为非空数组')
+    if not isinstance(tones, list):
+        return err('tones 必须为数组（空数组=清空个人自定义）')
     cleaned = {}
     for t in tones:
         if not isinstance(t, dict) or not t.get('key'):

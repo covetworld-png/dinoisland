@@ -434,3 +434,23 @@ textarea { resize: vertical; font-family: inherit; }
 @media (max-width: 560px) {
   #topbar { flex-wrap: wrap; gap: 6px; }
 }
+
+/* ---------- 我的语气面板：新增区 + 查看/行内编辑列表 ---------- */
+.tone-add {
+  border: 1px dashed var(--border); border-radius: 8px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.tone-add-title { font-size: 12px; font-weight: 700; color: var(--muted); }
+.tone-list { display: flex; flex-direction: column; }
+.tone-row {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+}
+.tone-row:last-child { border-bottom: none; }
+.tone-info { flex: 1; min-width: 0; }
+.tone-title { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.tone-title b { font-size: 13px; }
+.tone-desc-view { font-size: 11px; color: var(--muted); line-height: 1.5; word-break: break-all; }
+.tone-edit { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.tone-row .char-ops { opacity: .35; }
+.tone-row:hover .char-ops { opacity: .9; }

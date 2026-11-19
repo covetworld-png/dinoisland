@@ -1289,15 +1289,30 @@
 
 /* ---------- 我的语气预设（个人） ---------- */
 
+  var TONE_SVG_EDIT = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>';
+  var TONE_SVG_TRASH = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+
   function openMyTones() {
     $('overlay-tones').classList.remove('hidden');
     var box = $('my-tones');
     box.innerHTML = '<div class="empty">加载中…</div>';
     api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
-      box.innerHTML = '<div class="app-item"><input class="tone-name" id="mt-new-name" maxlength="20" placeholder="新语气名称，如：狡黠">' +
-        '<textarea class="tone-desc" id="mt-new-desc" rows="2" maxlength="200" placeholder="描述：口吻、用词特点、适用场景"></textarea>' +
-        '<div class="app-actions"><button id="mt-new-ai">AI 填写</button>' +
-        '<button class="approve" id="mt-new-add">新增我的语气</button></div></div>';
+      box.innerHTML = '';
+      var note = document.createElement('p');
+      note.className = 'muted small-text';
+      note.textContent = '新增或修改后自动出现在输入框上方的语气栏，点选即生效。';
+      box.appendChild(note);
+
+      /* 新增区 */
+      var addDiv = document.createElement('div');
+      addDiv.className = 'tone-add';
+      addDiv.innerHTML =
+        '<div class="tone-add-title">新增语气</div>' +
+        '<input id="mt-new-name" maxlength="20" placeholder="语气名称，如：豪迈">' +
+        '<textarea id="mt-new-desc" rows="2" maxlength="200" placeholder="描述口吻、用词特点与适用场景，可点 AI 填写"></textarea>' +
+        '<div class="app-actions"><button id="mt-new-ai" type="button">AI 填写</button>' +
+        '<button class="approve" id="mt-new-add" type="button">新增我的语气</button></div>';
+      box.appendChild(addDiv);
       $('mt-new-ai').addEventListener('click', function () {
         var btn = $('mt-new-ai');
         var keyword = $('mt-new-name').value.trim();
@@ -1317,42 +1332,78 @@
         var desc = $('mt-new-desc').value.trim();
         if (!name || !desc) { toast('填名称和描述', true); return; }
         var key = 'my_' + Math.random().toString(36).slice(2, 8);
-        upsertMyTone(key, name, desc);
+        upsertMyTone(key, name, desc, { select: true });   // 新增后自动选中上栏
       });
+
+      /* 已有语气：查看态列表，编辑时行内展开 */
+      var list = document.createElement('div');
+      list.className = 'tone-list';
+      box.appendChild(list);
       d.tones.forEach(function (t) {
-        var div = document.createElement('div');
-        div.className = 'app-item';
-        div.innerHTML =
-          '<div class="app-head"><b>' + esc(t.name) + '</b>' +
-          (t.custom ? '<span class="msg-tag">已自定义</span>' : '<span class="muted">默认</span>') + '</div>' +
-          '<input class="tone-name" maxlength="20" value="' + esc(t.name).replace(/"/g, '&quot;') + '">' +
-          '<textarea class="tone-desc" rows="2" maxlength="200">' + esc(t.desc) + '</textarea>' +
-          '<div class="app-actions"><button class="tone-ai">AI 填写</button>' +
-          '<button class="approve tone-save">保存</button></div>';
-        div.querySelector('.tone-ai').addEventListener('click', function () {
-          var btnAi = div.querySelector('.tone-ai');
-          var keyword = div.querySelector('.tone-name').value.trim();
-          if (!keyword) { toast('请先填写语气名称', true); return; }
-          btnAi.disabled = true;
-          api('api/tones/ai-desc', {
-            method: 'POST',
-            body: { token: state.token, keyword: keyword }
-          }).then(function (r) {
-            div.querySelector('.tone-desc').value = r.desc;
-            toast('已填入描述，确认后点保存');
-          }).catch(function (e) { toast(e.message, true); })
-            .finally(function () { btnAi.disabled = false; });
-        });
-        div.querySelector('.tone-save').addEventListener('click', function () {
-          saveMyTone(t.key, div);
-        });
-        box.appendChild(div);
+        var row = document.createElement('div');
+        row.className = 'tone-row';
+        renderToneView(row, t);
+        list.appendChild(row);
       });
     }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
+  function renderToneView(row, t) {
+    row.innerHTML =
+      '<div class="tone-info">' +
+      '<div class="tone-title"><b>' + esc(t.name) + '</b>' +
+      '<span class="msg-tag">' + (t.custom ? '自定义' : '默认') + '</span></div>' +
+      '<div class="tone-desc-view">' + esc(t.desc) + '</div></div>' +
+      '<div class="char-ops">' +
+      '<button type="button" data-act="edit" title="编辑">' + TONE_SVG_EDIT + '</button>' +
+      (t.custom ? '<button type="button" class="danger" data-act="del" title="删除">' + TONE_SVG_TRASH + '</button>' : '') +
+      '</div>';
+    row.querySelector('[data-act="edit"]').addEventListener('click', function () {
+      renderToneEdit(row, t);
+    });
+    var delBtn = row.querySelector('[data-act="del"]');
+    if (delBtn) {
+      delBtn.addEventListener('click', function () {
+        if (!confirm('删除自定义语气「' + t.name + '」？')) return;
+        deleteMyTone(t);
+      });
+    }
+  }
+
+  function renderToneEdit(row, t) {
+    row.innerHTML =
+      '<div class="tone-edit">' +
+      '<input class="tone-name" maxlength="20" value="' + esc(t.name).replace(/"/g, '&quot;') + '">' +
+      '<textarea class="tone-desc" rows="2" maxlength="200">' + esc(t.desc) + '</textarea>' +
+      '<div class="app-actions"><button type="button" class="tone-ai">AI 填写</button>' +
+      '<button type="button" class="approve tone-save">保存修改</button>' +
+      '<button type="button" class="tone-cancel">取消</button></div></div>';
+    row.querySelector('.tone-ai').addEventListener('click', function () {
+      var btnAi = row.querySelector('.tone-ai');
+      var keyword = row.querySelector('.tone-name').value.trim();
+      if (!keyword) { toast('请先填写语气名称', true); return; }
+      btnAi.disabled = true;
+      api('api/tones/ai-desc', {
+        method: 'POST',
+        body: { token: state.token, keyword: keyword }
+      }).then(function (r) {
+        row.querySelector('.tone-desc').value = r.desc;
+        toast('已填入描述，确认后点保存修改');
+      }).catch(function (e) { toast(e.message, true); })
+        .finally(function () { btnAi.disabled = false; });
+    });
+    row.querySelector('.tone-save').addEventListener('click', function () {
+      upsertMyTone(t.key,
+        row.querySelector('.tone-name').value.trim(),
+        row.querySelector('.tone-desc').value.trim());
+    });
+    row.querySelector('.tone-cancel').addEventListener('click', function () {
+      renderToneView(row, t);
+    });
+  }
+
   // 合并式保存：后端 PUT 为整体替换，先取已有自定义语气合并目标条目后再提交
-  function upsertMyTone(key, name, desc) {
+  function upsertMyTone(key, name, desc, opts) {
     api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
       var tones = d.tones.filter(function (t) { return t.custom; })
         .map(function (t) { return { key: t.key, name: t.name, desc: t.desc }; });
@@ -1364,16 +1415,28 @@
         body: { token: state.token, tones: tones }
       });
     }).then(function () {
-      toast('已保存，翻译即时生效');
-      openMyTones();          // 刷新编辑态
-      refreshMyTonesChips();  // 更新翻译面板芯片
+      toast(opts && opts.select ? '已新增，上方语气栏已选中' : '已保存，翻译即时生效');
+      if (opts && opts.select) state.tone = key;   // 新增即选用
+      openMyTones();          // 刷新面板
+      refreshMyTonesChips();  // 更新输入框上方语气栏
+      if (opts && opts.select) translateNow({ silent: true, force: true });
     }).catch(function (e) { toast(e.message, true); });
   }
 
-  function saveMyTone(key, div) {
-    upsertMyTone(key,
-      div.querySelector('.tone-name').value.trim(),
-      div.querySelector('.tone-desc').value.trim());
+  function deleteMyTone(t) {
+    api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
+      var tones = d.tones.filter(function (x) { return x.custom && x.key !== t.key; })
+        .map(function (x) { return { key: x.key, name: x.name, desc: x.desc }; });
+      return api('api/my-tones', {
+        method: 'PUT',
+        body: { token: state.token, tones: tones }
+      });
+    }).then(function () {
+      if (state.tone === t.key) state.tone = 'friendly';
+      toast('已删除：' + t.name);
+      openMyTones();
+      refreshMyTonesChips();
+    }).catch(function (e) { toast(e.message, true); });
   }
 
   function refreshMyTonesChips() {
