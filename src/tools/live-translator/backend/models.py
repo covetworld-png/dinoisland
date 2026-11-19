@@ -413,9 +413,11 @@ PRESET_DEFAULTS = [
 def list_presets(rid):
     rows = q('SELECT * FROM room_presets WHERE room_id = ? ORDER BY kind, id', (rid,))
     if not any(r['kind'] == 'cmd' for r in rows):
-        # 每个房间预置 4 条指令
+        # 每个房间预置 4 条指令（已存在同值预设的房间不重复播种）
+        existing_vals = {r['value'] for r in rows}
         for kind, value in PRESET_DEFAULTS:
-            add_preset(rid, kind, value, 'system')
+            if value not in existing_vals:
+                add_preset(rid, kind, value, 'system')
         rows = q('SELECT * FROM room_presets WHERE room_id = ? ORDER BY kind, id', (rid,))
     return rows
 

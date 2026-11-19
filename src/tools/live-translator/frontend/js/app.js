@@ -933,7 +933,7 @@
     $('btn-preset-edit').classList.toggle('active', presetsEditing);
     $('preset-hint').textContent = presetsEditing
       ? '编辑模式：点击彩色按钮可删除该预设'
-      : '快捷插入：点按钮插入输入框';
+      : '快捷插入：点按钮插入输入框（⌘/Ctrl+点 = 不带括号，指令自动带空格）';
     var box = $('presets-all');
     box.innerHTML = '';
     ['cmd', 'name', 'guild', 'server', 'prefix'].forEach(function (kind) {
@@ -943,7 +943,7 @@
         btn.className = 'preset-btn pk-' + kind + (presetsEditing ? ' editing' : '');
         btn.innerHTML = '<i>' + esc(PRESET_LABELS[kind]) + '</i>' + esc(p.value);
         btn.title = presetsEditing ? '点击删除该预设' : '点击插入输入框：' + p.value;
-        btn.addEventListener('click', function () {
+        btn.addEventListener('click', function (e) {
           if (presetsEditing) {
             if (!confirm('删除预设「' + p.value + '」？')) return;
             api('api/rooms/' + state.room.room_id + '/presets/' + p.id, {
@@ -953,8 +953,12 @@
               roomPresets = roomPresets.filter(function (x) { return x.id !== p.id; });
               renderPresets();
             }).catch(function (err) { toast(err.message, true); });
+          } else if (p.kind === 'cmd') {
+            insertAtCursor(p.value + ' ');
+          } else if (e.metaKey || e.ctrlKey) {
+            insertAtCursor(p.value);            // ⌘/Ctrl+点：不带括号
           } else {
-            insertAtCursor(p.kind === 'cmd' ? p.value + ' ' : wrapBrackets(p.value));
+            insertAtCursor(wrapBrackets(p.value));
           }
         });
         box.appendChild(btn);
