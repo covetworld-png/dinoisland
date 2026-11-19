@@ -1003,13 +1003,6 @@
 
   var roomPresets = [];
 
-  function wrapBrackets(v) {
-    v = (v || '').trim();
-    if (!v) return v;
-    if (v.charAt(0) === '【' && v.charAt(v.length - 1) === '】') return v;
-    return '【' + v + '】';
-  }
-
   function insertAtCursor(text) {
     var el = $('t-input');
     var start = el.selectionStart != null ? el.selectionStart : el.value.length;
@@ -1104,7 +1097,7 @@
           } else if (p.kind === 'name') {
             insertAtCursor(presetInsertText(p));
           } else {
-            insertAtCursor(wrapBrackets(presetInsertText(p)));
+            insertAtCursor(presetInsertText(p));
           }
         });
         box.appendChild(btn);
