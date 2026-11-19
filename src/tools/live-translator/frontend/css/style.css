@@ -139,8 +139,6 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 /* 房间快捷预设：彩色按钮（按类别着色）+ 编辑模式 */
 .preset-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  background: var(--panel2); border: 1px dashed var(--border); border-radius: 8px;
-  padding: 6px 10px;
 }
 .preset-hint { font-size: 11px; color: var(--muted); flex-basis: 100%; margin-bottom: 2px; }
 .preset-group { display: inline-flex; flex-wrap: wrap; gap: 6px; }
