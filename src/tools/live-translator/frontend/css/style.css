@@ -325,8 +325,13 @@ textarea { resize: vertical; font-family: inherit; }
   padding: 0 6px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--border);
   font-size: 11px;
 }
-.msg-src { color: var(--muted); font-size: 11px; margin-top: 3px; opacity: .75; }
-.msg-result { font-size: 15px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+/* 原文+回译合并行：弱化辅助信息，译文独占视觉主体 */
+.msg-sub {
+  margin-top: 5px; font-size: 10px; line-height: 1.5;
+  color: var(--muted); opacity: .6; word-break: break-all;
+}
+.msg-sub .lbl { font-weight: 600; opacity: .9; }
+.msg-result { font-size: 16px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; font-weight: 500; }
 .msg-copy {
   margin-left: auto;
   display: inline-flex; align-items: center; gap: 4px;
@@ -343,8 +348,6 @@ textarea { resize: vertical; font-family: inherit; }
 .msg.m-zh { border-left-color: #b48ce8; background: rgba(180, 140, 232, .05); }
 .dir-tag { color: #b48ce8 !important; border-color: #b48ce8 !important; font-weight: 600; }
 .msg-warn-tag { color: var(--warn-text) !important; border-color: var(--danger) !important; font-weight: 600; }
-.msg-back { color: var(--muted); font-size: 12px; margin-top: 4px; word-break: break-word; }
-.msg-back::before { content: '回译：'; font-weight: 600; }
 
 /* ---------- 弹层 ---------- */
 .overlay {
