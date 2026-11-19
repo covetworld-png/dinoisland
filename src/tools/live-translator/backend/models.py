@@ -463,15 +463,24 @@ def learn_name_translation(rid, source_text, target_lang, result_text):
         return False
     rows = q("SELECT * FROM room_presets WHERE room_id=? AND kind IN "
              "('name','guild','server','prefix')", (rid,))
+    # 括号剥离：插入侧会按 kind 自行加【】，学习比较与存储都以裸文本为准
+    plain_src = source_text.replace('【', '').replace('】', '').strip()
     changed = False
     for r in rows:
-        if r['value'].strip() != source_text:
+        value = r['value'].strip()
+        matched = (value == source_text) or (value != '' and value == plain_src)
+        if not matched:
             continue
+        stored = result_text
+        if source_text.startswith('【') and result_text.startswith('【') \
+                and result_text.endswith('】') and len(result_text) > 2:
+            # 原文与译文同带括号：存内层，避免插入侧二次包裹
+            stored = result_text[1:-1]
         meta = _parse_meta(r['meta'])
         trans = meta.get('translations') or {}
-        if trans.get(target_lang) == result_text:
+        if trans.get(target_lang) == stored:
             continue
-        trans[target_lang] = result_text
+        trans[target_lang] = stored
         meta['translations'] = trans
         execute('UPDATE room_presets SET meta=? WHERE id=?',
                 (json.dumps(meta, ensure_ascii=False), r['id']))
