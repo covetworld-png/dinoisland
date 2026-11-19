@@ -492,8 +492,6 @@
       $('t-terms').classList.add('hidden');
       // 对比栏同步复位
       $('c-btn-copy').disabled = true;
-      $('btn-adopt-main').disabled = true;
-      $('btn-adopt-cmp').disabled = true;
       if (state.cmp !== 'off') {
         $('c-result-text').innerHTML = mode === 'loading' ? DOTS_HTML : '对比译文将显示在这里';
         $('c-result-text').className = mode === 'loading' ? '' : 't-placeholder';
@@ -505,10 +503,6 @@
     var hasResult = mode === 'done';
     $('btn-copy').disabled = !hasResult;
     $('btn-send').disabled = !hasResult;
-    if (hasResult) {
-      $('btn-adopt-main').disabled = false;
-      $('btn-adopt-cmp').disabled = false;
-    }
   }
 
   function recLang() { return state.dir === 'to_zh' ? 'zh' : state.lang; }  // 记录用目标语言
@@ -573,7 +567,7 @@
     renderCmp(d.cmp !== undefined ? d.cmp : state.lastCmp);
   }
 
-  // 采用某栏作为提交对象：回车/复制/房间历史一律走被采用栏
+  // 采用某栏作为提交对象：点击译文框即采用；回车/复制/房间历史一律走被采用栏
   function adoptCol(col, silent) {
     var d = col === 'cmp' ? state.lastCmp : state.lastMain;
     if (!d || d.error || !d.result) return;
@@ -581,11 +575,10 @@
     state.pending = { result: d.result, back: d.back, profanity: d.profanity, terms: d.terms };
     $('main-col').classList.toggle('adopted', col === 'main');
     $('cmp-col').classList.toggle('adopted', col === 'cmp');
-    $('btn-adopt-main').classList.toggle('adopted', col === 'main');
-    $('btn-adopt-cmp').classList.toggle('adopted', col === 'cmp');
-    $('btn-adopt-main').textContent = col === 'main' ? '✓ 将提交' : '采用此栏';
-    $('btn-adopt-cmp').textContent = col === 'cmp' ? '✓ 将提交' : '采用此栏';
-    if (!silent) toast(col === 'cmp' ? '已采用右栏译文，回车提交此栏' : '已采用左栏译文');
+    $('main-adopt').textContent = col === 'main' ? '✓ 将提交' : '点击译文采用';
+    $('cmp-adopt').textContent = col === 'cmp' ? '✓ 将提交' : '点击译文采用';
+    $('main-adopt').classList.toggle('on', col === 'main');
+    $('cmp-adopt').classList.toggle('on', col === 'cmp');
   }
 
   // 对比栏渲染：主请求内第二引擎结果；哪栏进历史由「采用」决定
@@ -1316,9 +1309,9 @@
         translateNow({ silent: true, force: true });
       });
     });
-    // 采用此栏：决定回车/复制/房间历史提交哪一栏
-    $('btn-adopt-main').addEventListener('click', function () { adoptCol('main'); });
-    $('btn-adopt-cmp').addEventListener('click', function () { adoptCol('cmp'); });
+    // 采用：点击译文框即选中该栏作为提交内容
+    $('t-result').addEventListener('click', function () { adoptCol('main'); });
+    $('c-result').addEventListener('click', function () { adoptCol('cmp'); });
     $('btn-send').addEventListener('click', sendCurrent);
     $('dir-from-zh').addEventListener('click', function () {
       if (state.dir === 'from_zh') return;
