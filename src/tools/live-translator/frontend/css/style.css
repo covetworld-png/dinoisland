@@ -260,7 +260,7 @@ textarea { resize: vertical; font-family: inherit; }
 .char-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .char-main b { font-size: 13px; flex-shrink: 0; }
 .char-trans { font-size: 11px; color: var(--accent); word-break: break-all; }
-.char-ops { display: inline-flex; gap: 3px; opacity: .35; transition: opacity .15s; flex-shrink: 0; }
+.char-ops { display: inline-flex; gap: 3px; opacity: .35; transition: opacity .15s; flex-shrink: 0; margin-left: auto; }
 .char-item:hover .char-ops { opacity: .9; }
 .char-ops button {
   background: none; border: none; color: var(--muted); cursor: pointer;
