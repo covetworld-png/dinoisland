@@ -297,6 +297,38 @@ def decide(aid):
 
 # ---------- 房间快捷预设（人名/前缀，点击插入输入框） ----------
 
+def _clean_meta(meta, kind):
+    """净化预设 meta：name 可带 pf/skin 完整指令与 translations；guild 仅 translations。"""
+    clean = {}
+    if kind == 'name':
+        for k in ('pf', 'skin'):
+            v = (meta.get(k) or '').strip()
+            if v:
+                if not (v.startswith('/') and 2 <= len(v) <= 100):
+                    return None, f'{k.upper()} 指令须为 / 开头的完整指令（100 字内）'
+                clean[k] = v
+    trans = meta.get('translations') or {}
+    if not isinstance(trans, dict):
+        return None, 'translations 格式无效'
+    ct = {}
+    for lang, text in trans.items():
+        if lang not in translate.LANGS:
+            continue
+        text = (text or '').strip()
+        if text:
+            if len(text) > 200:
+                return None, '译文超长（200 字内）'
+            ct[lang] = text
+    if ct:
+        clean['translations'] = ct
+    return clean, None
+
+
+def _preset_payload(p):
+    return {'id': p['id'], 'kind': p['kind'], 'value': p['value'],
+            'meta': p.get('meta') or {}}
+
+
 @app.route('/api/rooms/<int:rid>/presets', methods=['POST'])
 def room_add_preset(rid):
     user, resp_err = require_user()
@@ -308,11 +340,44 @@ def room_add_preset(rid):
     kind = data.get('kind')
     value = (data.get('value') or '').strip()
     if kind not in models.PRESET_KINDS:
-        return err('kind 必须为 name/guild/server/prefix')
+        return err('kind 必须为 name/guild/server/prefix/cmd')
     if not (1 <= len(value) <= 100):
         return err('内容长度需 1-100 字')
-    pid = models.add_preset(rid, kind, value, user['nickname'])
+    meta_raw = data.get('meta') or {}
+    if not isinstance(meta_raw, dict):
+        return err('meta 格式无效')
+    clean, meta_err = _clean_meta(meta_raw, kind)
+    if meta_err:
+        return err(meta_err)
+    pid = models.add_preset(rid, kind, value, user['nickname'],
+                            json.dumps(clean, ensure_ascii=False))
     return ok(id=pid)
+
+
+@app.route('/api/rooms/<int:rid>/presets/<int:pid>', methods=['PUT'])
+def room_update_preset(rid, pid):
+    """编辑预设：改名 / 改 meta（浮层编辑角色名称、PF/Skin、已确认译文）。"""
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    p = models.get_preset(pid)
+    if not p or p['room_id'] != rid:
+        return err('预设不存在', 404)
+    data = request.json or {}
+    value = (data.get('value') or '').strip() or None
+    if value is not None and not (1 <= len(value) <= 100):
+        return err('内容长度需 1-100 字')
+    meta_json = None
+    if 'meta' in data:
+        meta_raw = data.get('meta') or {}
+        if not isinstance(meta_raw, dict):
+            return err('meta 格式无效')
+        clean, meta_err = _clean_meta(meta_raw, p['kind'])
+        if meta_err:
+            return err(meta_err)
+        meta_json = json.dumps(clean, ensure_ascii=False)
+    models.update_preset(pid, value, meta_json)
+    return ok(message='已保存')
 
 
 @app.route('/api/rooms/<int:rid>/presets/<int:pid>', methods=['DELETE'])
@@ -571,8 +636,7 @@ def room_messages(rid):
     online = [r['nickname'] for r in models.list_online(rid)]
     room = models.get_room(rid)
     room_langs = room['langs'].split(',') if room and room['langs'] else None
-    presets = [{'id': p['id'], 'kind': p['kind'], 'value': p['value']}
-               for p in models.list_presets(rid)]
+    presets = [_preset_payload(p) for p in models.list_presets(rid)]
     return ok(messages=[_msg_payload(r) for r in rows], online=online,
               langs=room_langs, presets=presets)
 
@@ -601,8 +665,13 @@ def room_add_message(rid):
         return err('该房间未开启此语言的翻译')
     mid = models.add_message(rid, user['id'], user['nickname'], source_text,
                              tone, target_lang, result_text, back_text, profanity)
+    # 名称译文学习：原文整句命中预设名时按语言记译文；有更新则随响应下发新预设
+    learned = models.learn_name_translation(rid, source_text, target_lang, result_text)
     row = q_one_message(mid)
-    return ok(message=_msg_payload(row))
+    payload = {'message': _msg_payload(row)}
+    if learned:
+        payload['presets'] = [_preset_payload(p) for p in models.list_presets(rid)]
+    return ok(**payload)
 
 
 def q_one_message(mid):

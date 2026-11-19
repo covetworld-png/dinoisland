@@ -249,6 +249,28 @@ textarea { resize: vertical; font-family: inherit; }
   .side-bar { width: 100%; position: static; }
 }
 
+/* ---------- 房间角色（侧栏管理区） ---------- */
+.sb-section h3 { font-size: 13px; margin: 0; }
+#side-chars { display: flex; flex-direction: column; gap: 8px; }
+.char-item {
+  background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 3px;
+}
+.char-main { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.char-main b { font-size: 13px; }
+.char-trans { font-size: 11px; color: var(--accent); word-break: break-all; }
+.char-cmd { font-size: 11px; color: var(--muted); word-break: break-all; }
+.char-ops { display: flex; gap: 6px; justify-content: flex-end; }
+.char-ops button {
+  background: none; border: none; color: var(--muted); cursor: pointer;
+  font-size: 12px; padding: 2px 4px; line-height: 1; border-radius: 4px;
+}
+.char-ops button:hover { color: var(--accent); background: var(--accent-soft); }
+.char-ops button.danger:hover { color: var(--danger); }
+.side-chars-empty { font-size: 12px; }
+/* 角色浮层表单 */
+.fld-label { font-size: 12px; color: var(--muted); margin-bottom: -4px; }
+
 /* ---------- 双引擎对比栏 ---------- */
 .t-cols { display: flex; gap: 10px; align-items: flex-start; }
 .t-cols > .t-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }

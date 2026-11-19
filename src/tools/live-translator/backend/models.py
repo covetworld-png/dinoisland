@@ -7,6 +7,7 @@
 - rooms        口令房间（口令仅存 SHA-256）
 - messages     房间翻译记录（直播结束后留存，管理员可回看）
 """
+import json
 import os
 import sqlite3
 import threading
@@ -83,6 +84,7 @@ CREATE TABLE IF NOT EXISTS room_presets (
     room_id    INTEGER NOT NULL REFERENCES rooms(id),
     kind       TEXT NOT NULL,
     value      TEXT NOT NULL,
+    meta       TEXT NOT NULL DEFAULT '{}',
     created_by TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
@@ -157,6 +159,10 @@ def init_db():
     if row and 'CHECK' in row['sql']:
         _rebuild_table(conn, 'room_presets', row['sql'].replace(
             "CHECK(kind IN ('name','prefix'))", ''))
+    # 存量库迁移：room_presets 增加 meta 列（PF/Skin 指令 + 已学译文，JSON）
+    _cols = [c['name'] for c in conn.execute('PRAGMA table_info(room_presets)').fetchall()]
+    if 'meta' not in _cols:
+        conn.execute("ALTER TABLE room_presets ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'")
     # 语气预设种子数据（仅空表时写入；管理员可后续修改）
     if not conn.execute('SELECT COUNT(*) c FROM tones').fetchone()['c']:
         for key, name, desc, sort in DEFAULT_TONES:
@@ -410,6 +416,14 @@ PRESET_DEFAULTS = [
 
 # ---------- room presets（房间快捷插入：人名/前缀） ----------
 
+def _parse_meta(raw):
+    try:
+        m = json.loads(raw or '{}')
+        return m if isinstance(m, dict) else {}
+    except ValueError:
+        return {}
+
+
 def list_presets(rid):
     rows = q('SELECT * FROM room_presets WHERE room_id = ? ORDER BY kind, id', (rid,))
     if not any(r['kind'] == 'cmd' for r in rows):
@@ -419,17 +433,58 @@ def list_presets(rid):
             if value not in existing_vals:
                 add_preset(rid, kind, value, 'system')
         rows = q('SELECT * FROM room_presets WHERE room_id = ? ORDER BY kind, id', (rid,))
-    return rows
+    return [{'id': r['id'], 'room_id': r['room_id'], 'kind': r['kind'],
+             'value': r['value'], 'meta': _parse_meta(r['meta']),
+             'created_by': r['created_by'], 'created_at': r['created_at']} for r in rows]
 
 
-def add_preset(rid, kind, value, created_by):
+def add_preset(rid, kind, value, created_by, meta='{}'):
     return execute(
-        'INSERT INTO room_presets(room_id, kind, value, created_by) VALUES(?,?,?,?)',
-        (rid, kind, value, created_by))
+        'INSERT INTO room_presets(room_id, kind, value, meta, created_by) VALUES(?,?,?,?,?)',
+        (rid, kind, value, meta, created_by))
+
+
+def update_preset(pid, value=None, meta=None):
+    if value is not None:
+        execute('UPDATE room_presets SET value=? WHERE id=?', (value, pid))
+    if meta is not None:
+        execute('UPDATE room_presets SET meta=? WHERE id=?', (meta, pid))
+
+
+# ---------- 名称译文学习 ----------
+
+def learn_name_translation(rid, source_text, target_lang, result_text):
+    """原文整句命中 name/guild 预设时，按目标语言记住译文。返回是否有更新。
+
+    学习时机 = 消息存入房间（发送者回车确认）；整句等值才记，避免句中位置对齐错误。
+    """
+    if target_lang == 'zh' or not source_text or not result_text:
+        return False
+    rows = q("SELECT * FROM room_presets WHERE room_id=? AND kind IN ('name','guild')",
+             (rid,))
+    changed = False
+    for r in rows:
+        if r['value'].strip() != source_text:
+            continue
+        meta = _parse_meta(r['meta'])
+        trans = meta.get('translations') or {}
+        if trans.get(target_lang) == result_text:
+            continue
+        trans[target_lang] = result_text
+        meta['translations'] = trans
+        execute('UPDATE room_presets SET meta=? WHERE id=?',
+                (json.dumps(meta, ensure_ascii=False), r['id']))
+        changed = True
+    return changed
 
 
 def get_preset(pid):
-    return q('SELECT * FROM room_presets WHERE id = ?', (pid,), one=True)
+    r = q('SELECT * FROM room_presets WHERE id = ?', (pid,), one=True)
+    if not r:
+        return None
+    return {'id': r['id'], 'room_id': r['room_id'], 'kind': r['kind'],
+            'value': r['value'], 'meta': _parse_meta(r['meta']),
+            'created_by': r['created_by'], 'created_at': r['created_at']}
 
 
 def delete_preset(pid):

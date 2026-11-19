@@ -77,6 +77,7 @@
       chip.addEventListener('click', function () {
         state.lang = code;
         renderLangChips(roomLangs);
+        renderPresets();                                 // 侧栏角色译文按语言刷新
         translateNow({ silent: true, force: true });   // 换语言立即重译
       });
       box.appendChild(chip);
@@ -695,7 +696,9 @@
         }
       }).then(function (r) {
         appendMessage(r.message);
+        if (r.presets) roomPresets = r.presets;   // 名称译文学习结果随响应下发
         clearAfterSend('已复制并存入房间记录');
+        renderPresets();
       }).catch(function (e) {
         toast('房间记录保存失败：' + e.message, true);
       });
@@ -1011,8 +1014,18 @@
 
   var presetsEditing = false;
 
+  // 预设插入文本：中→外方向且该名字已学过当前语言译文时，插译文；否则插原名
+  function presetInsertText(p) {
+    if (state.dir === 'from_zh' && p.meta && p.meta.translations) {
+      var t = p.meta.translations[state.lang];
+      if (t) return t;
+    }
+    return p.value;
+  }
+
   function renderPresets(presets) {
     roomPresets = presets || roomPresets || [];
+    renderSideChars();
     var row = $('preset-row');
     if (!state.room) { row.classList.add('hidden'); return; }
     row.classList.remove('hidden');
@@ -1042,11 +1055,12 @@
           } else if (p.kind === 'cmd') {
             insertAtCursor(p.value + ' ');
           } else if (p.kind === 'name') {
-            insertAtCursor(e.metaKey || e.ctrlKey ? wrapBrackets(p.value) : p.value);
+            var nv = presetInsertText(p);
+            insertAtCursor(e.metaKey || e.ctrlKey ? wrapBrackets(nv) : nv);
           } else if (e.metaKey || e.ctrlKey) {
-            insertAtCursor(p.value);            // ⌘/Ctrl+点：不带括号
+            insertAtCursor(presetInsertText(p));   // ⌘/Ctrl+点：不带括号
           } else {
-            insertAtCursor(wrapBrackets(p.value));
+            insertAtCursor(wrapBrackets(presetInsertText(p)));
           }
         });
         box.appendChild(btn);
@@ -1055,6 +1069,114 @@
   }
 
   var PRESET_LABELS = { name: '人名', guild: '军团名', server: '服务器名', prefix: '前缀', cmd: '指令' };
+
+  /* ---------- 房间角色（侧栏）：已创建角色的管理与历史视图 ---------- */
+
+  function renderSideChars() {
+    var box = $('side-chars');
+    if (!box) return;
+    if (!state.room) {
+      box.innerHTML = '<div class="side-chars-empty muted">进入房间后显示已创建角色</div>';
+      return;
+    }
+    var chars = roomPresets.filter(function (p) { return p.kind === 'name'; });
+    if (!chars.length) {
+      box.innerHTML = '<div class="side-chars-empty muted">暂无角色，点输入区「+人名」创建</div>';
+      return;
+    }
+    box.innerHTML = '';
+    chars.forEach(function (p) {
+      var item = document.createElement('div');
+      item.className = 'char-item';
+      var trans = (p.meta && p.meta.translations) ? p.meta.translations[state.lang] : '';
+      item.innerHTML =
+        '<div class="char-main"><b>' + esc(p.value) + '</b>' +
+        (trans ? '<span class="char-trans">' + esc(trans) + '</span>' : '') + '</div>' +
+        (p.meta && p.meta.pf ? '<div class="char-cmd">' + esc(p.meta.pf) + '</div>' : '') +
+        (p.meta && p.meta.skin ? '<div class="char-cmd">' + esc(p.meta.skin) + '</div>' : '') +
+        '<div class="char-ops"><button type="button" data-act="edit">✎ 编辑</button>' +
+        '<button type="button" class="danger" data-act="del">✕ 删除</button></div>';
+      item.querySelector('[data-act="edit"]').addEventListener('click', function () {
+        openCharForm(p);
+      });
+      item.querySelector('[data-act="del"]').addEventListener('click', function () {
+        if (!confirm('删除角色「' + p.value + '」及其 PF/Skin 指令？')) return;
+        api('api/rooms/' + state.room.room_id + '/presets/' + p.id, {
+          method: 'DELETE', body: { token: state.token }
+        }).then(function () {
+          roomPresets = roomPresets.filter(function (x) { return x.id !== p.id; });
+          renderPresets();
+          toast('已删除角色：' + p.value);
+        }).catch(function (e) { toast(e.message, true); });
+      });
+      box.appendChild(item);
+    });
+  }
+
+  /* ---------- 角色创建/编辑浮层（名称 + PF/Skin 指令 + 已确认译文） ---------- */
+
+  var charEditingId = null;
+
+  function openCharForm(p) {
+    charEditingId = p ? p.id : null;
+    $('char-form-title').textContent = p ? '编辑角色' : '新建角色';
+    $('char-name').value = p ? p.value : '';
+    $('char-pf').value = (p && p.meta && p.meta.pf) || '';
+    $('char-skin').value = (p && p.meta && p.meta.skin) || '';
+    $('char-trans-label').textContent = '已确认译文（当前译成：' +
+      (LANG_NAMES[state.lang] || state.lang) + '）';
+    $('char-trans').value = (p && p.meta && p.meta.translations)
+      ? (p.meta.translations[state.lang] || '') : '';
+    var others = [];
+    if (p && p.meta && p.meta.translations) {
+      Object.keys(p.meta.translations).forEach(function (l) {
+        if (l !== state.lang) others.push((LANG_NAMES[l] || l) + '：' + p.meta.translations[l]);
+      });
+    }
+    $('char-trans-list').textContent = others.length ? '其他语言：' + others.join('；') : '';
+    $('overlay-char').classList.remove('hidden');
+    setTimeout(function () { $('char-name').focus(); }, 50);
+  }
+
+  function saveChar() {
+    var value = $('char-name').value.trim();
+    if (!value) { toast('请填写角色名称', true); return; }
+    var pf = $('char-pf').value.trim();
+    var skin = $('char-skin').value.trim();
+    if (pf && pf[0] !== '/') { toast('PF 指令须为 / 开头的完整指令', true); return; }
+    if (skin && skin[0] !== '/') { toast('Skin 指令须为 / 开头的完整指令', true); return; }
+    var editing = charEditingId !== null
+      ? roomPresets.find(function (x) { return x.id === charEditingId; }) : null;
+    var translations = (editing && editing.meta && editing.meta.translations)
+      ? JSON.parse(JSON.stringify(editing.meta.translations)) : {};
+    var trans = $('char-trans').value.trim();
+    if (trans) translations[state.lang] = trans;
+    else delete translations[state.lang];
+    var meta = { pf: pf, skin: skin, translations: translations };
+    var done = function () {
+      $('overlay-char').classList.add('hidden');
+      editing.value = value;
+      editing.meta = meta;
+      renderPresets();
+      toast('已保存角色：' + value);
+    };
+    if (editing) {
+      api('api/rooms/' + state.room.room_id + '/presets/' + editing.id, {
+        method: 'PUT',
+        body: { token: state.token, value: value, meta: meta }
+      }).then(done).catch(function (e) { toast(e.message, true); });
+    } else {
+      api('api/rooms/' + state.room.room_id + '/presets', {
+        method: 'POST',
+        body: { token: state.token, kind: 'name', value: value, meta: meta }
+      }).then(function (r) {
+        roomPresets.push({ id: r.id, kind: 'name', value: value, meta: meta });
+        $('overlay-char').classList.add('hidden');
+        renderPresets();
+        toast('已保存角色：' + value);
+      }).catch(function (e) { toast(e.message, true); });
+    }
+  }
 
   function addPreset(kind) {
     var label = PRESET_LABELS[kind] || kind;
@@ -1334,8 +1456,9 @@
     $('btn-logout').addEventListener('click', logout);
     $('btn-theme').addEventListener('click', toggleTheme);
     $('btn-tones').addEventListener('click', openMyTones);
-    $('btn-preset-add-name').addEventListener('click', function () { addPreset('name'); });
+    $('btn-preset-add-name').addEventListener('click', function () { openCharForm(null); });
     $('btn-preset-add-guild').addEventListener('click', function () { addPreset('guild'); });
+    $('btn-char-save').addEventListener('click', saveChar);
     $('btn-preset-add-server').addEventListener('click', function () { addPreset('server'); });
     $('btn-preset-add-prefix').addEventListener('click', function () { addPreset('prefix'); });
     $('btn-preset-add-cmd').addEventListener('click', function () { addPreset('cmd'); });
