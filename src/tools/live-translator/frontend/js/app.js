@@ -1279,14 +1279,7 @@
         var desc = $('mt-new-desc').value.trim();
         if (!name || !desc) { toast('填名称和描述', true); return; }
         var key = 'my_' + Math.random().toString(36).slice(2, 8);
-        api('api/my-tones', {
-          method: 'PUT',
-          body: { token: state.token, tones: [{ key: key, name: name, desc: desc }] }
-        }).then(function () {
-          toast('已新增，翻译即时生效');
-          openMyTones();          // 刷新编辑态
-          refreshMyTonesChips();  // 更新翻译面板芯片
-        }).catch(function (e) { toast(e.message, true); });
+        upsertMyTone(key, name, desc);
       });
       d.tones.forEach(function (t) {
         var div = document.createElement('div');
@@ -1320,22 +1313,29 @@
     }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
-  function saveMyTone(key, div) {
-    api('api/my-tones', {
-      method: 'PUT',
-      body: {
-        token: state.token,
-        tones: [{
-          key: key,
-          name: div.querySelector('.tone-name').value.trim(),
-          desc: div.querySelector('.tone-desc').value.trim()
-        }]
-      }
+  // 合并式保存：后端 PUT 为整体替换，先取已有自定义语气合并目标条目后再提交
+  function upsertMyTone(key, name, desc) {
+    api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
+      var tones = d.tones.filter(function (t) { return t.custom; })
+        .map(function (t) { return { key: t.key, name: t.name, desc: t.desc }; });
+      var hit = tones.find(function (t) { return t.key === key; });
+      if (hit) { hit.name = name; hit.desc = desc; }
+      else tones.push({ key: key, name: name, desc: desc });
+      return api('api/my-tones', {
+        method: 'PUT',
+        body: { token: state.token, tones: tones }
+      });
     }).then(function () {
       toast('已保存，翻译即时生效');
       openMyTones();          // 刷新编辑态
       refreshMyTonesChips();  // 更新翻译面板芯片
     }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function saveMyTone(key, div) {
+    upsertMyTone(key,
+      div.querySelector('.tone-name').value.trim(),
+      div.querySelector('.tone-desc').value.trim());
   }
 
   function refreshMyTonesChips() {
