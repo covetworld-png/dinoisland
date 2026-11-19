@@ -279,7 +279,6 @@
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
     $('btn-tones').classList.toggle('hidden', u.status !== 'approved');
-    $('btn-engines').classList.toggle('hidden', u.status !== 'approved');
     if (state.room && u.status === 'approved') {
       $('tb-room').textContent = state.room.name;
       $('tb-room').classList.remove('hidden');
@@ -1342,9 +1341,6 @@
     $('btn-logout').addEventListener('click', logout);
     $('btn-theme').addEventListener('click', toggleTheme);
     $('btn-tones').addEventListener('click', openMyTones);
-    $('btn-engines').addEventListener('click', function () {
-      $('overlay-engines').classList.remove('hidden');
-    });
     $('btn-preset-add-name').addEventListener('click', function () { addPreset('name'); });
     $('btn-preset-add-guild').addEventListener('click', function () { addPreset('guild'); });
     $('btn-preset-add-server').addEventListener('click', function () { addPreset('server'); });
