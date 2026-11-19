@@ -1107,11 +1107,11 @@
       };
       item.innerHTML =
         '<div class="char-main"><b>' + esc(p.value) + '</b>' +
-        (trans ? '<span class="char-trans">' + esc(trans) + '</span>' : '') + '</div>' +
+        (trans ? '<span class="char-trans">' + esc(trans) + '</span>' : '') +
+        '<span class="char-ops"><button type="button" data-act="edit" title="编辑">' + ICON_EDIT + '</button>' +
+        '<button type="button" class="danger" data-act="del" title="删除">' + ICON_TRASH + '</button></span></div>' +
         (p.meta && p.meta.pf ? cmdRow(p.meta.pf) : '') +
-        (p.meta && p.meta.skin ? cmdRow(p.meta.skin) : '') +
-        '<div class="char-ops"><button type="button" data-act="edit" title="编辑">' + ICON_EDIT + '</button>' +
-        '<button type="button" class="danger" data-act="del" title="删除">' + ICON_TRASH + '</button></div>';
+        (p.meta && p.meta.skin ? cmdRow(p.meta.skin) : '');
       Array.prototype.forEach.call(item.querySelectorAll('.char-cmd.copyable'), function (el) {
         el.addEventListener('click', function () {
           var cmd = el.getAttribute('data-cmd');

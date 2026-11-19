@@ -249,26 +249,27 @@ textarea { resize: vertical; font-family: inherit; }
   .side-bar { width: 100%; position: static; }
 }
 
-/* ---------- 房间角色（侧栏管理区） ---------- */
+/* ---------- 房间角色（侧栏管理区）：无卡片，划线分割，名称后 inline 小图标 ---------- */
 .sb-section h3 { font-size: 13px; margin: 0; }
-#side-chars { display: flex; flex-direction: column; gap: 8px; }
+#side-chars { display: flex; flex-direction: column; }
 .char-item {
-  background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
-  padding: 8px 10px; display: flex; flex-direction: column; gap: 3px;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 7px 0; border-bottom: 1px solid var(--border);
 }
-.char-main { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-.char-main b { font-size: 13px; }
+.char-item:last-child { border-bottom: none; }
+.char-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.char-main b { font-size: 13px; flex-shrink: 0; }
 .char-trans { font-size: 11px; color: var(--accent); word-break: break-all; }
-.char-cmd { font-size: 11px; color: var(--muted); word-break: break-all; }
-.char-ops { display: flex; gap: 4px; justify-content: flex-end; opacity: .35; transition: opacity .15s; }
+.char-ops { display: inline-flex; gap: 3px; opacity: .35; transition: opacity .15s; flex-shrink: 0; }
 .char-item:hover .char-ops { opacity: .9; }
 .char-ops button {
   background: none; border: none; color: var(--muted); cursor: pointer;
-  padding: 3px; line-height: 0; border-radius: 4px;
+  padding: 2px; line-height: 0; border-radius: 4px;
 }
-.char-ops button .icon { width: 13px; height: 13px; }
+.char-ops button .icon { width: 11px; height: 11px; }
 .char-ops button:hover { color: var(--accent); background: var(--accent-soft); }
 .char-ops button.danger:hover { color: var(--danger); }
+.char-cmd { font-size: 11px; color: var(--muted); word-break: break-all; }
 .char-cmd.copyable {
   display: flex; align-items: center; gap: 5px;
   cursor: pointer; padding: 2px 4px; margin: 0 -4px; border-radius: 4px;
