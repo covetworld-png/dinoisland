@@ -454,14 +454,15 @@ def update_preset(pid, value=None, meta=None):
 # ---------- 名称译文学习 ----------
 
 def learn_name_translation(rid, source_text, target_lang, result_text):
-    """原文整句命中 name/guild 预设时，按目标语言记住译文。返回是否有更新。
+    """原文整句命中预设名时，按目标语言记住译文。返回是否有更新。
 
     学习时机 = 消息存入房间（发送者回车确认）；整句等值才记，避免句中位置对齐错误。
+    覆盖 kind：name/guild/server/prefix（指令类是代码不翻译）。
     """
     if target_lang == 'zh' or not source_text or not result_text:
         return False
-    rows = q("SELECT * FROM room_presets WHERE room_id=? AND kind IN ('name','guild')",
-             (rid,))
+    rows = q("SELECT * FROM room_presets WHERE room_id=? AND kind IN "
+             "('name','guild','server','prefix')", (rid,))
     changed = False
     for r in rows:
         if r['value'].strip() != source_text:
