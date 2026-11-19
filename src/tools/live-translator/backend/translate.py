@@ -69,7 +69,9 @@ _SYSTEM_TMPL = (
     '同时判断你的【译文】是否包含粗俗、侮辱或敏感用语（profanity）——发送者看不懂'
     '{lang}，只能依赖此标记知晓实际发出内容是否出格。\n'
     '只输出一个 JSON 对象，格式：{{"result": "<译文>", "back": "<回译中文>", '
-    '"profanity": <true 或 false>}}。不要输出任何其他内容。'
+    '"profanity": <true 或 false>, '
+    '"reason": "<profanity 为 true 时，说明触发的是哪个词/短语、为何算出格；否则填 null>"}}。'
+    '不要输出任何其他内容。'
 )
 
 _SYSTEM_TO_ZH = (
@@ -86,7 +88,9 @@ _SYSTEM_TO_ZH = (
     '4. 判断原文是否包含粗俗、侮辱或敏感用语（profanity）。\n'
     '5. 把你的中文译文回译成{lang}（供发送者核对是否走样）。\n'
     '只输出一个 JSON 对象，格式：{{"result": "<中文译文>", "back": "<回译为lang>", '
-    '"profanity": <true 或 false>}}。不要输出任何其他内容。'
+    '"profanity": <true 或 false>, '
+    '"reason": "<profanity 为 true 时，说明触发的是哪个词/短语、为何算出格；否则填 null>"}}。'
+    '不要输出任何其他内容。'
 )
 
 
@@ -127,7 +131,8 @@ def _term_pairs(hits, target_lang, to_zh):
     return pairs
 
 
-def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False):
+def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
+              soften=False):
     """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设；to_zh=外语译中文。"""
     built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
     if built is None:
@@ -135,6 +140,9 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False):
     system, hits = built
     if not config.DEEPSEEK_API_KEY:
         return None, '服务器未配置 DeepSeek API Key'
+    if soften:
+        system += ('\n软化要求：原文可能含中文语境已弱化的口头禅；译文中如出现粗俗、侮辱或'
+                   '敏感表达，必须替换为委婉、中性且不失原意的说法，不得输出脏话。\n')
 
     # 输出预算随输入长度放大：译文+回译，避免长文本时译文被截短
     max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
@@ -228,12 +236,16 @@ def ai_tone_desc(keyword):
     return content, None
 
 
-def qwen_translate(text, target_lang, tone, tones=None, to_zh=False, timeout=45):
+def qwen_translate(text, target_lang, tone, tones=None, to_zh=False, timeout=45,
+                   soften=False):
     """千问 MT 引擎：不支持 system 角色（合并进 user）；JSON 不合规时降级为裸译文。"""
     built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
     if built is None:
         return None, '不支持的目标语言或语气'
     system, hits = built
+    if soften:
+        system += ('\n软化要求：原文可能含中文语境已弱化的口头禅；译文中如出现粗俗、侮辱或'
+                   '敏感表达，必须替换为委婉、中性且不失原意的说法，不得输出脏话。\n')
     max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
     content, error = _post_qwen(
         [{'role': 'user', 'content': system + '\n\n用户输入：\n' + text}],
@@ -386,7 +398,8 @@ def parse_result(content):
                 'result': result,
                 'back': (obj.get('back') or '').strip(),
                 'profanity': bool(obj.get('profanity')),
+                'reason': (obj.get('reason') or '').strip() or None,
             }
     except ValueError:
         pass
-    return {'result': content, 'back': '', 'profanity': False}
+    return {'result': content, 'back': '', 'profanity': False, 'reason': None}

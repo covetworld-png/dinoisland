@@ -16,6 +16,7 @@ from flask import Flask, jsonify, request, send_from_directory
 import auth
 import config
 import models
+import sensitive
 import translate
 
 BASE_DIR = config.BASE_DIR
@@ -693,10 +694,11 @@ def do_translate():
     engine = data.get('engine') or 'deepseek'
     if engine not in ('deepseek', 'qwen'):
         return err('不支持的引擎')
-    # off=关闭 | other=双模型(右栏跑另一引擎) | polish=双语(右栏 DeepSeek 润色)
+    # off=关闭 | other=双模型(右栏跑另一引擎) | polish=双语(右栏当前主引擎润色)
     compare = data.get('compare') or 'off'
     if compare not in ('off', 'other', 'polish'):
         return err('不支持的对比模式')
+    soften = bool(data.get('soften'))   # 换委婉说法重译
     if not text:
         return err('请输入要翻译的内容')
     if len(text) > 1000:
@@ -727,12 +729,17 @@ def do_translate():
 
     if engine == 'qwen':
         result, error = translate.qwen_translate(text, target_lang, tone,
-                                                 tones=tones_for_prompt, to_zh=to_zh)
+                                                 tones=tones_for_prompt, to_zh=to_zh,
+                                                 soften=soften)
     else:
         result, error = translate.translate(text, target_lang, tone,
-                                            tones=tones_for_prompt, to_zh=to_zh)
+                                            tones=tones_for_prompt, to_zh=to_zh,
+                                            soften=soften)
     if error:
         return err(error, 502)
+
+    # 敏感词表确定性扫描（原文+译文），与模型 profanity 判定互补
+    result['sensitive'] = sensitive.scan_pair(text, result['result'])
 
     # 对比模式：同请求内跑第二引擎，结果放 cmp 字段；提交哪栏由前端「采用」决定
     cmp_result = None
@@ -754,9 +761,12 @@ def do_translate():
         if cmp_error:
             cmp_result = {'result': '', 'back': '', 'profanity': False,
                           'terms': [], 'error': cmp_error}
+        else:
+            cmp_result['sensitive'] = sensitive.scan_pair(text, cmp_result['result'])
 
     return ok(result=result['result'], back=result['back'],
               profanity=result['profanity'], terms=result.get('terms', []),
+              reason=result.get('reason'), sensitive=result.get('sensitive', []),
               cmp=cmp_result,
               target_lang=target_lang, tone=tone)
 

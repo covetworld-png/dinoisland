@@ -564,7 +564,17 @@
     } else {
       $('t-back').classList.add('hidden');
     }
-    $('t-warn').classList.toggle('hidden', !d.profanity);
+    // 敏感警告：模型判定原因 + 词表命中明细，可一键换委婉说法重译
+    var warnLines = [];
+    if (d.reason) warnLines.push('模型判定：' + d.reason);
+    (d.sensitive || []).forEach(function (m) {
+      if (m.where === 'result') warnLines.push('译文命中' + m.category + '：『' + m.word + '』');
+      else warnLines.push('原文口头禅『' + m.word + '』，直译可能被加重成脏话');
+    });
+    if (!warnLines.length && d.profanity) warnLines.push('模型判定译文含粗俗/敏感表达');
+    $('t-warn-text').textContent = warnLines.join('；');
+    $('t-warn').classList.toggle('hidden', !warnLines.length);
+    $('btn-soften').classList.toggle('hidden', !warnLines.length);
     if (d.terms && d.terms.length) {
       $('t-terms-list').innerHTML = d.terms.map(function (t) {
         return '<span class="term-chip">' + esc(t.src) + '<b>⇄</b>' + esc(t.dst) + '</span>';
@@ -622,7 +632,16 @@
     } else {
       $('c-back').classList.add('hidden');
     }
-    $('c-warn').classList.toggle('hidden', !c.profanity);
+    // 对比栏敏感明细
+    var cLines = [];
+    if (c.reason) cLines.push('模型判定：' + c.reason);
+    (c.sensitive || []).forEach(function (m) {
+      if (m.where === 'result') cLines.push('译文命中' + m.category + '：『' + m.word + '』');
+      else cLines.push('原文口头禅『' + m.word + '』');
+    });
+    if (!cLines.length && c.profanity) cLines.push('模型判定译文含粗俗/敏感表达');
+    $('c-warn-text').textContent = cLines.join('；');
+    $('c-warn').classList.toggle('hidden', !cLines.length);
     if (c.terms && c.terms.length) {
       $('c-terms-list').innerHTML = c.terms.map(function (t) {
         return '<span class="term-chip">' + esc(t.src) + '<b>⇄</b>' + esc(t.dst) + '</span>';
@@ -631,6 +650,27 @@
     } else {
       $('c-terms').classList.add('hidden');
     }
+  }
+
+  // 换委婉说法重译：命中敏感词或模型判定时，一键软化译文
+  function softenRetranslate() {
+    var text = currentInput();
+    if (!text) return;
+    setResultState('loading');
+    $('t-status').textContent = '换委婉说法重译中…';
+    var seq = ++translateSeq;
+    api('api/translate', {
+      method: 'POST',
+      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone,
+              direction: state.dir, engine: state.engine, compare: state.cmp, soften: true }
+    }).then(function (d) {
+      if (seq !== translateSeq) return;
+      renderResult(text, d, '已换委婉说法');
+    }).catch(function (e) {
+      if (seq !== translateSeq) return;
+      $('t-status').textContent = '';
+      toast(e.message, true);
+    });
   }
 
   function translateNow(opts) {
@@ -1633,6 +1673,7 @@
     $('t-result').addEventListener('dblclick', function () { dblSubmit('main'); });
     $('c-result').addEventListener('dblclick', function () { dblSubmit('cmp'); });
     $('btn-send').addEventListener('click', sendCurrent);
+    $('btn-soften').addEventListener('click', softenRetranslate);
     $('dir-from-zh').addEventListener('click', function () {
       if (state.dir === 'from_zh') return;
       state.dir = 'from_zh';
