@@ -1041,7 +1041,7 @@
     $('btn-preset-edit').classList.toggle('active', presetsEditing);
     $('preset-hint').textContent = presetsEditing
       ? '编辑模式：点击彩色按钮可删除该预设'
-      : '快捷插入：点按钮插入输入框（人名/指令不带括号；⌘/Ctrl+点可切换，指令自动带空格）';
+      : '快捷插入：点按钮插入输入框';
     var box = $('presets-all');
     box.innerHTML = '';
     ['cmd', 'name', 'guild', 'server', 'prefix'].forEach(function (kind) {
@@ -1064,10 +1064,7 @@
           } else if (p.kind === 'cmd') {
             insertAtCursor(p.value + ' ');
           } else if (p.kind === 'name') {
-            var nv = presetInsertText(p);
-            insertAtCursor(e.metaKey || e.ctrlKey ? wrapBrackets(nv) : nv);
-          } else if (e.metaKey || e.ctrlKey) {
-            insertAtCursor(presetInsertText(p));   // ⌘/Ctrl+点：不带括号
+            insertAtCursor(presetInsertText(p));
           } else {
             insertAtCursor(wrapBrackets(presetInsertText(p)));
           }
