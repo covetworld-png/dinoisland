@@ -169,9 +169,14 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 textarea { resize: vertical; font-family: inherit; }
 .t-result {
   background: var(--panel2); border: 1px solid var(--accent); border-radius: 8px;
-  padding: 10px 118px 10px 12px; font-size: 16px; line-height: 1.6;
+  padding: 10px 118px 24px 12px; font-size: 16px; line-height: 1.6;
   white-space: pre-wrap; word-break: break-word;
   position: relative;
+}
+/* 译文框左下角常驻「双击提交」提示 */
+.t-dbl-hint {
+  position: absolute; left: 12px; bottom: 5px;
+  font-size: 10px; color: var(--muted); opacity: .5; pointer-events: none;
 }
 #t-result-text { display: block; }
 /* 译文框右下角图标组：发送 + 复制，常驻以禁用态表示不可用 */
@@ -292,8 +297,6 @@ textarea { resize: vertical; font-family: inherit; }
 .cmp-col .t-back { border-left-color: #8a919e; }
 .cmp-col .t-back .t-back-label { background: rgba(138, 145, 158, .16); color: #8a919e; }
 /* 采用状态：点击译文框即采用，被采用栏头部亮「✓ 将提交」 */
-.head-right { display: inline-flex; gap: 6px; align-items: baseline; flex-shrink: 0; }
-.dbl-hint { font-size: 10px; color: var(--muted); opacity: .55; }
 .adopt-state { font-size: 11px; color: var(--muted); flex-shrink: 0; }
 .adopt-state.on { color: var(--accent); font-weight: 700; }
 .t-result { cursor: pointer; }
