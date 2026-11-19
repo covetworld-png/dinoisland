@@ -162,8 +162,7 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   position: absolute; top: -8px; right: -4px;
   font-size: 9px; line-height: 1; padding: 2px 4px;
   background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
-  color: var(--muted); white-space: nowrap; max-width: 56px;
-  overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  color: var(--muted); white-space: nowrap; pointer-events: none;
 }
 .preset-btn.editing { border-style: dashed; border-color: var(--danger); }
 .preset-btn.editing i { color: var(--danger) !important; }
