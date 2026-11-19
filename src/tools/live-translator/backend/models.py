@@ -463,8 +463,11 @@ def learn_name_translation(rid, source_text, target_lang, result_text):
         return False
     rows = q("SELECT * FROM room_presets WHERE room_id=? AND kind IN "
              "('name','guild','server','prefix')", (rid,))
-    # 括号剥离仅用于匹配：用户自建预设可能自带【】等符号，插入原样输出，学习存结果原文
-    plain_src = source_text.replace('【', '').replace('】', '').strip()
+    # 符号剥离仅用于匹配：用户自建预设可能自带【】/〔〕等符号，插入原样输出，学习存结果原文
+    plain_src = source_text
+    for _o, _c in (('【', '】'), ('〔', '〕'), ('「', '」'), ('『', '』'), ('[', ']')):
+        plain_src = plain_src.replace(_o, '').replace(_c, '')
+    plain_src = plain_src.strip()
     changed = False
     for r in rows:
         value = r['value'].strip()

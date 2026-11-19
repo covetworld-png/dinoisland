@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261119w">
+<link rel="stylesheet" href="css/style.css?v=20261119x">
 </head>
 <body>
 
@@ -226,12 +226,23 @@
   <div class="panel">
     <div class="panel-head"><h2 id="char-form-title">新建角色</h2><button class="close" data-close="overlay-char">✕</button></div>
     <div class="panel-body">
-      <label class="fld-label">角色名称（必填，中文）</label>
+      <label class="fld-label">名称（必填，中文）</label>
       <input id="char-name" maxlength="100" placeholder="例如：霸王龙">
-      <label class="fld-label">PF 指令（选填，存完整指令）</label>
-      <input id="char-pf" maxlength="100" placeholder="/pf 10086">
-      <label class="fld-label">Skin 指令（选填，存完整指令）</label>
-      <input id="char-skin" maxlength="100" placeholder="/skin 123">
+      <label class="fld-label">常用符号（点选包裹名称，可重复点击更换）</label>
+      <div class="chip-row" id="char-symbols">
+        <button type="button" class="chip" data-open="" data-close="">无</button>
+        <button type="button" class="chip" data-open="【" data-close="】">【】</button>
+        <button type="button" class="chip" data-open="〔" data-close="〕">〔〕</button>
+        <button type="button" class="chip" data-open="「" data-close="」">「」</button>
+        <button type="button" class="chip" data-open="『" data-close="』">『』</button>
+        <button type="button" class="chip" data-open="[" data-close="]">[]</button>
+      </div>
+      <div id="char-pf-skin">
+        <label class="fld-label">PF 指令（选填，存完整指令）</label>
+        <input id="char-pf" maxlength="100" placeholder="/pf 10086">
+        <label class="fld-label">Skin 指令（选填，存完整指令）</label>
+        <input id="char-skin" maxlength="100" placeholder="/skin 123">
+      </div>
       <label class="fld-label" id="char-trans-label">已确认译文</label>
       <input id="char-trans" maxlength="200" placeholder="发送过该名字会自动学习；也可手动填写">
       <p class="muted small-text" id="char-trans-list"></p>
@@ -261,6 +272,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261119w"></script>
+<script src="js/app.js?v=20261119x"></script>
 </body>
 </html>

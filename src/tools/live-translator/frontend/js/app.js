@@ -1167,10 +1167,34 @@
   /* ---------- 角色创建/编辑浮层（名称 + PF/Skin 指令 + 已确认译文） ---------- */
 
   var charEditingId = null;
+  var charFormKind = 'name';
+  var WRAP_SYMBOLS = [
+    { label: '无', open: '', close: '' },
+    { label: '【】', open: '【', close: '】' },
+    { label: '〔〕', open: '〔', close: '〕' },
+    { label: '「」', open: '「', close: '」' },
+    { label: '『』', open: '『', close: '』' },
+    { label: '[]', open: '[', close: ']' }
+  ];
 
-  function openCharForm(p) {
+  // 符号点选：剥掉已有包裹后重新包裹名称
+  function applyWrapSymbol(open, close) {
+    var name = $('char-name').value.trim();
+    WRAP_SYMBOLS.forEach(function (s) {
+      if (s.open && name.length > s.open.length + s.close.length &&
+          name.charAt(0) === s.open &&
+          name.charAt(name.length - 1) === s.close) {
+        name = name.slice(s.open.length, name.length - s.close.length);
+      }
+    });
+    $('char-name').value = open ? open + name + close : name;
+  }
+
+  function openCharForm(p, kind) {
     charEditingId = p ? p.id : null;
-    $('char-form-title').textContent = p ? '编辑角色' : '新建角色';
+    charFormKind = kind || (p ? p.kind : 'name');
+    $('char-form-title').textContent = (p ? '编辑' : '新建') + PRESET_LABELS[charFormKind];
+    $('char-pf-skin').classList.toggle('hidden', charFormKind !== 'name');
     $('char-name').value = p ? p.value : '';
     $('char-pf').value = (p && p.meta && p.meta.pf) || '';
     $('char-skin').value = (p && p.meta && p.meta.skin) || '';
@@ -1191,7 +1215,7 @@
 
   function saveChar() {
     var value = $('char-name').value.trim();
-    if (!value) { toast('请填写角色名称', true); return; }
+    if (!value) { toast('请填写名称', true); return; }
     var pf = $('char-pf').value.trim();
     var skin = $('char-skin').value.trim();
     if (pf && pf[0] !== '/') { toast('PF 指令须为 / 开头的完整指令', true); return; }
@@ -1209,7 +1233,7 @@
       editing.value = value;
       editing.meta = meta;
       renderPresets();
-      toast('已保存角色：' + value);
+      toast('已保存：' + value);
     };
     if (editing) {
       api('api/rooms/' + state.room.room_id + '/presets/' + editing.id, {
@@ -1219,12 +1243,12 @@
     } else {
       api('api/rooms/' + state.room.room_id + '/presets', {
         method: 'POST',
-        body: { token: state.token, kind: 'name', value: value, meta: meta }
+        body: { token: state.token, kind: charFormKind, value: value, meta: meta }
       }).then(function (r) {
-        roomPresets.push({ id: r.id, kind: 'name', value: value, meta: meta });
+        roomPresets.push({ id: r.id, kind: charFormKind, value: value, meta: meta });
         $('overlay-char').classList.add('hidden');
         renderPresets();
-        toast('已保存角色：' + value);
+        toast('已保存：' + value);
       }).catch(function (e) { toast(e.message, true); });
     }
   }
@@ -1540,11 +1564,17 @@
     $('btn-logout').addEventListener('click', logout);
     $('btn-theme').addEventListener('click', toggleTheme);
     $('btn-tones').addEventListener('click', openMyTones);
-    $('btn-preset-add-name').addEventListener('click', function () { openCharForm(null); });
-    $('btn-preset-add-guild').addEventListener('click', function () { addPreset('guild'); });
+    $('btn-preset-add-name').addEventListener('click', function () { openCharForm(null, 'name'); });
+    $('btn-preset-add-guild').addEventListener('click', function () { openCharForm(null, 'guild'); });
+    $('btn-preset-add-server').addEventListener('click', function () { openCharForm(null, 'server'); });
+    $('btn-preset-add-prefix').addEventListener('click', function () { openCharForm(null, 'prefix'); });
     $('btn-char-save').addEventListener('click', saveChar);
-    $('btn-preset-add-server').addEventListener('click', function () { addPreset('server'); });
-    $('btn-preset-add-prefix').addEventListener('click', function () { addPreset('prefix'); });
+    // 符号点选包裹
+    Array.prototype.forEach.call(document.querySelectorAll('#char-symbols .chip'), function (btn) {
+      btn.addEventListener('click', function () {
+        applyWrapSymbol(btn.getAttribute('data-open'), btn.getAttribute('data-close'));
+      });
+    });
     $('btn-preset-add-cmd').addEventListener('click', function () { addPreset('cmd'); });
     $('btn-preset-edit').addEventListener('click', function () {
       presetsEditing = !presetsEditing;
