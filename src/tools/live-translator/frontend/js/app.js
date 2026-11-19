@@ -671,6 +671,15 @@
     $('t-input').focus();
   }
 
+  // 双击译文框：先采用该栏，再走统一提交流程（复制 + 存房间 + 清空）
+  function dblSubmit(col) {
+    var text = currentInput();
+    if (!text || text !== state.lastSource || !state.lastResult) return;  // 无当前译文不动作
+    adoptCol(col);
+    if (!state.pending) return;
+    sendCurrent();   // 缓存命中分支直接提交被采用栏
+  }
+
   function sendCurrent() {
     var text = currentInput();
     if (!text) return;
@@ -1448,6 +1457,9 @@
     // 采用：点击译文框即选中该栏作为提交内容
     $('t-result').addEventListener('click', function () { adoptCol('main'); });
     $('c-result').addEventListener('click', function () { adoptCol('cmp'); });
+    // 双击译文框 = 采用该栏并直接提交（复制 + 存房间 + 清空）
+    $('t-result').addEventListener('dblclick', function () { dblSubmit('main'); });
+    $('c-result').addEventListener('dblclick', function () { dblSubmit('cmp'); });
     $('btn-send').addEventListener('click', sendCurrent);
     $('dir-from-zh').addEventListener('click', function () {
       if (state.dir === 'from_zh') return;

@@ -292,6 +292,8 @@ textarea { resize: vertical; font-family: inherit; }
 .cmp-col .t-back { border-left-color: #8a919e; }
 .cmp-col .t-back .t-back-label { background: rgba(138, 145, 158, .16); color: #8a919e; }
 /* 采用状态：点击译文框即采用，被采用栏头部亮「✓ 将提交」 */
+.head-right { display: inline-flex; gap: 6px; align-items: baseline; flex-shrink: 0; }
+.dbl-hint { font-size: 10px; color: var(--muted); opacity: .55; }
 .adopt-state { font-size: 11px; color: var(--muted); flex-shrink: 0; }
 .adopt-state.on { color: var(--accent); font-weight: 700; }
 .t-result { cursor: pointer; }
