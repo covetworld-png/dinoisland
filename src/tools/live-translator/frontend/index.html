@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
-<link rel="stylesheet" href="css/style.css?v=20261119d">
+<link rel="stylesheet" href="css/style.css?v=20261119e">
 </head>
 <body>
 
@@ -86,8 +86,8 @@
 
   <!-- 翻译主界面 -->
   <section id="view-main" class="hidden">
-    <div class="main-cols">
-    <div class="translate-panel">
+    <div class="workspace">
+    <aside class="side-bar">
       <div class="pick-row">
         <span class="pick-label">方向</span>
         <div class="chip-row dir-row">
@@ -103,6 +103,26 @@
         <span class="pick-label">语气</span>
         <div class="chip-row tone-row" id="tone-chips"></div>
       </div>
+      <div class="side-sep"></div>
+      <div class="pick-row" id="engine-row">
+        <span class="pick-label">引擎</span>
+        <div class="chip-row">
+          <button type="button" class="chip active" data-engine="deepseek">DeepSeek</button>
+          <button type="button" class="chip" data-engine="qwen">千问 MT</button>
+        </div>
+      </div>
+      <div class="pick-row" id="cmp-row">
+        <span class="pick-label">对比</span>
+        <div class="chip-row">
+          <button type="button" class="chip active" data-cmp="off">关闭</button>
+          <button type="button" class="chip" data-cmp="other" title="右栏自动用另一引擎与左栏逐条对照">双模型</button>
+          <button type="button" class="chip" data-cmp="polish" title="右栏 DeepSeek 润色版，供挑选">双语</button>
+        </div>
+      </div>
+      <p class="muted small-text side-note">主引擎译左栏；双模型 = 右栏用另一引擎对照；双语 = 右栏 DeepSeek 润色版。提交哪栏由译文区「采用此栏」决定。</p>
+    </aside>
+    <div class="main-area">
+    <div class="translate-panel">
       <textarea id="t-input" rows="3" maxlength="1000" autocomplete="off" placeholder="输入中文，停顿实时预览；回车 = 复制 + 存入房间"></textarea>
       <div id="preset-row" class="preset-row hidden">
         <span class="preset-hint" id="preset-hint">快捷插入：点按钮插入输入框</span>
@@ -138,29 +158,11 @@
       </div>
       <div id="t-status" class="muted small-text"></div>
     </div>
-    <aside class="side-panel">
-      <h3>引擎与对比</h3>
-      <div class="pick-row" id="engine-row">
-        <span class="pick-label">引擎</span>
-        <div class="chip-row">
-          <button type="button" class="chip active" data-engine="deepseek">DeepSeek</button>
-          <button type="button" class="chip" data-engine="qwen">千问 MT</button>
-        </div>
-      </div>
-      <div class="pick-row" id="cmp-row">
-        <span class="pick-label">对比</span>
-        <div class="chip-row">
-          <button type="button" class="chip active" data-cmp="off">关闭</button>
-          <button type="button" class="chip" data-cmp="other" title="右栏自动用另一引擎与左栏逐条对照">双模型</button>
-          <button type="button" class="chip" data-cmp="polish" title="右栏 DeepSeek 润色版，供挑选">双语</button>
-        </div>
-      </div>
-      <p class="muted small-text side-note">主引擎决定左栏译文；双模型 = 右栏自动用另一引擎对照；双语 = 右栏 DeepSeek 润色版。提交哪栏由译文区「采用此栏」决定。</p>
-    </aside>
-    </div>
     <div class="room-panel">
       <h2>房间共享记录 <span id="room-online" class="room-online"></span> <span id="room-poll-status" class="muted small-text"></span></h2>
       <div id="room-messages" class="msg-list"></div>
+    </div>
+    </div>
     </div>
   </section>
 </main>
@@ -235,6 +237,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261119d"></script>
+<script src="js/app.js?v=20261119e"></script>
 </body>
 </html>
