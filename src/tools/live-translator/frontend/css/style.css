@@ -327,10 +327,23 @@ textarea { resize: vertical; font-family: inherit; }
 }
 /* 原文+回译合并行：弱化辅助信息，译文独占视觉主体 */
 .msg-sub {
-  margin-top: 5px; font-size: 10px; line-height: 1.5;
-  color: var(--muted); opacity: .6; word-break: break-all;
+  margin-top: 5px; font-size: 11px; line-height: 1.55;
+  color: var(--muted); opacity: .65; word-break: break-all;
 }
 .msg-sub .lbl { font-weight: 600; opacity: .9; }
+.msg-back-toggle {
+  background: none; border: none; padding: 0 2px; cursor: pointer;
+  font-size: 10px; color: var(--muted); opacity: .8; line-height: 1;
+  vertical-align: 1px;
+}
+.msg-back-toggle:hover { color: var(--accent); opacity: 1; }
+/* 展开的回译文：弱化小字，左竖线标识 */
+.msg-back {
+  margin-top: 4px; padding-left: 8px;
+  border-left: 2px solid var(--border);
+  font-size: 11px; line-height: 1.55; color: var(--muted); opacity: .75;
+  word-break: break-word; white-space: pre-wrap;
+}
 .msg-result { font-size: 16px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; font-weight: 500; }
 .msg-copy {
   margin-left: auto;

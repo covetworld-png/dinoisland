@@ -458,10 +458,17 @@
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>' +
-      '<div class="msg-sub">' +
-      '<span class="lbl">原文</span> ' + esc(m.source_text) +
-      (m.back_text ? '　·　<span class="lbl">回译</span> ' + esc(m.back_text) : '') +
-      '</div>';
+      '<div class="msg-sub"><span class="lbl">原文</span> ' + esc(m.source_text) +
+      (m.back_text ? ' <button class="msg-back-toggle" type="button">回译 ▾</button>' : '') + '</div>' +
+      (m.back_text ? '<div class="msg-back hidden">' + esc(m.back_text) + '</div>' : '');
+    var backToggle = div.querySelector('.msg-back-toggle');
+    if (backToggle) {
+      backToggle.addEventListener('click', function () {
+        var back = div.querySelector('.msg-back');
+        var show = back.classList.toggle('hidden');
+        backToggle.textContent = show ? '回译 ▾' : '回译 ▴';
+      });
+    }
     div.querySelector('.msg-copy').addEventListener('click', function () {
       copyText(m.result_text).then(function () { toast('已复制'); })
         .catch(function () { toast('复制失败', true); });
@@ -915,10 +922,17 @@
       (m.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
       '<span>' + esc(m.created_at) + '</span></div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>' +
-      '<div class="msg-sub">' +
-      '<span class="lbl">原文</span> ' + esc(m.source_text) +
-      (m.back_text ? '　·　<span class="lbl">回译</span> ' + esc(m.back_text) : '') +
-      '</div>';
+      '<div class="msg-sub"><span class="lbl">原文</span> ' + esc(m.source_text) +
+      (m.back_text ? ' <button class="msg-back-toggle" type="button">回译 ▾</button>' : '') + '</div>' +
+      (m.back_text ? '<div class="msg-back hidden">' + esc(m.back_text) + '</div>' : '');
+    var bt = div.querySelector('.msg-back-toggle');
+    if (bt) {
+      bt.addEventListener('click', function () {
+        var back = div.querySelector('.msg-back');
+        var show = back.classList.toggle('hidden');
+        bt.textContent = show ? '回译 ▾' : '回译 ▴';
+      });
+    }
     container.appendChild(div);
   }
 
@@ -1408,10 +1422,17 @@
         '<span>' + esc(item.at) + '</span>' +
         '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +
         '<div class="msg-result">' + esc(item.result) + '</div>' +
-        '<div class="msg-sub">' +
-        '<span class="lbl">原文</span> ' + esc(item.src) +
-        (item.back ? '　·　<span class="lbl">回译</span> ' + esc(item.back) : '') +
-        '</div>';
+        '<div class="msg-sub"><span class="lbl">原文</span> ' + esc(item.src) +
+        (item.back ? ' <button class="msg-back-toggle" type="button">回译 ▾</button>' : '') + '</div>' +
+        (item.back ? '<div class="msg-back hidden">' + esc(item.back) + '</div>' : '');
+      var hbt = div.querySelector('.msg-back-toggle');
+      if (hbt) {
+        hbt.addEventListener('click', function () {
+          var back = div.querySelector('.msg-back');
+          var show = back.classList.toggle('hidden');
+          hbt.textContent = show ? '回译 ▾' : '回译 ▴';
+        });
+      }
       div.querySelector('.msg-copy').addEventListener('click', function () {
         copyText(item.result).then(function () { toast('已复制'); })
           .catch(function () { toast('复制失败', true); });
