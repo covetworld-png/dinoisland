@@ -1080,7 +1080,7 @@
         btn.type = 'button';
         btn.className = 'preset-btn pk-' + kind + (presetsEditing ? ' editing' : '');
         var display = esc(p.value);
-        if (!presetsEditing && kind === 'name') {
+        if (!presetsEditing && kind !== 'cmd') {
           var learned = presetInsertText(p);   // 已学译文（中→外方向）为主文本
           if (learned !== p.value) {
             display = '<span class="pt-main">' + esc(learned) + '</span>' +
