@@ -586,25 +586,34 @@
     } else {
       $('t-back').classList.add('hidden');
     }
-    // 敏感警告：模型判定原因 + 词表命中明细（按直播间后果分级着色）
+    // 敏感警告：定级只看译文（实际发送的内容）；原文命中降级为参考提示，
+    // 软化后译文干净即回琥珀黄「可发」，不再红
     var warnLines = [];
     if (d.reason) warnLines.push('模型判定：' + d.reason);
+    var resHits = [], srcHits = [];
     (d.sensitive || []).forEach(function (m) {
-      var tag = '「' + m.word + '」(' + m.tier + '·' + m.nature + ')';
-      if (m.where === 'result') warnLines.push('译文命中' + tag);
-      else warnLines.push('原文' + tag + '，直译可能被加重');
+      (m.where === 'result' ? resHits : srcHits).push(m);
     });
-    if (!warnLines.length && d.profanity) warnLines.push('模型判定译文含粗俗/敏感表达');
-    $('t-warn-text').textContent = warnLines.join('；');
+    resHits.forEach(function (m) {
+      warnLines.push('译文命中「' + m.word + '」(' + m.tier + '·' + m.nature + ')');
+    });
+    srcHits.forEach(function (m) {
+      warnLines.push(resHits.length
+        ? '原文「' + m.word + '」(' + m.nature + ')，已带入译文'
+        : '原文含「' + m.word + '」(' + m.nature + ')，当前译文未带入，可发');
+    });
+    if (!resHits.length && !srcHits.length && d.profanity) warnLines.push('模型判定译文含粗俗/敏感表达');
     var worst = 1;
     var canSoften = false, hardBlock = false;
-    (d.sensitive || []).forEach(function (m) {
+    resHits.forEach(function (m) {
       if (m.tier === '别发') worst = 2;
+    });
+    (resHits.length ? resHits : srcHits).forEach(function (m) {
       if (m.nature !== '敏感词') canSoften = true;
       else hardBlock = true;
     });
-    if (d.profanity) canSoften = true;
-    if (hardBlock) warnLines.push('敏感词内容软化无效，请删除或整句重写');
+    if (d.profanity && resHits.length) { worst = 2; canSoften = true; }
+    if (hardBlock && resHits.length) warnLines.push('敏感词内容软化无效，请删除或整句重写');
     var sevNames = { 1: '软化后发', 2: '别发' };
     $('t-warn-text').textContent = (warnLines.length ? sevNames[worst] + '：' : '') + warnLines.join('；');
     $('t-warn').className = 't-warn sev-' + worst + (warnLines.length ? '' : ' hidden');
@@ -666,18 +675,22 @@
     } else {
       $('c-back').classList.add('hidden');
     }
-    // 对比栏敏感明细（同步分级着色）
+    // 对比栏敏感明细：同样只看译文命中定级
     var cLines = [];
     if (c.reason) cLines.push('模型判定：' + c.reason);
+    var cRes = [], cSrc = [];
     (c.sensitive || []).forEach(function (m) {
-      var tag = '「' + m.word + '」(' + m.tier + '·' + m.nature + ')';
-      if (m.where === 'result') cLines.push('译文命中' + tag);
-      else cLines.push('原文' + tag);
+      (m.where === 'result' ? cRes : cSrc).push(m);
     });
-    if (!cLines.length && c.profanity) cLines.push('模型判定译文含粗俗/敏感表达');
-    $('c-warn-text').textContent = cLines.join('；');
+    cRes.forEach(function (m) {
+      cLines.push('译文命中「' + m.word + '」(' + m.tier + '·' + m.nature + ')');
+    });
+    cSrc.forEach(function (m) {
+      cLines.push('原文「' + m.word + '」(' + m.nature + ')');
+    });
+    if (!cRes.length && !cSrc.length && c.profanity) cLines.push('模型判定译文含粗俗/敏感表达');
     var cWorst = 1;
-    (c.sensitive || []).forEach(function (m) {
+    cRes.forEach(function (m) {
       if (m.tier === '别发') cWorst = 2;
     });
     var cSevNames = { 1: '软化后发', 2: '别发' };
