@@ -347,7 +347,7 @@ def room_add_preset(rid):
     # 创建时敏感词检测：命中即拒绝并告知明细
     hits = sensitive.scan(value, loose_zh=True)
     if hits:
-        detail = '、'.join(f'「{h["word"]}」（{h["category"]}）' for h in hits[:5])
+        detail = '、'.join(f'「{h["word"]}」（{h["tier"]}·{h["nature"]}）' for h in hits[:5])
         return err(f'名称含敏感内容：{detail}，请更换', 422)
     meta_raw = data.get('meta') or {}
     if not isinstance(meta_raw, dict):
@@ -383,7 +383,7 @@ def room_update_preset(rid, pid):
     if value is not None:
         hits = sensitive.scan(value, loose_zh=True)
         if hits:
-            detail = '、'.join(f'「{h["word"]}」（{h["category"]}）' for h in hits[:5])
+            detail = '、'.join(f'「{h["word"]}」（{h["tier"]}·{h["nature"]}）' for h in hits[:5])
             return err(f'名称含敏感内容：{detail}，请更换', 422)
     old_value = p['value']
     meta_json = None

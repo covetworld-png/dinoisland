@@ -244,6 +244,9 @@ textarea { resize: vertical; font-family: inherit; }
   background: var(--warn-bg); border: 1px solid var(--danger); border-radius: 8px;
   padding: 8px 12px; font-size: 12px; color: var(--warn-text); font-weight: 600;
 }
+/* 直播间后果分级：口头语(黄,默认) / 慎用(橙) / 严禁(红) */
+.t-warn.sev-2 { border-color: #e8853d; background: rgba(232, 133, 61, .13); color: #eda15f; }
+.t-warn.sev-3 { border-color: #dc3c3c; background: rgba(220, 60, 60, .16); color: #ef6a6a; }
 .t-warn .icon { width: 15px; height: 15px; flex-shrink: 0; }
 .t-soften-btn {
   margin-left: auto; flex-shrink: 0;

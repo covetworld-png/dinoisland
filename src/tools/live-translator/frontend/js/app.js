@@ -571,16 +571,24 @@
     } else {
       $('t-back').classList.add('hidden');
     }
-    // 敏感警告：模型判定原因 + 词表命中明细，可一键换委婉说法重译
+    // 敏感警告：模型判定原因 + 词表命中明细（按直播间后果分级着色）
     var warnLines = [];
     if (d.reason) warnLines.push('模型判定：' + d.reason);
     (d.sensitive || []).forEach(function (m) {
-      if (m.where === 'result') warnLines.push('译文命中' + m.category + '：『' + m.word + '』');
-      else warnLines.push('原文口头禅『' + m.word + '』，直译可能被加重成脏话');
+      var tag = '「' + m.word + '」(' + m.tier + '·' + m.nature + ')';
+      if (m.where === 'result') warnLines.push('译文命中' + tag);
+      else warnLines.push('原文' + tag + '，直译可能被加重');
     });
     if (!warnLines.length && d.profanity) warnLines.push('模型判定译文含粗俗/敏感表达');
     $('t-warn-text').textContent = warnLines.join('；');
-    $('t-warn').classList.toggle('hidden', !warnLines.length);
+    var worst = 1;
+    (d.sensitive || []).forEach(function (m) {
+      if (m.tier === '慎用') worst = Math.max(worst, 2);
+      if (m.tier === '严禁') worst = 3;
+    });
+    var sevNames = { 1: '口头语', 2: '慎用', 3: '严禁' };
+    $('t-warn-text').textContent = (warnLines.length ? '⚠ ' + sevNames[worst] + '：' : '') + warnLines.join('；');
+    $('t-warn').className = 't-warn sev-' + worst + (warnLines.length ? '' : ' hidden');
     $('btn-soften').classList.toggle('hidden', !warnLines.length);
     if (d.terms && d.terms.length) {
       $('t-terms-list').innerHTML = d.terms.map(function (t) {
@@ -639,16 +647,24 @@
     } else {
       $('c-back').classList.add('hidden');
     }
-    // 对比栏敏感明细
+    // 对比栏敏感明细（同步分级着色）
     var cLines = [];
     if (c.reason) cLines.push('模型判定：' + c.reason);
     (c.sensitive || []).forEach(function (m) {
-      if (m.where === 'result') cLines.push('译文命中' + m.category + '：『' + m.word + '』');
-      else cLines.push('原文口头禅『' + m.word + '』');
+      var tag = '「' + m.word + '」(' + m.tier + '·' + m.nature + ')';
+      if (m.where === 'result') cLines.push('译文命中' + tag);
+      else cLines.push('原文' + tag);
     });
     if (!cLines.length && c.profanity) cLines.push('模型判定译文含粗俗/敏感表达');
     $('c-warn-text').textContent = cLines.join('；');
-    $('c-warn').classList.toggle('hidden', !cLines.length);
+    var cWorst = 1;
+    (c.sensitive || []).forEach(function (m) {
+      if (m.tier === '慎用') cWorst = Math.max(cWorst, 2);
+      if (m.tier === '严禁') cWorst = 3;
+    });
+    var cSevNames = { 1: '口头语', 2: '慎用', 3: '严禁' };
+    $('c-warn-text').textContent = (cLines.length ? '⚠ ' + cSevNames[cWorst] + '：' : '') + cLines.join('；');
+    $('c-warn').className = 't-warn sev-' + cWorst + (cLines.length ? '' : ' hidden');
     if (c.terms && c.terms.length) {
       $('c-terms-list').innerHTML = c.terms.map(function (t) {
         return '<span class="term-chip">' + esc(t.src) + '<b>⇄</b>' + esc(t.dst) + '</span>';

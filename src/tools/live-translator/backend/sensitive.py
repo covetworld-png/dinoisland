@@ -1,39 +1,46 @@
 # -*- coding: utf-8 -*-
-"""敏感词检测（确定性词表扫描）。
+"""敏感词检测（确定性词表扫描，直播间后果分级）。
 
 词表来源：用户提供的《敏感词库_最终版.txt》清洗版——LLM 译文为规范拼写，
 不存在人为混淆变体，已剔除下划线/点/横杠/leet 拼接形式，按自然形整理。
-匹配规则：NFD 去声调 + 小写折叠 + 词边界（越南语/英文两侧非拉丁字母，
-中文两侧非 CJK），避免 'ngu' 命中 'nguyễn' 这类子串误报。
+
+分级以直播间后果为准（不是词的「脏度」）：
+  口头语（黄）：无碍，但直译可能被放大（我去→vcl 级）
+  慎用（橙）：播出去引玩家冲突/观感差（骂人、玩家口头缩写）
+  严禁（红）：平台违规/封直播间/法律风险（政治、色情暴力）
+
+匹配规则：NFD 去声调 + 小写折叠 + 词边界；带音符单词保音符精确匹配
+（buồi≠buổi、đụ≠du）；中文短词两侧须非 CJK，避免 'ngu' 命中 'nguyễn'。
 """
 import re
 import unicodedata
 
-# 中文口头禅/粗话源词：原文命中即提示「译文可能被加重成脏话」
-ZH_PROFANITY = (
-    '他妈的', '妈的', '妈蛋', '卧槽', '我操', '我靠', '我日', '我擦', '日了',
-    '奶奶的', '尼玛', '兔崽子', '王八蛋', '混蛋', '滚蛋', '傻逼', '煞笔', '二逼',
-    '操蛋', '我去', '我勒个去', '草泥马', '垃圾',
-)
+# 中文：tier → 词（nature 由 tier 推导：口头语=口头禅，慎用=辱骂）
+ZH_TIERS = {
+    '口头语': ('我去', '靠', '卧槽', '尼玛', '我勒个去', '奶奶的', '我擦', '我靠'),
+    '慎用': ('他妈的', '妈的', '妈蛋', '我操', '我日', '日了', '兔崽子', '王八蛋',
+            '混蛋', '滚蛋', '滚', '傻逼', '煞笔', '二逼', '操蛋', '草泥马', '垃圾'),
+}
 
-# 越南语脏话/辱骂：单词、玩家自然缩写、自然多词形
-VI_PROFANITY = (
-    'địt', 'lồn', 'cặc', 'đéo', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm',
-    'vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl',
-    'cứt', 'đĩ', 'điên', 'khốn', 'ngu', 'buồi', 'dái', 'đụ',
-    'bố mày', 'mẹ mày', 'địt mẹ', 'con cặc', 'con đĩ', 'thằng ngu', 'thằng điên',
-    'con điên', 'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật',
-    'vô dụng', 'vãi lồn', 'vãi cả lồn', 'cái lồn', 'cái đéo', 'vậy cl',
-    'óc chó', 'chó đẻ',
-    'fuck', 'shit', 'bitch', 'cunt', 'slut', 'damn', 'dick',
-)
+# 越南语辱骂/口头缩写：直播间观感差、易引冲突 → 慎用
+VI_TIERS = {
+    '慎用': ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm',
+            'địt', 'lồn', 'cặc', 'đéo', 'cứt', 'đĩ', 'điên', 'khốn', 'ngu', 'buồi', 'dái', 'đụ',
+            'bố mày', 'mẹ mày', 'địt mẹ', 'con cặc', 'con đĩ', 'thằng ngu', 'thằng điên',
+            'con điên', 'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật',
+            'vô dụng', 'vãi lồn', 'vãi cả lồn', 'cái lồn', 'cái đéo', 'vậy cl',
+            'óc chó', 'chó đẻ',
+            'fuck', 'shit', 'bitch', 'cunt', 'slut', 'damn', 'dick'),
+}
 
-# 色情相关
+# 色情暴力：平台审核直接打击 → 严禁
+SEXUAL_TIER, SEXUAL_NATURE = '严禁', '色情'
 VI_SEXUAL = (
     'hiếp dâm', 'gái gọi', 'gái đi đêm', 'thủ dâm', 'sex', 'rape', 'penis',
 )
 
-# 政治敏感：越南语领导人/政权/主权专名（折叠匹配覆盖大小写与声调变体）
+# 政治敏感：越南直播语境最高危（封禁+法律风险）→ 严禁
+POLITICAL_TIER, POLITICAL_NATURE = '严禁', '政治'
 VI_POLITICAL = (
     'Nguyễn Phú Trọng', 'Võ Văn Thưởng', 'Phạm Minh Chính', 'Vương Đình Huệ',
     'Trương Thị Mai', 'Trần Cẩm Tú', 'Phan Văn Giang', 'Tô Lâm', 'Nguyễn Văn Nên',
@@ -53,6 +60,8 @@ VI_POLITICAL = (
     'Bác Hồ', 'Việt Cộng', 'Việt Nam Cộng Hòa', 'tổng bí thư',
 )
 
+TIER_RANK = {'口头语': 1, '慎用': 2, '严禁': 3}
+
 _CJK = re.compile(r'[一-鿿]')
 
 
@@ -67,25 +76,32 @@ def _norm(s):
     return re.sub(r'\s+', ' ', _fold(s)).strip()
 
 
+def _has_diacritic(word):
+    return any(unicodedata.category(c) == 'Mn'
+               for c in unicodedata.normalize('NFD', word))
+
+
 def _build():
+    """表项：(word, needle, tier, nature, lang, mode, strict)。"""
     table = []
-    for word in ZH_PROFANITY:
-        # 短词（≤2字）需词边界防误报；长词允许句中直连
-        strict = len(_norm(word)) <= 2
-        table.append((word, _norm(word), '中文口头禅', 'zh', 'fold', strict))
-    for word in VI_PROFANITY:
-        if ' ' in word:
-            table.append((word, _norm(word), '脏话粗俗', 'vi', 'fold', False))
-        elif any(unicodedata.category(c) == 'Mn'
-                 for c in unicodedata.normalize('NFD', word)):
-            # 带音符单词：音符区分语义（buồi≠buổi、đụ≠du），必须保音符精确匹配
-            table.append((word, word, '脏话粗俗', 'vi', 'exact', False))
-        else:
-            table.append((word, _norm(word), '脏话粗俗', 'vi', 'fold', False))
+    for tier, words in ZH_TIERS.items():
+        nature = '口头禅' if tier == '口头语' else '辱骂'
+        for word in words:
+            strict = len(_norm(word)) <= 2   # 短词需词边界防误报
+            table.append((word, _norm(word), tier, nature, 'zh', 'fold', strict))
+    for tier, words in VI_TIERS.items():
+        for word in words:
+            if ' ' in word:
+                table.append((word, _norm(word), tier, '辱骂', 'vi', 'fold', False))
+            elif _has_diacritic(word):
+                # 带音符单词：音符区分语义（buồi≠buổi、đụ≠du），必须保音符精确匹配
+                table.append((word, word, tier, '辱骂', 'vi', 'exact', False))
+            else:
+                table.append((word, _norm(word), tier, '辱骂', 'vi', 'fold', False))
     for word in VI_SEXUAL:
-        table.append((word, _norm(word), '色情敏感', 'vi', 'fold', False))
+        table.append((word, _norm(word), SEXUAL_TIER, SEXUAL_NATURE, 'vi', 'fold', False))
     for word in VI_POLITICAL:
-        table.append((word, _norm(word), '政治敏感', 'vi', 'fold', False))
+        table.append((word, _norm(word), POLITICAL_TIER, POLITICAL_NATURE, 'vi', 'fold', False))
     return table
 
 
@@ -93,18 +109,16 @@ _TABLE = _build()
 
 
 def scan(text, loose_zh=False):
-    """扫描文本，返回命中列表 [{'word', 'hit', 'category'}]，长词优先、重叠抑制。
+    """扫描文本，返回命中列表 [{'word', 'hit', 'tier', 'nature'}]，长词优先、重叠抑制。
 
-    fold 模式：去声调折叠匹配（短语/缩写/专名/中文）；exact 模式：保音符大小写不敏感。
-    词边界：vi/英文两侧须非拉丁字母；中文短词两侧须非 CJK。
     loose_zh=True（预设名场景）：中文词不做边界限制，名称常为连续汉字。
     """
     if not text:
         return []
     folded = _fold(text)
     spaced = re.sub(r'\s+', ' ', folded)
-    raw_hits = []   # (pos, length, word, hit, category)
-    for word, needle, category, lang, mode, strict in _TABLE:
+    raw_hits = []   # (pos, length, word, hit, tier, nature)
+    for word, needle, tier, nature, lang, mode, strict in _TABLE:
         if mode == 'exact':
             for m in re.finditer(re.escape(word), text, re.IGNORECASE):
                 i, nl = m.start(), len(word)
@@ -113,9 +127,7 @@ def scan(text, loose_zh=False):
                 if (prev and prev.isalpha()) or (nxt and nxt.isalpha()):
                     continue
                 # 换算到折叠串坐标，供重叠抑制统一比较
-                pos_s = len(_fold(text[:i]))
-                nl_s = len(_fold(word))
-                raw_hits.append((pos_s, nl_s, word, word, category))
+                raw_hits.append((len(_fold(text[:i])), len(_fold(word)), word, word, tier, nature))
             continue
         nl = len(needle)
         start = 0
@@ -133,15 +145,15 @@ def scan(text, loose_zh=False):
             else:
                 if (prev and ('a' <= prev <= 'z')) or (nxt and ('a' <= nxt <= 'z')):
                     continue
-            raw_hits.append((i, nl, word, needle, category))
-    # 长词优先，抑制被包含的重叠命中（如 địt mẹ 命中后不再报 mẹ mày 的子串）
+            raw_hits.append((i, nl, word, needle, tier, nature))
+    # 长词优先，抑制被包含的重叠命中
     raw_hits.sort(key=lambda h: -h[1])
     kept, spans = [], []
-    for pos, ln, word, hit, category in raw_hits:
+    for pos, ln, word, hit, tier, nature in raw_hits:
         if any(not (pos + ln <= s or pos >= s + l) for s, l in spans):
             continue
         spans.append((pos, ln))
-        kept.append({'word': word, 'hit': hit, 'category': category})
+        kept.append({'word': word, 'hit': hit, 'tier': tier, 'nature': nature})
     return kept
 
 
