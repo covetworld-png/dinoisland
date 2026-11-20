@@ -9,6 +9,7 @@
 """
 import json
 import os
+import re
 import sqlite3
 import threading
 
@@ -457,35 +458,54 @@ def update_preset(pid, value=None, meta=None):
 # ---------- 名称译文学习 ----------
 
 def learn_name_translation(rid, source_text, target_lang, result_text):
-    """原文整句命中预设名时，按目标语言记住译文。返回是否有更新。
+    """记住预设名译文。两种触发：
 
-    学习时机 = 消息存入房间（发送者回车确认）；整句等值才记，避免句中位置对齐错误。
-    覆盖 kind：name/guild/server/prefix（指令类是代码不翻译）。
+    1. 原文整句 == 预设值（回车确认整条就是名字）
+    2. 【】标签对齐：原文与译文【】组数一致时按序号对应，组内容与某预设值匹配即学习
+       （覆盖「按钮拼句后提交」场景；组数不一致不猜）
+    返回是否有更新。
     """
     if target_lang == 'zh' or not source_text or not result_text:
         return False
     rows = q("SELECT * FROM room_presets WHERE room_id=? AND kind IN "
              "('name','guild','server','prefix')", (rid,))
-    # 符号剥离仅用于匹配：用户自建预设可能自带【】/〔〕等符号，插入原样输出，学习存结果原文
     plain_src = source_text
     for _o, _c in (('【', '】'), ('〔', '〕'), ('「', '」'), ('『', '』'), ('[', ']')):
         plain_src = plain_src.replace(_o, '').replace(_c, '')
     plain_src = plain_src.strip()
-    changed = False
-    for r in rows:
-        value = r['value'].strip()
-        matched = (value == source_text) or (value != '' and value == plain_src)
-        if not matched:
-            continue
-        meta = _parse_meta(r['meta'])
+
+    def _learn(row, translated):
+        nonlocal changed
+        meta = _parse_meta(row['meta'])
         trans = meta.get('translations') or {}
-        if trans.get(target_lang) == result_text:
-            continue
-        trans[target_lang] = result_text
+        if trans.get(target_lang) == translated:
+            return
+        trans[target_lang] = translated
         meta['translations'] = trans
         execute('UPDATE room_presets SET meta=? WHERE id=?',
-                (json.dumps(meta, ensure_ascii=False), r['id']))
+                (json.dumps(meta, ensure_ascii=False), row['id']))
         changed = True
+
+    changed = False
+    # 触发1：整句等值
+    for r in rows:
+        value = r['value'].strip()
+        if value == source_text or (value != '' and value == plain_src):
+            _learn(r, result_text)
+
+    # 触发2：【】标签按序号对齐
+    src_groups = re.findall(r'【[^】]*】', source_text)
+    res_groups = re.findall(r'【[^】]*】', result_text)
+    if src_groups and len(src_groups) == len(res_groups):
+        for sg, rg in zip(src_groups, res_groups):
+            inner_s, inner_r = sg[1:-1].strip(), rg[1:-1].strip()
+            if not inner_s or not inner_r or inner_s == inner_r:
+                continue
+            for r in rows:
+                v = r['value'].strip()
+                if v == sg or v == inner_s:
+                    # 预设值带括号→存带括号译文组；裸值→存组内文本
+                    _learn(r, rg if v.startswith('【') else inner_r)
     return changed
 
 
