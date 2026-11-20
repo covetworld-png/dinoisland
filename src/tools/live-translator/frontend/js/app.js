@@ -361,18 +361,16 @@
 
   /* ---------- 房间 ---------- */
 
-  function joinRoom() {
-    var pass = $('room-pass').value.trim();
-    if (pass.length < 4) { toast('口令至少 4 位', true); return; }
-    var body = { token: state.token, passphrase: pass };
-    if (roomPreset && roomPreset.exists) {
+  function joinRoomWithPassphrase(pass, presetExists, token) {
+    var body = { token: token || state.token, passphrase: pass };
+    if (presetExists) {
       body.langs = undefined;   // 已存在房间：遵循房主预设，不带 langs
     } else {
       var langs = selectedRoomLangs();
-      if (!langs.length) { toast('请至少选择一种本房间支持的语言', true); return; }
+      if (!langs.length) { toast('请至少选择一种本房间支持的语言', true); return Promise.resolve(); }
       body.langs = langs;
     }
-    api('api/rooms/join', {
+    return api('api/rooms/join', {
       method: 'POST',
       body: body
     }).then(function (d) {
@@ -382,7 +380,14 @@
       renderTopbar();
       enterMain();
       toast('已进入 ' + d.room_name);
-    }).catch(function (e) { toast(e.message, true); });
+    });
+  }
+
+  function joinRoom() {
+    var pass = $('room-pass').value.trim();
+    if (pass.length < 4) { toast('口令至少 4 位', true); return; }
+    joinRoomWithPassphrase(pass, roomPreset && roomPreset.exists)
+      .catch(function (e) { toast(e.message, true); });
   }
 
   function enterMain() {
@@ -923,7 +928,15 @@
           }).join('、');
           div.innerHTML = '<div><div>' + esc(r.name) + '</div>' +
             '<div class="room-users">参与者：' + (usersLine || '暂无') + '</div></div>' +
-            '<span class="muted">' + esc(r.created_at) + ' · ' + r.message_count + ' 条记录</span>';
+            '<div class="room-item-ops"><span class="muted">' + esc(r.created_at) + ' · ' + r.message_count + ' 条记录</span>' +
+            '<button class="chip ar-enter" type="button">进入房间</button></div>';
+          div.querySelector('.ar-enter').addEventListener('click', function (e) {
+            e.stopPropagation();
+            // 房间名即口令；管理员以 adminToken 伪用户身份入房
+            joinRoomWithPassphrase(r.name, true, state.adminToken || state.token)
+              .then(function () { $('overlay-admin').classList.add('hidden'); })
+              .catch(function (err) { toast(err.message, true); });
+          });
           div.addEventListener('click', function () { loadAdminRoomMsgs(r.id, r.name); });
           box.appendChild(div);
         });
