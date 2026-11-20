@@ -163,18 +163,22 @@ def init_db():
     _cols = [c['name'] for c in conn.execute('PRAGMA table_info(room_presets)').fetchall()]
     if 'meta' not in _cols:
         conn.execute("ALTER TABLE room_presets ADD COLUMN meta TEXT NOT NULL DEFAULT '{}'")
-    # 语气预设种子数据（仅空表时写入；管理员可后续修改）
-    if not conn.execute('SELECT COUNT(*) c FROM tones').fetchone()['c']:
-        for key, name, desc, sort in DEFAULT_TONES:
+    # 语气预设：缺失的默认条目补种（如「普通」），已存在的同步默认排序；管理员可后续修改
+    existing = {r['key'] for r in conn.execute('SELECT key FROM tones').fetchall()}
+    for key, name, desc, sort in DEFAULT_TONES:
+        if key not in existing:
             conn.execute('INSERT INTO tones(key, name, desc, sort) VALUES(?,?,?,?)',
                          (key, name, desc, sort))
+        else:
+            conn.execute('UPDATE tones SET sort=? WHERE key=?', (sort, key))
     conn.commit()
 
 
 DEFAULT_TONES = [
-    ('polite', '礼貌', '礼貌客气、尊重对方，像对玩家正式致歉或道谢时使用', 1),
-    ('friendly', '亲切', '亲切自然、像朋友聊天，适合日常直播沟通', 2),
-    ('lively', '活泼', '活泼热情、带动气氛，适合喊人组队、感谢打赏', 3),
+    ('plain', '普通', '平实自然、不加修饰，直接传达原意，不额外添加语气色彩', 1),
+    ('polite', '礼貌', '礼貌客气、尊重对方，像对玩家正式致歉或道谢时使用', 2),
+    ('friendly', '亲切', '亲切自然、像朋友聊天，适合日常直播沟通', 3),
+    ('lively', '活泼', '活泼热情、带动气氛，适合喊人组队、感谢打赏', 4),
 ]
 
 

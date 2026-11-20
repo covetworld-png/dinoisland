@@ -10,7 +10,7 @@
   var LANG_ORDER = ['vi', 'id', 'th', 'pt', 'es', 'ms', 'en'];
   var ROLE_NAMES = { escort: '陪玩', commander: '指挥', mentor: '导师', admin: '管理员' };
   var tonesMap = { polite: '礼貌', friendly: '亲切', lively: '活泼' };  // 启动后由 /api/tones 刷新
-  var toneKeys = ['polite', 'friendly', 'lively'];
+  var toneKeys = ['plain', 'polite', 'friendly', 'lively'];
 
   // 内联 SVG 图标（替换 emoji）
   var ICONS = {
@@ -32,7 +32,7 @@
     lastProfanity: false,
     lastTerms: [],
     lang: 'vi',
-    tone: 'friendly',
+    tone: 'plain',
     dir: 'from_zh',
     engine: 'deepseek',   // 左栏主引擎：deepseek | qwen
     cmp: 'off',           // 对比：off | other 双模型 | polish 双语润色
@@ -1486,7 +1486,7 @@
         body: { token: state.token, tones: tones }
       });
     }).then(function () {
-      if (state.tone === t.key) state.tone = 'friendly';
+      if (state.tone === t.key) state.tone = 'plain';
       toast('已删除：' + t.name);
       openMyTones();
       refreshMyTonesChips();
