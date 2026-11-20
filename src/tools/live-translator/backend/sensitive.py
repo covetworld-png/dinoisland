@@ -17,21 +17,24 @@
 import re
 import unicodedata
 
-# 中文：口头语=粗话；无脏字的贬称=粗鲁；真脏字=脏话
-ZH_CRUDE = ('我去', '靠', '卧槽', '尼玛', '我勒个去', '奶奶的', '我擦', '我靠')
-ZH_RUDE = ('兔崽子', '王八蛋', '混蛋', '滚蛋', '滚', '垃圾', '妈的', '妈蛋')
-ZH_PROFANITY = ('他妈的', '我操', '我日', '日了', '傻逼', '煞笔', '二逼', '操蛋', '草泥马')
+# 中文：无恶意的粗俗口头禅=粗话（黄）；带指向的贬称=粗鲁（黄）；恶意辱骂/真脏字=脏话（红）
+ZH_CRUDE = ('我去', '靠', '卧槽', '尼玛', '我勒个去', '奶奶的', '我擦', '我靠',
+            '他妈的', '妈的', '妈蛋', '老子', '神经')
+ZH_RUDE = ('兔崽子', '王八蛋', '混蛋', '滚蛋', '滚', '垃圾')
+ZH_PROFANITY = ('我操', '我日', '日了', '傻逼', '煞笔', '二逼', '操蛋', '草泥马')
 
 # 越南语：口头缩写=粗话；无脏字的贬低=粗鲁；真辱骂/脏字=脏话
-VI_CRUDE = ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm')
+VI_CRUDE = ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm',
+            # 已虚化的感叹/加强词，无指向恶意
+            'vãi lồn', 'vãi cả lồn', 'cái lồn', 'cái đéo', 'vậy cl', 'đéo', 'cứt',
+            'shit', 'damn')
 VI_RUDE = ('gà', 'ngốc', 'noob', 'điên', 'dở hơi', 'ngu', 'óc chó', 'phế vật', 'vô dụng',
            'mất dạy', 'vô học', 'ranh con', 'láo', 'hỗn')
-VI_PROFANITY = ('địt', 'lồn', 'cặc', 'đéo', 'cứt', 'đĩ', 'buồi', 'dái', 'đụ',
+VI_PROFANITY = ('địt', 'lồn', 'cặc', 'đụ', 'đĩ', 'buồi', 'dái',
                 'thằng ngu', 'con ngu', 'đồ ngu', 'mẹ mày', 'bố mày', 'địt mẹ',
                 'con cặc', 'con đĩ', 'thằng điên', 'con điên',
-                'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật',
-                'vãi lồn', 'vãi cả lồn', 'cái lồn', 'cái đéo', 'vậy cl', 'chó đẻ',
-                'fuck', 'shit', 'bitch', 'cunt', 'slut', 'damn', 'dick')
+                'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật', 'chó đẻ',
+                'fuck', 'bitch', 'cunt', 'slut', 'dick')
 
 # 敏感词（政治/色情暴力）：直播间严禁 → 别发
 VI_SENSITIVE = (
@@ -78,13 +81,16 @@ def _has_diacritic(word):
 
 def _build():
     """表项：(word, needle, tier, nature, lang, mode, strict)。"""
+    # 中文 2 字词默认不做边界限制（老子/妈的/神经常居句中）；
+    # 仅「靠/滚/我靠/我擦」保留边界——否则「靠近/可靠/滚开/我靠你了」大面积误报
+    zh_strict = {'靠', '滚', '我靠', '我擦'}
     table = []
     for word in ZH_CRUDE:
-        table.append((word, _norm(word), '软化后发', '粗话', 'zh', 'fold', len(_norm(word)) <= 2))
+        table.append((word, _norm(word), '软化后发', '粗话', 'zh', 'fold', word in zh_strict))
     for word in ZH_RUDE:
-        table.append((word, _norm(word), '软化后发', '粗鲁', 'zh', 'fold', len(_norm(word)) <= 2))
+        table.append((word, _norm(word), '软化后发', '粗鲁', 'zh', 'fold', word in zh_strict))
     for word in ZH_PROFANITY:
-        table.append((word, _norm(word), '别发', '脏话', 'zh', 'fold', len(_norm(word)) <= 2))
+        table.append((word, _norm(word), '别发', '脏话', 'zh', 'fold', word in zh_strict))
     for word in VI_CRUDE:
         table.append((word, _norm(word), '软化后发', '粗话', 'vi', 'fold', False))
     for word in VI_RUDE:
