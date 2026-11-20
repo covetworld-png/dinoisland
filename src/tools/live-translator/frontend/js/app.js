@@ -591,7 +591,7 @@
     if (d.profanity) canSoften = true;
     if (hardBlock) warnLines.push('政治/色情内容软化无效，请删除或整句重写');
     var sevNames = { 1: '软化后发', 2: '别发' };
-    $('t-warn-text').textContent = (warnLines.length ? '⚠ ' + sevNames[worst] + '：' : '') + warnLines.join('；');
+    $('t-warn-text').textContent = (warnLines.length ? sevNames[worst] + '：' : '') + warnLines.join('；');
     $('t-warn').className = 't-warn sev-' + worst + (warnLines.length ? '' : ' hidden');
     $('btn-soften').classList.toggle('hidden', !warnLines.length || !canSoften);
     if (d.terms && d.terms.length) {
@@ -666,7 +666,7 @@
       if (m.tier === '别发') cWorst = 2;
     });
     var cSevNames = { 1: '软化后发', 2: '别发' };
-    $('c-warn-text').textContent = (cLines.length ? '⚠ ' + cSevNames[cWorst] + '：' : '') + cLines.join('；');
+    $('c-warn-text').textContent = (cLines.length ? cSevNames[cWorst] + '：' : '') + cLines.join('；');
     $('c-warn').className = 't-warn sev-' + cWorst + (cLines.length ? '' : ' hidden');
     if (c.terms && c.terms.length) {
       $('c-terms-list').innerHTML = c.terms.map(function (t) {
