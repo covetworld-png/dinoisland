@@ -712,20 +712,30 @@
     var text = currentInput();
     if (!text) return;
     setResultState('loading');
-    $('t-status').textContent = '换委婉说法重译中…';
     var seq = ++translateSeq;
-    api('api/translate', {
-      method: 'POST',
-      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone,
-              direction: state.dir, engine: state.engine, compare: state.cmp, soften: true }
-    }).then(function (d) {
-      if (seq !== translateSeq) return;
-      renderResult(text, d, '已换委婉说法');
-    }).catch(function (e) {
-      if (seq !== translateSeq) return;
-      $('t-status').textContent = '软化重译失败：' + e.message;
-      setResultState('empty');
-    });
+    var attempt = function (tried) {
+      $('t-status').textContent = '换委婉说法重译中…';
+      api('api/translate', {
+        method: 'POST',
+        body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone,
+                direction: state.dir, engine: state.engine, compare: state.cmp, soften: true }
+      }).then(function (d) {
+        if (seq !== translateSeq) return;
+        renderResult(text, d, '已换委婉说法');
+      }).catch(function (e) {
+        if (seq !== translateSeq) return;
+        // 与主翻译一致的限流重试：间隔 ≥2.1s，最多 3 次
+        if (e.message && e.message.indexOf('太频繁') >= 0 && tried < 3) {
+          $('t-status').textContent = '软化排队中…';
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(function () { attempt(tried + 1); }, 2100);
+        } else {
+          $('t-status').textContent = '软化重译失败：' + e.message;
+          setResultState('empty');
+        }
+      });
+    };
+    attempt(0);
   }
 
   function translateNow(opts) {

@@ -258,10 +258,14 @@ textarea { resize: vertical; font-family: inherit; }
 .t-soften-btn {
   margin-left: auto; flex-shrink: 0;
   padding: 3px 10px; border-radius: 8px; font-size: 11px; cursor: pointer;
-  background: var(--warn-bg); border: 1px solid var(--danger); color: var(--warn-text);
   font-family: inherit; font-weight: 600;
+  /* 默认随琥珀黄档：软化按钮只在黄/红告警出现，黄档即琥珀色 */
+  border: 1px solid var(--sev1-border); background: var(--sev1-bg); color: var(--sev1-text);
 }
-.t-soften-btn:hover { background: var(--danger); color: #fff; }
+.t-soften-btn:hover { background: var(--sev1-border); color: #fff; }
+/* 红档（别发）才用红色系，不再红按钮黄底错配 */
+.t-warn.sev-2 .t-soften-btn { border-color: var(--danger); background: var(--warn-bg); color: var(--warn-text); }
+.t-warn.sev-2 .t-soften-btn:hover { background: var(--danger); color: #fff; }
 
 /* ---------- 整页侧栏布局：左开关栏 + 右主工作区 ---------- */
 .workspace { display: flex; gap: 14px; align-items: flex-start; }
