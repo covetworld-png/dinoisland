@@ -466,3 +466,30 @@ textarea { resize: vertical; font-family: inherit; }
 .tone-row:hover .char-ops { opacity: .9; }
 .room-item-ops { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .room-item-ops .chip { padding: 3px 10px; font-size: 11px; }
+
+/* ---------- 新手演示模式：遮罩 + 高亮洞 + 步骤卡 ---------- */
+#demo-overlay { position: fixed; inset: 0; z-index: 300; display: none; }
+#demo-overlay.on { display: block; }
+#demo-hole {
+  position: fixed; display: none; border-radius: 10px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(8, 12, 18, .62);
+  border: 2px solid var(--accent);
+}
+#demo-card {
+  position: fixed; width: 330px; max-width: calc(100vw - 24px);
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 12px;
+  padding: 14px 16px; z-index: 301; display: flex; flex-direction: column; gap: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .45);
+}
+#demo-card-title { font-size: 14px; font-weight: 700; color: var(--accent); }
+#demo-card-body { font-size: 12px; line-height: 1.7; color: var(--text); }
+#demo-card-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+#demo-card-foot button {
+  padding: 4px 12px; border-radius: 8px; font-size: 12px; cursor: pointer;
+  background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+  font-family: inherit;
+}
+#demo-card-foot button:hover:not(:disabled) { border-color: var(--accent); }
+#demo-card-foot button:disabled { opacity: .4; cursor: default; }
+#demo-next { background: var(--accent-soft) !important; border-color: var(--accent) !important; font-weight: 700; }
+#demo-progress { margin-left: auto; font-size: 11px; color: var(--muted); }

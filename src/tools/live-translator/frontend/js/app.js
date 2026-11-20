@@ -280,6 +280,7 @@
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
     $('btn-tones').classList.toggle('hidden', u.status !== 'approved');
+    $('btn-demo').classList.toggle('hidden', u.status !== 'approved');
     if (state.room && u.status === 'approved') {
       $('tb-room').textContent = state.room.name;
       $('tb-room').classList.remove('hidden');
@@ -1544,6 +1545,144 @@
     }).catch(function () {});
   }
 
+  /* ---------- 新手演示模式：随时可进、非强制；引擎与步骤配置分离 ----------
+     改版维护只动 DEMO_STEPS（anchor/body），引擎不用动；锚点缺失时步骤卡居中兜底不卡死。 */
+
+  var DEMO_ROOM_PASS = '新手演示2026';
+  var demoState = { active: false, idx: 0 };
+
+  var DEMO_STEPS = [
+    { title: '欢迎来到直播翻译台', anchor: null,
+      body: '演示约 2 分钟，跟着高亮区域走一遍全部功能。期间可自由操作真实界面，点「退出演示」随时离开，之后可从顶栏「演示」再次进入。' },
+    { title: '① 创建房间', anchor: 'btn-switch-room',
+      body: '房间按口令进出：主界面点「换房间」输入口令即可，房间名就是口令。本演示已自动带你进入「新手演示2026」房间。' },
+    { title: '① 创建角色/军团/前缀', anchor: 'side-chars',
+      body: '右侧栏「房间角色」是已创建角色的管理视图：名字、译文、PF/Skin 指令（点指令行可复制），✎ 编辑、🗑 删除。' },
+    { title: '① 创建角色（浮层）', anchor: 'btn-preset-add-name',
+      body: '点「+人名」（军团/服务器/前缀同理）打开创建浮层：填名称 → 选符号（【】等）→ 译文自动预翻译、可改 → PF/Skin 绑指令。保存即出现在侧栏和下方快捷按钮。',
+      onEnter: function () { openCharForm(null, 'name'); } },
+    { title: '② 翻译与快捷插入', anchor: 'preset-row',
+      body: '下方彩色按钮点击即插入输入框：人名/军团插入已学译文；【】符号你自己定。指令（橙色）自动带空格。插入的内容是一个整体，退格一次删整块。输入停顿 1 秒自动出预览，回车 = 复制 + 存入房间。',
+      onEnter: function () { $('overlay-char').classList.add('hidden'); } },
+    { title: '③ 复制译文', anchor: 't-result',
+      body: '三种复制：① 译文框右下角「复制译文」按钮；② 双击译文框 = 采用 + 复制 + 存入房间（左下角有提示）；③ 房间共享记录里每条都有复制按钮。' },
+    { title: '④ 编辑语气', anchor: 'btn-tones',
+      body: '顶栏「语气」管理个人语气：新增填名称+描述（可 AI 填写），保存后自动出现在输入框上方语气栏并选中。礼貌/亲切/活泼是管理员预设，可覆盖。' },
+    { title: '⑤ 何时用双模型/双语', anchor: 'cmp-row',
+      body: '日常聊天用单引擎即可。两种场合开对比（侧栏「对比」）：正式公告、军团通知等出错成本高的内容——双模型两版对照挑选；同译总觉得生硬——双语让引擎再润色一版。点击译文框选用哪栏，双击提交。' },
+    { title: '⑥ 敏感词处理', anchor: 't-warn',
+      body: '中文口头禅（如「我去」「他妈的」）直译过去可能变成真脏话。系统会标出原因和命中词（已为你填入示例），点「换委婉说法重译」一键软化后再发。',
+      onEnter: function () {
+        $('t-input').value = '我去，这个boss也太肉了';
+        state.lastSource = null;
+        translateNow({ silent: true, force: true });
+      } },
+    { title: '演示结束', anchor: null,
+      body: '你已在「新手演示2026」房间，可留下来随意练习。顶栏「演示」随时重看；「换房间」输真实口令开始正式工作。' }
+  ];
+
+  function ensureDemoDom() {
+    if ($('demo-overlay')) return;
+    var ov = document.createElement('div');
+    ov.id = 'demo-overlay';
+    ov.innerHTML = '<div id="demo-hole"></div>' +
+      '<div id="demo-card">' +
+      '<div id="demo-card-title"></div>' +
+      '<div id="demo-card-body"></div>' +
+      '<div id="demo-card-foot">' +
+      '<button id="demo-prev" type="button">上一步</button>' +
+      '<span id="demo-progress"></span>' +
+      '<button id="demo-next" type="button">下一步</button>' +
+      '<button id="demo-quit" type="button">退出演示</button>' +
+      '</div></div>';
+    document.body.appendChild(ov);
+    $('demo-prev').addEventListener('click', function () { showDemoStep(demoState.idx - 1); });
+    $('demo-next').addEventListener('click', function () { showDemoStep(demoState.idx + 1); });
+    $('demo-quit').addEventListener('click', endDemo);
+    window.addEventListener('resize', function () {
+      if (demoState.active) positionDemoCard(DEMO_STEPS[demoState.idx]);
+    });
+  }
+
+  // 演示数据种子：幂等，已有即跳过
+  function seedDemoPresets() {
+    if (!state.room) return;
+    var seeds = [
+      { kind: 'cmd', value: '/ann' },
+      { kind: 'name', value: '雷霆战龙' },
+      { kind: 'guild', value: '【演示军团】' },
+      { kind: 'prefix', value: '【翻译】' }
+    ];
+    seeds.forEach(function (s) {
+      if (roomPresets.some(function (p) { return p.kind === s.kind && p.value === s.value; })) return;
+      api('api/rooms/' + state.room.room_id + '/presets', {
+        method: 'POST',
+        body: { token: state.token, kind: s.kind, value: s.value, target_lang: state.lang }
+      }).then(function (r) {
+        roomPresets.push({ id: r.id, kind: s.kind, value: s.value, meta: r.meta || {} });
+        renderPresets();
+      }).catch(function () {});
+    });
+  }
+
+  function startDemo() {
+    ensureDemoDom();
+    var kick = state.room ? Promise.resolve() :
+      joinRoomWithPassphrase(DEMO_ROOM_PASS, true);
+    kick.then(function () {
+      seedDemoPresets();
+      demoState.active = true;
+      showDemoStep(0);
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function positionDemoCard(step) {
+    var hole = $('demo-hole'), card = $('demo-card');
+    var el = step && step.anchor ? $(step.anchor) : null;
+    if (el) {
+      var r = el.getBoundingClientRect();
+      hole.style.display = 'block';
+      hole.style.top = (r.top - 6) + 'px';
+      hole.style.left = (r.left - 6) + 'px';
+      hole.style.width = (r.width + 12) + 'px';
+      hole.style.height = (r.height + 12) + 'px';
+      card.style.transform = '';
+      card.style.top = Math.min(r.bottom + 12, window.innerHeight - 190) + 'px';
+      card.style.left = Math.min(Math.max(8, r.left), window.innerWidth - 360) + 'px';
+    } else {
+      hole.style.display = 'none';   // 锚点缺失/纯讲解：居中兜底
+      card.style.top = '50%';
+      card.style.left = '50%';
+      card.style.transform = 'translate(-50%, -50%)';
+    }
+  }
+
+  function showDemoStep(i) {
+    if (i < 0) i = 0;
+    if (i >= DEMO_STEPS.length) { endDemo(); return; }
+    demoState.idx = i;
+    var step = DEMO_STEPS[i];
+    $('demo-overlay').classList.add('on');
+    if (step.anchor && $(step.anchor)) {
+      $(step.anchor).scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    $('demo-card-title').textContent = step.title;
+    $('demo-card-body').textContent = step.body;
+    $('demo-progress').textContent = (i + 1) + ' / ' + DEMO_STEPS.length;
+    $('demo-prev').disabled = i === 0;
+    $('demo-next').textContent = i === DEMO_STEPS.length - 1 ? '完成' : '下一步';
+    positionDemoCard(step);
+    if (step.onEnter) { try { step.onEnter(); } catch (e) {} }
+  }
+
+  function endDemo() {
+    demoState.active = false;
+    var ov = $('demo-overlay');
+    if (ov) ov.classList.remove('on');
+    $('overlay-char').classList.add('hidden');
+    toast('已退出演示，顶栏「演示」可随时重看');
+  }
+
   /* ---------- 个人历史（本机） ---------- */
 
   function getHistory() {
@@ -1750,6 +1889,7 @@
     $('btn-logout').addEventListener('click', logout);
     $('btn-theme').addEventListener('click', toggleTheme);
     $('btn-tones').addEventListener('click', openMyTones);
+    $('btn-demo').addEventListener('click', startDemo);
     $('btn-preset-add-name').addEventListener('click', function () { openCharForm(null, 'name'); });
     $('btn-preset-add-guild').addEventListener('click', function () { openCharForm(null, 'guild'); });
     $('btn-preset-add-server').addEventListener('click', function () { openCharForm(null, 'server'); });
