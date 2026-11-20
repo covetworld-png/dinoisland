@@ -13,6 +13,9 @@
   --badge: #e5534b;
   --warn-bg: rgba(229, 83, 75, .12);
   --warn-text: #ff8a84;
+  --sev1-border: #d4a72c;
+  --sev1-bg: rgba(212, 167, 44, .16);
+  --sev1-text: #e6c260;
 }
 [data-theme="light"] {
   --bg: #f4f6fa;
@@ -29,6 +32,9 @@
   --badge: #e0534b;
   --warn-bg: rgba(214, 69, 65, .08);
   --warn-text: #c0392b;
+  --sev1-border: #c9a227;
+  --sev1-bg: rgba(201, 162, 39, .14);
+  --sev1-text: #8a6d1a;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -244,8 +250,8 @@ textarea { resize: vertical; font-family: inherit; }
   background: var(--warn-bg); border: 1px solid var(--danger); border-radius: 8px;
   padding: 8px 12px; font-size: 12px; color: var(--warn-text); font-weight: 600;
 }
-/* 直播间动作分级：软化后发(黄,默认) / 别发(红) */
-.t-warn.sev-2 { border-color: #dc3c3c; background: rgba(220, 60, 60, .16); color: #ef6a6a; }
+/* 直播间动作分级：软化后发(琥珀黄) / 别发(红，warn默认色即红) */
+.t-warn.sev-1 { border-color: var(--sev1-border); background: var(--sev1-bg); color: var(--sev1-text); }
 .t-warn .icon { width: 15px; height: 15px; flex-shrink: 0; }
 .t-soften-btn {
   margin-left: auto; flex-shrink: 0;
