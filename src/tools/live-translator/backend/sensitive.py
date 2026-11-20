@@ -4,10 +4,9 @@
 词表来源：用户提供的《敏感词库_最终版.txt》清洗版——LLM 译文为规范拼写，
 不存在人为混淆变体，已剔除下划线/点/横杠/leet 拼接形式，按自然形整理。
 
-分级以直播间后果为准（不是词的「脏度」）：
-  口头语（黄）：无碍，但直译可能被放大（我去→vcl 级）
-  慎用（橙）：播出去引玩家冲突/观感差（骂人、玩家口头缩写）
-  严禁（红）：平台违规/封直播间/法律风险（政治、色情暴力）
+分级只看一个标准——「这条能不能播」，等级名即动作：
+  软化后发（黄）：口头语，不是脏话但翻过去会变味，点软化按钮后即可发
+  别发（红）：骂人的话/政治/色情，直播间不能播，必须改写或删除
 
 匹配规则：NFD 去声调 + 小写折叠 + 词边界；带音符单词保音符精确匹配
 （buồi≠buổi、đụ≠du）；中文短词两侧须非 CJK，避免 'ngu' 命中 'nguyễn'。
@@ -17,14 +16,14 @@ import unicodedata
 
 # 中文：tier → 词（nature 由 tier 推导：口头语=口头禅，慎用=辱骂）
 ZH_TIERS = {
-    '口头语': ('我去', '靠', '卧槽', '尼玛', '我勒个去', '奶奶的', '我擦', '我靠'),
-    '慎用': ('他妈的', '妈的', '妈蛋', '我操', '我日', '日了', '兔崽子', '王八蛋',
+    '软化后发': ('我去', '靠', '卧槽', '尼玛', '我勒个去', '奶奶的', '我擦', '我靠'),
+    '别发': ('他妈的', '妈的', '妈蛋', '我操', '我日', '日了', '兔崽子', '王八蛋',
             '混蛋', '滚蛋', '滚', '傻逼', '煞笔', '二逼', '操蛋', '草泥马', '垃圾'),
 }
 
-# 越南语辱骂/口头缩写：直播间观感差、易引冲突 → 慎用
+# 越南语辱骂/口头缩写：直播间不能播 → 别发
 VI_TIERS = {
-    '慎用': ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm',
+    '别发': ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm',
             'địt', 'lồn', 'cặc', 'đéo', 'cứt', 'đĩ', 'điên', 'khốn', 'ngu', 'buồi', 'dái', 'đụ',
             'bố mày', 'mẹ mày', 'địt mẹ', 'con cặc', 'con đĩ', 'thằng ngu', 'thằng điên',
             'con điên', 'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật',
@@ -34,13 +33,13 @@ VI_TIERS = {
 }
 
 # 色情暴力：平台审核直接打击 → 严禁
-SEXUAL_TIER, SEXUAL_NATURE = '严禁', '色情'
+SEXUAL_TIER, SEXUAL_NATURE = '别发', '色情'
 VI_SEXUAL = (
     'hiếp dâm', 'gái gọi', 'gái đi đêm', 'thủ dâm', 'sex', 'rape', 'penis',
 )
 
 # 政治敏感：越南直播语境最高危（封禁+法律风险）→ 严禁
-POLITICAL_TIER, POLITICAL_NATURE = '严禁', '政治'
+POLITICAL_TIER, POLITICAL_NATURE = '别发', '政治'
 VI_POLITICAL = (
     'Nguyễn Phú Trọng', 'Võ Văn Thưởng', 'Phạm Minh Chính', 'Vương Đình Huệ',
     'Trương Thị Mai', 'Trần Cẩm Tú', 'Phan Văn Giang', 'Tô Lâm', 'Nguyễn Văn Nên',
@@ -60,7 +59,7 @@ VI_POLITICAL = (
     'Bác Hồ', 'Việt Cộng', 'Việt Nam Cộng Hòa', 'tổng bí thư',
 )
 
-TIER_RANK = {'口头语': 1, '慎用': 2, '严禁': 3}
+TIER_RANK = {'软化后发': 1, '别发': 2}
 
 _CJK = re.compile(r'[一-鿿]')
 
@@ -85,7 +84,7 @@ def _build():
     """表项：(word, needle, tier, nature, lang, mode, strict)。"""
     table = []
     for tier, words in ZH_TIERS.items():
-        nature = '口头禅' if tier == '口头语' else '辱骂'
+        nature = '口头禅' if tier == '软化后发' else '辱骂'
         for word in words:
             strict = len(_norm(word)) <= 2   # 短词需词边界防误报
             table.append((word, _norm(word), tier, nature, 'zh', 'fold', strict))

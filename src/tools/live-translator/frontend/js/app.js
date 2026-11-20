@@ -582,14 +582,18 @@
     if (!warnLines.length && d.profanity) warnLines.push('模型判定译文含粗俗/敏感表达');
     $('t-warn-text').textContent = warnLines.join('；');
     var worst = 1;
+    var canSoften = false, hardBlock = false;
     (d.sensitive || []).forEach(function (m) {
-      if (m.tier === '慎用') worst = Math.max(worst, 2);
-      if (m.tier === '严禁') worst = 3;
+      if (m.tier === '别发') worst = 2;
+      if (m.nature === '口头禅' || m.nature === '辱骂') canSoften = true;
+      if (m.nature === '政治' || m.nature === '色情') hardBlock = true;
     });
-    var sevNames = { 1: '口头语', 2: '慎用', 3: '严禁' };
+    if (d.profanity) canSoften = true;
+    if (hardBlock) warnLines.push('政治/色情内容软化无效，请删除或整句重写');
+    var sevNames = { 1: '软化后发', 2: '别发' };
     $('t-warn-text').textContent = (warnLines.length ? '⚠ ' + sevNames[worst] + '：' : '') + warnLines.join('；');
     $('t-warn').className = 't-warn sev-' + worst + (warnLines.length ? '' : ' hidden');
-    $('btn-soften').classList.toggle('hidden', !warnLines.length);
+    $('btn-soften').classList.toggle('hidden', !warnLines.length || !canSoften);
     if (d.terms && d.terms.length) {
       $('t-terms-list').innerHTML = d.terms.map(function (t) {
         return '<span class="term-chip">' + esc(t.src) + '<b>⇄</b>' + esc(t.dst) + '</span>';
@@ -659,10 +663,9 @@
     $('c-warn-text').textContent = cLines.join('；');
     var cWorst = 1;
     (c.sensitive || []).forEach(function (m) {
-      if (m.tier === '慎用') cWorst = Math.max(cWorst, 2);
-      if (m.tier === '严禁') cWorst = 3;
+      if (m.tier === '别发') cWorst = 2;
     });
-    var cSevNames = { 1: '口头语', 2: '慎用', 3: '严禁' };
+    var cSevNames = { 1: '软化后发', 2: '别发' };
     $('c-warn-text').textContent = (cLines.length ? '⚠ ' + cSevNames[cWorst] + '：' : '') + cLines.join('；');
     $('c-warn').className = 't-warn sev-' + cWorst + (cLines.length ? '' : ' hidden');
     if (c.terms && c.terms.length) {
