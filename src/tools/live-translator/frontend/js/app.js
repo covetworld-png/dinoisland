@@ -400,6 +400,7 @@
     show('view-main');
     $('room-messages').innerHTML = '';
     $('t-input').value = '';                    // 防浏览器表单恢复带入旧内容
+    if (state.token) refreshMyTonesChips();     // 兜底：登录/恢复后进主界面必拉个人语气
     renderLangChips(state.room ? state.room.langs : null);
     renderToneChips();
     setResultState('empty');
@@ -1568,14 +1569,20 @@
     }).catch(function (e) { toast(e.message, true); });
   }
 
+  var myTonesRetry = 0;
   function refreshMyTonesChips() {
     api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
+      myTonesRetry = 0;
       toneKeys = d.tones.map(function (t) {
         tonesMap[t.key] = t.name;
         return t.key;
       });
       renderToneChips();
-    }).catch(function () {});
+    }).catch(function () {
+      if (!state.token) return;
+      myTonesRetry += 1;
+      if (myTonesRetry <= 5) setTimeout(refreshMyTonesChips, 2000);   // 失败静默重试
+    });
   }
 
   /* ---------- 新手演示模式：随时可进、非强制；引擎与步骤配置分离 ----------
@@ -1992,7 +1999,8 @@
     bind();
     toggleCommanderSelect();
     renderRoomLangChips();
-    loadTones();
+    // 语气栏单源：有身份走 /my-tones（默认+个人合并），无身份才退全局 /tones
+    if (state.token) refreshMyTonesChips(); else loadTones();
     boot();
   });
 })();
