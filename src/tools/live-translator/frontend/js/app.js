@@ -1270,7 +1270,7 @@
     { label: '[]', open: '[', close: ']' }
   ];
 
-  // 符号点选：剥掉已有包裹后重新包裹名称
+  // 符号点选：剥掉已有包裹后重新包裹名称；同步裹住已预译值并重新预译
   function applyWrapSymbol(open, close) {
     var name = $('char-name').value.trim();
     WRAP_SYMBOLS.forEach(function (s) {
@@ -1281,6 +1281,20 @@
       }
     });
     $('char-name').value = open ? open + name + close : name;
+    // 译文框里还是自动预译值时，同步剥旧裹新；随后重新预译拿模型含括号版本
+    var cur = $('char-trans').value.trim();
+    if (cur && cur === lastAutoTrans) {
+      WRAP_SYMBOLS.forEach(function (s) {
+        if (s.open && cur.length > s.open.length + s.close.length &&
+            cur.charAt(0) === s.open &&
+            cur.charAt(cur.length - 1) === s.close) {
+          cur = cur.slice(s.open.length, cur.length - s.close.length);
+        }
+      });
+      $('char-trans').value = open ? open + cur + close : cur;
+      lastAutoTrans = $('char-trans').value;
+    }
+    $('char-name').dispatchEvent(new Event('input'));   // 编程式改值需手动唤起预译
   }
 
   function openCharForm(p, kind) {
