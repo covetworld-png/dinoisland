@@ -928,7 +928,7 @@
             return esc(u.nickname) + '（' + u.msg_count + '条·最近' + esc(u.last_active).slice(11, 16) + '）';
           }).join('、');
           div.innerHTML = '<div><div>' + esc(r.name) + '</div>' +
-            '<div class="room-users">参与者：' + (usersLine || '暂无') + '</div></div>' +
+            '<div class="room-users">创建者：' + esc(r.creator || '未知') + ' · 参与者：' + (usersLine || '暂无') + '</div></div>' +
             '<div class="room-item-ops"><span class="muted">' + esc(r.created_at) + ' · ' + r.message_count + ' 条记录</span>' +
             '<button class="chip ar-enter" type="button">进入房间</button></div>';
           div.querySelector('.ar-enter').addEventListener('click', function (e) {

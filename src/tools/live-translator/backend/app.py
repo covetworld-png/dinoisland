@@ -552,6 +552,8 @@ def admin_rooms():
         result.append({
             'id': r['id'], 'name': r['name'], 'created_at': r['created_at'],
             'message_count': r['message_count'],
+            # creator_id 为 NULL = 管理员伪用户创建（id=0 or None 落库）
+            'creator': r['creator_nickname'] or '管理员',
             'users': [{'nickname': u['user_nickname'], 'msg_count': u['msg_count'],
                        'last_active': u['last_active']} for u in users],
         })

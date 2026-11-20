@@ -305,7 +305,8 @@ def get_room(rid):
 
 def list_rooms(limit=200):
     return q(
-        'SELECT r.*, (SELECT COUNT(*) FROM messages m WHERE m.room_id = r.id) AS message_count '
+        'SELECT r.*, (SELECT COUNT(*) FROM messages m WHERE m.room_id = r.id) AS message_count, '
+        '(SELECT u.nickname FROM users u WHERE u.id = r.creator_id) AS creator_nickname '
         'FROM rooms r ORDER BY r.created_at DESC LIMIT ?', (limit,))
 
 
