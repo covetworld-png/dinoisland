@@ -409,8 +409,7 @@ PRESET_KINDS = ('name', 'guild', 'server', 'prefix', 'cmd')   # 人名/军团名
 PRESET_DEFAULTS = [
     ('cmd', '/ann'),
     ('cmd', '/bcall'),
-    ('cmd', '/pf'),
-    ('cmd', '/skin'),
+    # /pf /skin 不再预置：PF/Skin 属角色创建信息，由人名浮层绑定管理
 ]
 
 
