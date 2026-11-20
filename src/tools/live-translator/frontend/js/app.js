@@ -52,14 +52,19 @@
     return '对比译文';
   }
 
+  var tonesRetry = 0;
   function loadTones() {
     return api('api/tones').then(function (d) {
+      tonesRetry = 0;
       toneKeys = d.tones.map(function (t) {
         tonesMap[t.key] = t.name;
         return t.key;
       });
       renderToneChips();
-    }).catch(function () {});
+    }).catch(function () {
+      tonesRetry += 1;
+      if (tonesRetry <= 5) setTimeout(loadTones, 2000);   // 失败静默重试，最多 5 次
+    });
   }
 
   /* ---------- 芯片式选择（语言/语气，点按即选） ---------- */
