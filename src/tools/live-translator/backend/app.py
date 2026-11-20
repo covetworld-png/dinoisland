@@ -599,7 +599,7 @@ def admin_room_messages(rid):
 # ---------- 房间 ----------
 
 def _msg_payload(r):
-    return {
+    payload = {
         'id': r['id'],
         'user_nickname': r['user_nickname'],
         'source_text': r['source_text'],
@@ -610,6 +610,14 @@ def _msg_payload(r):
         'profanity': bool(r['profanity']) if 'profanity' in r.keys() else False,
         'created_at': r['created_at'],
     }
+    if 'sensitive' in r.keys() and r['sensitive']:
+        try:
+            payload['sensitive'] = json.loads(r['sensitive'])
+        except ValueError:
+            payload['sensitive'] = []
+    else:
+        payload['sensitive'] = []
+    return payload
 
 
 @app.route('/api/rooms/lookup')
@@ -694,7 +702,10 @@ def room_add_message(rid):
     if room['langs'] and target_lang != 'zh' and target_lang not in room['langs'].split(','):
         return err('该房间未开启此语言的翻译')
     mid = models.add_message(rid, user['id'], user['nickname'], source_text,
-                             tone, target_lang, result_text, back_text, profanity)
+                             tone, target_lang, result_text, back_text, profanity,
+                             sensitive=json.dumps(
+                                 sensitive.scan_pair(source_text, result_text),
+                                 ensure_ascii=False))
     # 名称译文学习：原文整句命中预设名时按语言记译文；有更新则随响应下发新预设
     learned = models.learn_name_translation(rid, source_text, target_lang, result_text)
     row = q_one_message(mid)

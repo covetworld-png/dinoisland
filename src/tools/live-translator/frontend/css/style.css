@@ -495,3 +495,6 @@ textarea { resize: vertical; font-family: inherit; }
 #demo-card-foot button:disabled { opacity: .4; cursor: default; }
 #demo-next { background: var(--accent-soft) !important; border-color: var(--accent) !important; font-weight: 700; }
 #demo-progress { margin-left: auto; font-size: 11px; color: var(--muted); }
+/* 共享记录分级标签：软化后发(黄) / 别发(红) */
+.sev-tag { color: #d4b96a; border-color: rgba(212, 185, 106, .5); }
+.sev-tag.hot { color: #ef6a6a; border-color: rgba(220, 60, 60, .6); background: rgba(220, 60, 60, .1); font-weight: 700; }

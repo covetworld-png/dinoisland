@@ -21,25 +21,25 @@ ZH_TIERS = {
             '混蛋', '滚蛋', '滚', '傻逼', '煞笔', '二逼', '操蛋', '草泥马', '垃圾'),
 }
 
-# 越南语辱骂/口头缩写：直播间不能播 → 别发
+# 越南语：口头缩写=粗话（软化后发），直接辱骂=脏话（别发）
 VI_TIERS = {
-    '别发': ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm',
-            'địt', 'lồn', 'cặc', 'đéo', 'cứt', 'đĩ', 'điên', 'khốn', 'ngu', 'buồi', 'dái', 'đụ',
-            'bố mày', 'mẹ mày', 'địt mẹ', 'con cặc', 'con đĩ', 'thằng ngu', 'thằng điên',
-            'con điên', 'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật',
-            'vô dụng', 'vãi lồn', 'vãi cả lồn', 'cái lồn', 'cái đéo', 'vậy cl',
-            'óc chó', 'chó đẻ',
-            'fuck', 'shit', 'bitch', 'cunt', 'slut', 'damn', 'dick'),
+    '软化后发': ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm'),
+    '别发': ('địt', 'lồn', 'cặc', 'đéo', 'cứt', 'đĩ', 'điên', 'khốn', 'ngu', 'buồi', 'dái', 'đụ',
+             'bố mày', 'mẹ mày', 'địt mẹ', 'con cặc', 'con đĩ', 'thằng ngu', 'thằng điên',
+             'con điên', 'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật',
+             'vô dụng', 'vãi lồn', 'vãi cả lồn', 'cái lồn', 'cái đéo', 'vậy cl',
+             'óc chó', 'chó đẻ',
+             'fuck', 'shit', 'bitch', 'cunt', 'slut', 'damn', 'dick'),
 }
 
 # 色情暴力：平台审核直接打击 → 严禁
-SEXUAL_TIER, SEXUAL_NATURE = '别发', '色情'
+SEXUAL_TIER, SEXUAL_NATURE = '别发', '敏感词'
 VI_SEXUAL = (
     'hiếp dâm', 'gái gọi', 'gái đi đêm', 'thủ dâm', 'sex', 'rape', 'penis',
 )
 
 # 政治敏感：越南直播语境最高危（封禁+法律风险）→ 严禁
-POLITICAL_TIER, POLITICAL_NATURE = '别发', '政治'
+POLITICAL_TIER, POLITICAL_NATURE = '别发', '敏感词'
 VI_POLITICAL = (
     'Nguyễn Phú Trọng', 'Võ Văn Thưởng', 'Phạm Minh Chính', 'Vương Đình Huệ',
     'Trương Thị Mai', 'Trần Cẩm Tú', 'Phan Văn Giang', 'Tô Lâm', 'Nguyễn Văn Nên',
@@ -84,19 +84,20 @@ def _build():
     """表项：(word, needle, tier, nature, lang, mode, strict)。"""
     table = []
     for tier, words in ZH_TIERS.items():
-        nature = '口头禅' if tier == '软化后发' else '辱骂'
+        nature = '粗话' if tier == '软化后发' else '脏话'
         for word in words:
             strict = len(_norm(word)) <= 2   # 短词需词边界防误报
             table.append((word, _norm(word), tier, nature, 'zh', 'fold', strict))
     for tier, words in VI_TIERS.items():
+        nature = '粗话' if tier == '软化后发' else '脏话'
         for word in words:
             if ' ' in word:
-                table.append((word, _norm(word), tier, '辱骂', 'vi', 'fold', False))
+                table.append((word, _norm(word), tier, nature, 'vi', 'fold', False))
             elif _has_diacritic(word):
                 # 带音符单词：音符区分语义（buồi≠buổi、đụ≠du），必须保音符精确匹配
-                table.append((word, word, tier, '辱骂', 'vi', 'exact', False))
+                table.append((word, word, tier, nature, 'vi', 'exact', False))
             else:
-                table.append((word, _norm(word), tier, '辱骂', 'vi', 'fold', False))
+                table.append((word, _norm(word), tier, nature, 'vi', 'fold', False))
     for word in VI_SEXUAL:
         table.append((word, _norm(word), SEXUAL_TIER, SEXUAL_NATURE, 'vi', 'fold', False))
     for word in VI_POLITICAL:

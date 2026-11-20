@@ -455,11 +455,20 @@
     var div = document.createElement('div');
     div.className = 'msg' + (own ? ' own' : '') + (m.target_lang === 'zh' ? ' m-zh' : '');
     div.dataset.mid = m.id;
+    // 分级警示标签（按 tier·nature 去重，别发红色）
+    var sevTags = [];
+    (m.sensitive || []).forEach(function (s) {
+      var tag = s.tier + '·' + s.nature;
+      if (sevTags.indexOf(tag) < 0) sevTags.push(tag);
+    });
     div.innerHTML =
       '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
       '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
-      (m.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
+      sevTags.map(function (tag) {
+        return '<span class="msg-tag sev-tag' + (tag.indexOf('别发') === 0 ? ' hot' : '') + '">' + esc(tag) + '</span>';
+      }).join('') +
+      (m.profanity && !sevTags.length ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
       (m.target_lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +

@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS messages (
     result_text  TEXT NOT NULL,
     back_text    TEXT,
     profanity    INTEGER NOT NULL DEFAULT 0,
+    sensitive    TEXT NOT NULL DEFAULT '',
     created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE TABLE IF NOT EXISTS tones (
@@ -129,6 +130,8 @@ def init_db():
         conn.execute('ALTER TABLE messages ADD COLUMN back_text TEXT')
     if 'profanity' not in cols:
         conn.execute('ALTER TABLE messages ADD COLUMN profanity INTEGER NOT NULL DEFAULT 0')
+    if 'sensitive' not in cols:
+        conn.execute("ALTER TABLE messages ADD COLUMN sensitive TEXT NOT NULL DEFAULT ''")
     # 存量库迁移：role CHECK 扩展 mentor + 修复 rename 遗留的 users_old 悬空外键
     ucols = [r['name'] for r in conn.execute('PRAGMA table_info(users)')]
     if 'tones' not in ucols:
@@ -325,12 +328,12 @@ def list_room_users(rid):
 # ---------- messages ----------
 
 def add_message(room_id, user_id, user_nickname, source_text, tone, target_lang,
-                result_text, back_text=None, profanity=0):
+                result_text, back_text=None, profanity=0, sensitive=''):
     return execute(
         'INSERT INTO messages(room_id, user_id, user_nickname, source_text, tone, target_lang, '
-        'result_text, back_text, profanity) VALUES(?,?,?,?,?,?,?,?,?)',
+        'result_text, back_text, profanity, sensitive) VALUES(?,?,?,?,?,?,?,?,?,?)',
         (room_id, user_id, user_nickname, source_text, tone, target_lang,
-         result_text, back_text, 1 if profanity else 0))
+         result_text, back_text, 1 if profanity else 0, sensitive or ''))
 
 
 def list_messages_since(room_id, since=None, limit=500):
