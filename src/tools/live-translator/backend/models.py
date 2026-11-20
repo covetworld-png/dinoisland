@@ -90,6 +90,24 @@ CREATE TABLE IF NOT EXISTS room_presets (
     created_by TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+-- 复制留痕审计：用户点「复制译文」未走房间发送的译文，90 天自动清理
+CREATE TABLE IF NOT EXISTS translate_logs (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL,
+    user_nickname TEXT NOT NULL DEFAULT '',
+    room_id       INTEGER,
+    source_text   TEXT NOT NULL DEFAULT '',
+    result_text   TEXT NOT NULL DEFAULT '',
+    back_text     TEXT NOT NULL DEFAULT '',
+    profanity     INTEGER NOT NULL DEFAULT 0,
+    sensitive     TEXT NOT NULL DEFAULT '',
+    tone          TEXT NOT NULL DEFAULT '',
+    target_lang   TEXT NOT NULL DEFAULT '',
+    engine        TEXT NOT NULL DEFAULT '',
+    col           TEXT NOT NULL DEFAULT 'main',
+    created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_tlogs_time ON translate_logs(created_at);
 CREATE INDEX IF NOT EXISTS idx_presets_room ON room_presets(room_id);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
@@ -351,6 +369,42 @@ def list_messages_since(room_id, since=None, limit=500):
 def list_room_messages(rid, limit=500):
     return q('SELECT * FROM messages WHERE room_id = ? ORDER BY created_at ASC, id ASC LIMIT ?',
              (rid, limit))
+
+
+# ---------- translate_logs（复制留痕审计，90 天自动清理） ----------
+
+LOG_RETENTION_DAYS = 90
+
+
+def add_translate_log(user_id, user_nickname, room_id, source_text, result_text,
+                      back_text='', profanity=0, sensitive='', tone='',
+                      target_lang='', engine='', col='main'):
+    execute(
+        'INSERT INTO translate_logs(user_id, user_nickname, room_id, source_text, '
+        'result_text, back_text, profanity, sensitive, tone, target_lang, engine, col) '
+        'VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        (user_id, user_nickname, room_id, source_text, result_text, back_text,
+         1 if profanity else 0, sensitive, tone, target_lang, engine, col))
+    # 保留期清理：写入时顺带删过期，表量小开销可忽略
+    execute('DELETE FROM translate_logs WHERE created_at < '
+            "datetime('now','localtime','-%d days')" % LOG_RETENTION_DAYS)
+
+
+def list_translate_logs(user=None, sensitive_only=False, profanity_only=False,
+                        limit=200, offset=0):
+    where, args = ['1=1'], []
+    if user:
+        where.append('user_nickname LIKE ?')
+        args.append('%' + user + '%')
+    if sensitive_only:
+        where.append("sensitive != '' AND sensitive != '[]'")
+    if profanity_only:
+        where.append('profanity = 1')
+    cond = ' AND '.join(where)
+    total = q('SELECT COUNT(*) AS c FROM translate_logs WHERE ' + cond, tuple(args), one=True)['c']
+    rows = q('SELECT * FROM translate_logs WHERE ' + cond +
+             ' ORDER BY id DESC LIMIT ? OFFSET ?', tuple(args) + (limit, offset))
+    return {'rows': rows, 'total': total}
 
 
 # ---------- presence（在线状态，复用轮询做心跳） ----------

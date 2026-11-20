@@ -510,3 +510,7 @@ textarea { resize: vertical; font-family: inherit; }
 /* 共享记录分级标签：软化后发(黄) / 别发(红) */
 .sev-tag { color: #d4b96a; border-color: rgba(212, 185, 106, .5); }
 .sev-tag.hot { color: #ef6a6a; border-color: rgba(220, 60, 60, .6); background: rgba(220, 60, 60, .1); font-weight: 700; }
+
+/* 复制留痕审计筛选条 */
+.logs-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.logs-bar input[type="text"], .logs-bar input:not([type]) { flex: 1; min-width: 120px; }

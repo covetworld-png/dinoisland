@@ -555,6 +555,52 @@ def tone_ai_desc():
     return ok(desc=desc)
 
 
+# ---------- 复制留痕（审计：复制但未发送的译文） ----------
+
+@app.route('/api/translate-log', methods=['POST'])
+def translate_log():
+    """用户点「复制译文」时静默上报：记录被取走但未发到房间的译文。"""
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    data = request.json or {}
+    result_text = (data.get('result_text') or '').strip()
+    if not result_text or len(result_text) > 2000:
+        return err('无效的译文')
+    sensitive = data.get('sensitive')
+    if not isinstance(sensitive, list):
+        sensitive = []
+    models.add_translate_log(
+        user_id=user['id'], user_nickname=user['nickname'],
+        room_id=data.get('room_id'),
+        source_text=(data.get('source_text') or '')[:1000],
+        result_text=result_text,
+        back_text=(data.get('back_text') or '')[:1000],
+        profanity=1 if data.get('profanity') else 0,
+        sensitive=json.dumps(sensitive, ensure_ascii=False)[:4000],
+        tone=data.get('tone') or '', target_lang=data.get('target_lang') or '',
+        engine=data.get('engine') or '', col=data.get('col') or 'main')
+    return ok()
+
+
+@app.route('/api/admin/translate-logs')
+def admin_translate_logs():
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    try:
+        limit = min(int(request.args.get('limit') or 200), 500)
+        offset = max(int(request.args.get('offset') or 0), 0)
+    except ValueError:
+        return err('分页参数无效')
+    data = models.list_translate_logs(
+        user=(request.args.get('user') or '').strip() or None,
+        sensitive_only=request.args.get('sensitive_only') == '1',
+        profanity_only=request.args.get('profanity_only') == '1',
+        limit=limit, offset=offset)
+    return ok(logs=[_log_payload(r) for r in data['rows']], total=data['total'])
+
+
 # ---------- 管理员 ----------
 
 @app.route('/api/admin/login', methods=['POST'])
@@ -597,6 +643,28 @@ def admin_room_messages(rid):
 
 
 # ---------- 房间 ----------
+
+def _log_payload(r):
+    payload = {
+        'id': r['id'],
+        'user_nickname': r['user_nickname'],
+        'room_id': r['room_id'],
+        'source_text': r['source_text'],
+        'result_text': r['result_text'],
+        'back_text': r['back_text'] if 'back_text' in r.keys() else '',
+        'profanity': bool(r['profanity']),
+        'tone': r['tone'], 'target_lang': r['target_lang'],
+        'engine': r['engine'], 'col': r['col'],
+        'created_at': r['created_at'],
+        'sensitive': [],
+    }
+    if r['sensitive']:
+        try:
+            payload['sensitive'] = json.loads(r['sensitive'])
+        except ValueError:
+            payload['sensitive'] = []
+    return payload
+
 
 def _msg_payload(r):
     payload = {

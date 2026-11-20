@@ -6,7 +6,7 @@
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=20261121m">
+<link rel="stylesheet" href="css/style.css?v=20261121n">
 </head>
 <body>
 
@@ -213,6 +213,7 @@
         <button class="tab active" data-tab="rooms">房间记录</button>
         <button class="tab" data-tab="apps">申请收件箱 <span id="admin-app-badge" class="badge hidden">0</span></button>
         <button class="tab" data-tab="tones">语气预设</button>
+        <button class="tab" data-tab="logs">复制留痕</button>
       </div>
       <div id="admin-tab-rooms" class="admin-tab-page">
         <div id="admin-rooms"></div>
@@ -220,6 +221,15 @@
       </div>
       <div id="admin-tab-apps" class="admin-tab-page hidden"><div id="admin-apps"></div></div>
       <div id="admin-tab-tones" class="admin-tab-page hidden"><div id="admin-tones"></div></div>
+      <div id="admin-tab-logs" class="admin-tab-page hidden">
+        <div class="logs-bar">
+          <input id="alog-user" maxlength="20" placeholder="按昵称筛选">
+          <label class="muted small-text"><input type="checkbox" id="alog-sensitive"> 只看敏感</label>
+          <button class="chip" id="alog-refresh" type="button">刷新</button>
+          <span class="muted small-text" id="alog-count"></span>
+        </div>
+        <div id="admin-logs" class="msg-list"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -275,6 +285,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261121m"></script>
+<script src="js/app.js?v=20261121n"></script>
 </body>
 </html>
