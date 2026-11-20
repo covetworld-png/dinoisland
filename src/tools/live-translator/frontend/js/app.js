@@ -1240,6 +1240,27 @@
 
   var charEditingId = null;
   var charFormKind = 'name';
+  var charPreviewTimer = null, lastAutoTrans = '';
+
+  // 浮层内预翻译：名称停顿后自动译出填入译文框（不覆盖手动填写），保存前可确认可改
+  function scheduleCharPreview() {
+    clearTimeout(charPreviewTimer);
+    charPreviewTimer = setTimeout(function () {
+      var name = $('char-name').value.trim();
+      if (!name || name.length < 2 || !state.room) return;
+      var cur = $('char-trans').value.trim();
+      if (cur && cur !== lastAutoTrans) return;   // 手填内容不覆盖
+      api('api/translate', {
+        method: 'POST',
+        body: { token: state.token, text: name, target_lang: state.lang,
+                tone: state.tone, direction: state.dir }
+      }).then(function (d) {
+        if (!d || !d.result) return;
+        lastAutoTrans = d.result;
+        $('char-trans').value = d.result;
+      }).catch(function () {});
+    }, 800);
+  }
   var WRAP_SYMBOLS = [
     { label: '无', open: '', close: '' },
     { label: '【】', open: '【', close: '】' },
@@ -1274,6 +1295,8 @@
       (LANG_NAMES[state.lang] || state.lang) + '）';
     $('char-trans').value = (p && p.meta && p.meta.translations)
       ? (p.meta.translations[state.lang] || '') : '';
+    lastAutoTrans = $('char-trans').value.trim();   // 预填/手填内容不被自动翻译覆盖
+    if (!p) scheduleCharPreview();                   // 新建即自动预译
     var others = [];
     if (p && p.meta && p.meta.translations) {
       Object.keys(p.meta.translations).forEach(function (l) {
@@ -1717,6 +1740,8 @@
     $('btn-preset-add-guild').addEventListener('click', function () { openCharForm(null, 'guild'); });
     $('btn-preset-add-server').addEventListener('click', function () { openCharForm(null, 'server'); });
     $('btn-preset-add-prefix').addEventListener('click', function () { openCharForm(null, 'prefix'); });
+    // 角色浮层：名称输入停顿自动预翻译，保存前可预览可改
+    $('char-name').addEventListener('input', scheduleCharPreview);
     $('btn-char-save').addEventListener('click', saveChar);
     // 符号点选包裹
     Array.prototype.forEach.call(document.querySelectorAll('#char-symbols .chip'), function (btn) {
