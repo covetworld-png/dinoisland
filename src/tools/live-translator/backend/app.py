@@ -344,6 +344,11 @@ def room_add_preset(rid):
         return err('kind 必须为 name/guild/server/prefix/cmd')
     if not (1 <= len(value) <= 100):
         return err('内容长度需 1-100 字')
+    # 创建时敏感词检测：命中即拒绝并告知明细
+    hits = sensitive.scan(value, loose_zh=True)
+    if hits:
+        detail = '、'.join(f'「{h["word"]}」（{h["category"]}）' for h in hits[:5])
+        return err(f'名称含敏感内容：{detail}，请更换', 422)
     meta_raw = data.get('meta') or {}
     if not isinstance(meta_raw, dict):
         return err('meta 格式无效')
@@ -352,7 +357,14 @@ def room_add_preset(rid):
         return err(meta_err)
     pid = models.add_preset(rid, kind, value, user['nickname'],
                             json.dumps(clean, ensure_ascii=False))
-    return ok(id=pid)
+    # 创建时预翻译：非指令类按当前目标语言先译一版，免「先发一次才认识」
+    target_lang = data.get('target_lang') or ''
+    if kind != 'cmd' and target_lang in translate.LANGS:
+        pre, _ = translate.translate(value, target_lang, 'friendly')
+        if pre and pre.get('result'):
+            clean.setdefault('translations', {})[target_lang] = pre['result']
+            models.update_preset(pid, meta=json.dumps(clean, ensure_ascii=False))
+    return ok(id=pid, meta=clean)
 
 
 @app.route('/api/rooms/<int:rid>/presets/<int:pid>', methods=['PUT'])
@@ -368,6 +380,12 @@ def room_update_preset(rid, pid):
     value = (data.get('value') or '').strip() or None
     if value is not None and not (1 <= len(value) <= 100):
         return err('内容长度需 1-100 字')
+    if value is not None:
+        hits = sensitive.scan(value, loose_zh=True)
+        if hits:
+            detail = '、'.join(f'「{h["word"]}」（{h["category"]}）' for h in hits[:5])
+            return err(f'名称含敏感内容：{detail}，请更换', 422)
+    old_value = p['value']
     meta_json = None
     if 'meta' in data:
         meta_raw = data.get('meta') or {}
@@ -378,7 +396,16 @@ def room_update_preset(rid, pid):
             return err(meta_err)
         meta_json = json.dumps(clean, ensure_ascii=False)
     models.update_preset(pid, value, meta_json)
-    return ok(message='已保存')
+    # 改名后预翻译当前目标语言（原译文不适用于新名）
+    if value is not None and value != old_value and p['kind'] != 'cmd':
+        target_lang = data.get('target_lang') or ''
+        if target_lang in translate.LANGS:
+            pre, _ = translate.translate(value, target_lang, 'friendly')
+            if pre and pre.get('result'):
+                meta = models.get_preset(pid)['meta']
+                meta.setdefault('translations', {})[target_lang] = pre['result']
+                models.update_preset(pid, meta=json.dumps(meta, ensure_ascii=False))
+    return ok(message='已保存', meta=models.get_preset(pid)['meta'])
 
 
 @app.route('/api/rooms/<int:rid>/presets/<int:pid>', methods=['DELETE'])

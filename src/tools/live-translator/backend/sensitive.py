@@ -92,11 +92,12 @@ def _build():
 _TABLE = _build()
 
 
-def scan(text):
+def scan(text, loose_zh=False):
     """扫描文本，返回命中列表 [{'word', 'hit', 'category'}]，长词优先、重叠抑制。
 
     fold 模式：去声调折叠匹配（短语/缩写/专名/中文）；exact 模式：保音符大小写不敏感。
     词边界：vi/英文两侧须非拉丁字母；中文短词两侧须非 CJK。
+    loose_zh=True（预设名场景）：中文词不做边界限制，名称常为连续汉字。
     """
     if not text:
         return []
@@ -126,7 +127,8 @@ def scan(text):
             prev = spaced[i - 1] if i > 0 else ''
             nxt = spaced[i + nl] if i + nl < len(spaced) else ''
             if lang == 'zh':
-                if strict and (_CJK.match(prev or ' ') or _CJK.match(nxt or ' ')):
+                if strict and not loose_zh and \
+                        (_CJK.match(prev or ' ') or _CJK.match(nxt or ' ')):
                     continue
             else:
                 if (prev and ('a' <= prev <= 'z')) or (nxt and ('a' <= nxt <= 'z')):

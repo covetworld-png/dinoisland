@@ -1310,13 +1310,17 @@
     if (editing) {
       api('api/rooms/' + state.room.room_id + '/presets/' + editing.id, {
         method: 'PUT',
-        body: { token: state.token, value: value, meta: meta }
-      }).then(done).catch(function (e) { toast(e.message, true); });
+        body: { token: state.token, value: value, meta: meta, target_lang: state.lang }
+      }).then(function (r) {
+        if (r && r.meta) meta = r.meta;
+        done();
+      }).catch(function (e) { toast(e.message, true); });
     } else {
       api('api/rooms/' + state.room.room_id + '/presets', {
         method: 'POST',
-        body: { token: state.token, kind: charFormKind, value: value, meta: meta }
+        body: { token: state.token, kind: charFormKind, value: value, meta: meta, target_lang: state.lang }
       }).then(function (r) {
+        if (r && r.meta) meta = r.meta;
         roomPresets.push({ id: r.id, kind: charFormKind, value: value, meta: meta });
         $('overlay-char').classList.add('hidden');
         renderPresets();
