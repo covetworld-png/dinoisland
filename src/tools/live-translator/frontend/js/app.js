@@ -32,7 +32,7 @@
     lastProfanity: false,
     lastTerms: [],
     lang: 'vi',
-    tone: 'plain',
+    tone: '',   // 空=跟随语气栏第一项（管理员可在管理面板置顶「普通」）
     dir: 'from_zh',
     engine: 'deepseek',   // 左栏主引擎：deepseek | qwen
     cmp: 'off',           // 对比：off | other 双模型 | polish 双语润色
@@ -1486,7 +1486,7 @@
         body: { token: state.token, tones: tones }
       });
     }).then(function () {
-      if (state.tone === t.key) state.tone = 'plain';
+      if (state.tone === t.key) state.tone = '';
       toast('已删除：' + t.name);
       openMyTones();
       refreshMyTonesChips();

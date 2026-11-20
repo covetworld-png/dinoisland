@@ -656,7 +656,7 @@ def room_add_message(rid):
     result_text = (data.get('result_text') or '').strip()
     back_text = (data.get('back_text') or '').strip() or None
     profanity = 1 if data.get('profanity') else 0
-    tone = data.get('tone') or 'plain'
+    tone = data.get('tone') or 'friendly'
     target_lang = data.get('target_lang') or ''
     if not source_text or not result_text:
         return err('内容不能为空')
@@ -691,7 +691,7 @@ def do_translate():
     data = request.json or {}
     text = (data.get('text') or '').strip()
     target_lang = data.get('target_lang') or ''
-    tone = data.get('tone') or 'plain'
+    tone = data.get('tone') or 'friendly'
     to_zh = data.get('direction') == 'to_zh'   # 外语→中文反向翻译
     engine = data.get('engine') or 'deepseek'
     if engine not in ('deepseek', 'qwen'):
