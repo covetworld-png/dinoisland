@@ -202,6 +202,9 @@ textarea { resize: vertical; font-family: inherit; }
   background: rgba(180, 140, 232, .16); border-color: #b48ce8; color: var(--text); font-weight: 700;
 }
 .t-result.dir-to-zh { border-color: #b48ce8; }
+/* 外→中：输入框同样紫色标识，与译文框方向色一致 */
+#t-input.dir-to-zh { border-color: #b48ce8; }
+#t-input.dir-to-zh:focus { border-color: #b48ce8; box-shadow: 0 0 0 2px rgba(180, 140, 232, .18); }
 .t-back.dir-to-zh { border-left-color: #b48ce8; }
 .t-back.dir-to-zh .t-back-label { background: rgba(180, 140, 232, .16); color: #b48ce8; }
 .t-back {

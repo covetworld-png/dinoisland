@@ -543,6 +543,7 @@
     $('t-back').classList.toggle('dir-to-zh', toZh);
     $('c-result').classList.toggle('dir-to-zh', toZh);
     $('c-back').classList.toggle('dir-to-zh', toZh);
+    $('t-input').classList.toggle('dir-to-zh', toZh);   // 输入框方向色标
     $('t-input').setAttribute('placeholder', toZh
       ? '输入外语（如越南语），停顿翻译成中文'
       : '输入中文，停顿实时预览；回车 = 复制 + 存入房间');
