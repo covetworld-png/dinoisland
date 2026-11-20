@@ -134,7 +134,7 @@ def _term_pairs(hits, target_lang, to_zh):
 
 
 def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
-              soften=False):
+              soften=False, soften_extra=''):
     """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设；to_zh=外语译中文。"""
     built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
     if built is None:
@@ -147,7 +147,7 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
                    '只把这些词替换为更委婉、意思相近的说法（例如 ngu→chưa quen、'
                    'phế vật→chơi chưa tốt、đồ ngu→bạn mới chơi）；'
                    '句子其余部分（事实、语气、情绪、其他用词）保持原样，'
-                   '不要添加安慰或缓和语句，不要改变句子原意。\n')
+                   '不要添加安慰或缓和语句，不要改变句子原意。' + soften_extra + '\n')
 
     # 输出预算随输入长度放大：译文+回译，避免长文本时译文被截短
     max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
@@ -242,7 +242,7 @@ def ai_tone_desc(keyword):
 
 
 def qwen_translate(text, target_lang, tone, tones=None, to_zh=False, timeout=45,
-                   soften=False):
+                   soften=False, soften_extra=''):
     """千问 MT 引擎：不支持 system 角色（合并进 user）；JSON 不合规时降级为裸译文。"""
     built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
     if built is None:
@@ -253,7 +253,7 @@ def qwen_translate(text, target_lang, tone, tones=None, to_zh=False, timeout=45,
                    '只把这些词替换为更委婉、意思相近的说法（例如 ngu→chưa quen、'
                    'phế vật→chơi chưa tốt、đồ ngu→bạn mới chơi）；'
                    '句子其余部分（事实、语气、情绪、其他用词）保持原样，'
-                   '不要添加安慰或缓和语句，不要改变句子原意。\n')
+                   '不要添加安慰或缓和语句，不要改变句子原意。' + soften_extra + '\n')
     max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
     content, error = _post_qwen(
         [{'role': 'user', 'content': system + '\n\n用户输入：\n' + text}],

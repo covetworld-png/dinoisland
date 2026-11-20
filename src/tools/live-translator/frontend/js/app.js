@@ -603,7 +603,7 @@
         : '原文含「' + m.word + '」(' + m.nature + ')，当前译文未带入，可发');
     });
     if (!resHits.length && !srcHits.length && d.profanity) warnLines.push('模型判定译文含粗俗/敏感表达');
-    var worst = 1;
+    var worst = resHits.length || d.profanity ? 1 : 0;   // 0 = 译文干净，仅原文参考
     var canSoften = false, hardBlock = false;
     resHits.forEach(function (m) {
       if (m.tier === '别发') worst = 2;
@@ -614,10 +614,11 @@
     });
     if (d.profanity && resHits.length) { worst = 2; canSoften = true; }
     if (hardBlock && resHits.length) warnLines.push('敏感词内容软化无效，请删除或整句重写');
-    var sevNames = { 1: '软化后发', 2: '别发' };
+    var sevNames = { 0: '可发', 1: '软化后发', 2: '别发' };
     $('t-warn-text').textContent = (warnLines.length ? sevNames[worst] + '：' : '') + warnLines.join('；');
     $('t-warn').className = 't-warn sev-' + worst + (warnLines.length ? '' : ' hidden');
-    $('btn-soften').classList.toggle('hidden', !warnLines.length || !canSoften);
+    // 译文已干净（仅原文参考）时不再提供软化：没有可软化的对象
+    $('btn-soften').classList.toggle('hidden', !warnLines.length || !canSoften || worst === 0);
     if (d.terms && d.terms.length) {
       $('t-terms-list').innerHTML = d.terms.map(function (t) {
         return '<span class="term-chip">' + esc(t.src) + '<b>⇄</b>' + esc(t.dst) + '</span>';
@@ -689,11 +690,11 @@
       cLines.push('原文「' + m.word + '」(' + m.nature + ')');
     });
     if (!cRes.length && !cSrc.length && c.profanity) cLines.push('模型判定译文含粗俗/敏感表达');
-    var cWorst = 1;
+    var cWorst = cRes.length || c.profanity ? 1 : 0;
     cRes.forEach(function (m) {
       if (m.tier === '别发') cWorst = 2;
     });
-    var cSevNames = { 1: '软化后发', 2: '别发' };
+    var cSevNames = { 0: '可发', 1: '软化后发', 2: '别发' };
     $('c-warn-text').textContent = (cLines.length ? cSevNames[cWorst] + '：' : '') + cLines.join('；');
     $('c-warn').className = 't-warn sev-' + cWorst + (cLines.length ? '' : ' hidden');
     if (c.terms && c.terms.length) {

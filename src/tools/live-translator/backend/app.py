@@ -778,6 +778,25 @@ def do_translate():
     if error:
         return err(error, 502)
 
+    # 软化迭代：译文仍有命中（别发优先，其次软化后发）时，点名残留词再译
+    # 软化统一走 DeepSeek：千问 MT 不执行软化指令（实测原样保留 phế vật）
+    if soften:
+        for _pass in range(2):
+            remain = [h for h in sensitive.scan(result['result'])
+                      if h['tier'] in ('别发', '软化后发')]
+            if not remain:
+                break
+            remain.sort(key=lambda h: 0 if h['tier'] == '别发' else 1)
+            extra = (' 注意：上一轮译文中仍含「' +
+                     '」「'.join(h['word'] for h in remain[:5]) +
+                     '」，这些词必须全部替换掉，不得保留。')
+            retried, error = translate.translate(
+                text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh,
+                soften=True, soften_extra=extra)
+            if error:
+                break   # 重译失败保留上一轮结果，不回退整次请求
+            result = retried
+
     # 敏感词表确定性扫描（原文+译文），与模型 profanity 判定互补
     result['sensitive'] = sensitive.scan_pair(text, result['result'])
 

@@ -252,6 +252,8 @@ textarea { resize: vertical; font-family: inherit; }
 }
 /* 直播间动作分级：软化后发(琥珀黄) / 别发(红，warn默认色即红) */
 .t-warn.sev-1 { border-color: var(--sev1-border); background: var(--sev1-bg); color: var(--sev1-text); }
+/* 译文干净、仅原文命中参考：绿色可发，非告警 */
+.t-warn.sev-0 { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .t-warn .icon { width: 15px; height: 15px; flex-shrink: 0; }
 .t-soften-btn {
   margin-left: auto; flex-shrink: 0;
