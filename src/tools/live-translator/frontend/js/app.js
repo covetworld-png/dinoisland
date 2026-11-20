@@ -709,8 +709,8 @@
       renderResult(text, d, '已换委婉说法');
     }).catch(function (e) {
       if (seq !== translateSeq) return;
-      $('t-status').textContent = '';
-      toast(e.message, true);
+      $('t-status').textContent = '软化重译失败：' + e.message;
+      setResultState('empty');
     });
   }
 
@@ -736,12 +736,21 @@
     }).catch(function (e) {
       if (seq !== translateSeq) return;  // 过期请求的错误不再处理
       if (e.message && e.message.indexOf('太频繁') >= 0) {
+        // 限流重试：间隔必须 ≥2.1s（限流窗口 2s），最多 3 次，避免无限 429 死循环
         clearTimeout(retryTimer);
-        retryTimer = setTimeout(function () { translateNow({ silent: true, force: true }); }, 1600);
-        $('t-status').textContent = '翻译排队中…';
+        var tried = (opts._retry || 0) + 1;
+        if (tried <= 3) {
+          retryTimer = setTimeout(function () {
+            translateNow({ silent: true, force: true, _retry: tried });
+          }, 2100);
+          $('t-status').textContent = '翻译排队中…';
+        } else {
+          $('t-status').textContent = '翻译繁忙，请稍候再输入';
+          setResultState('empty');   // 清掉三点，避免 perpetual loading
+        }
       } else {
-        $('t-status').textContent = '';
-        if (!opts.silent) toast(e.message, true);
+        $('t-status').textContent = '翻译失败：' + e.message;
+        setResultState('empty');     // 出错也清三点
       }
     });
   }
