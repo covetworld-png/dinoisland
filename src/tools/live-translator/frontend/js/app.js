@@ -594,11 +594,11 @@
     var canSoften = false, hardBlock = false;
     (d.sensitive || []).forEach(function (m) {
       if (m.tier === '别发') worst = 2;
-      if (m.nature === '口头禅' || m.nature === '辱骂') canSoften = true;
-      if (m.nature === '政治' || m.nature === '色情') hardBlock = true;
+      if (m.nature !== '敏感词') canSoften = true;
+      else hardBlock = true;
     });
     if (d.profanity) canSoften = true;
-    if (hardBlock) warnLines.push('政治/色情内容软化无效，请删除或整句重写');
+    if (hardBlock) warnLines.push('敏感词内容软化无效，请删除或整句重写');
     var sevNames = { 1: '软化后发', 2: '别发' };
     $('t-warn-text').textContent = (warnLines.length ? sevNames[worst] + '：' : '') + warnLines.join('；');
     $('t-warn').className = 't-warn sev-' + worst + (warnLines.length ? '' : ' hidden');

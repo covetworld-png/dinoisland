@@ -143,8 +143,11 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
     if not config.DEEPSEEK_API_KEY:
         return None, '服务器未配置 DeepSeek API Key'
     if soften:
-        system += ('\n软化要求：原文可能含中文语境已弱化的口头禅；译文中如出现粗俗、侮辱或'
-                   '敏感表达，必须替换为委婉、中性且不失原意的说法，不得输出脏话。\n')
+        system += ('\n软化要求（外科手术式，勿整句重写）：译文中如出现粗鲁或敏感词语，'
+                   '只把这些词替换为更委婉、意思相近的说法（例如 ngu→chưa quen、'
+                   'phế vật→chơi chưa tốt、đồ ngu→bạn mới chơi）；'
+                   '句子其余部分（事实、语气、情绪、其他用词）保持原样，'
+                   '不要添加安慰或缓和语句，不要改变句子原意。\n')
 
     # 输出预算随输入长度放大：译文+回译，避免长文本时译文被截短
     max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
@@ -246,8 +249,11 @@ def qwen_translate(text, target_lang, tone, tones=None, to_zh=False, timeout=45,
         return None, '不支持的目标语言或语气'
     system, hits = built
     if soften:
-        system += ('\n软化要求：原文可能含中文语境已弱化的口头禅；译文中如出现粗俗、侮辱或'
-                   '敏感表达，必须替换为委婉、中性且不失原意的说法，不得输出脏话。\n')
+        system += ('\n软化要求（外科手术式，勿整句重写）：译文中如出现粗鲁或敏感词语，'
+                   '只把这些词替换为更委婉、意思相近的说法（例如 ngu→chưa quen、'
+                   'phế vật→chơi chưa tốt、đồ ngu→bạn mới chơi）；'
+                   '句子其余部分（事实、语气、情绪、其他用词）保持原样，'
+                   '不要添加安慰或缓和语句，不要改变句子原意。\n')
     max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
     content, error = _post_qwen(
         [{'role': 'user', 'content': system + '\n\n用户输入：\n' + text}],

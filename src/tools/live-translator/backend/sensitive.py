@@ -4,9 +4,12 @@
 词表来源：用户提供的《敏感词库_最终版.txt》清洗版——LLM 译文为规范拼写，
 不存在人为混淆变体，已剔除下划线/点/横杠/leet 拼接形式，按自然形整理。
 
-分级只看一个标准——「这条能不能播」，等级名即动作：
-  软化后发（黄）：口头语，不是脏话但翻过去会变味，点软化按钮后即可发
-  别发（红）：骂人的话/政治/色情，直播间不能播，必须改写或删除
+分级只看「这条能不能播」，等级名即动作：
+  软化后发（黄）：粗话（口头缩写）与粗鲁（调侃/贬低但无脏字），换掉词即可发
+  别发（红）：脏话（真辱骂）、敏感词（政治/色情），必须改写或删除
+
+性质四档：粗话 / 粗鲁（如「蠢货」thằng ngu 的裸词 ngu、óc chó、phế vật）/
+          脏话（指向性辱骂、真脏字）/ 敏感词（政治、色情暴力）
 
 匹配规则：NFD 去声调 + 小写折叠 + 词边界；带音符单词保音符精确匹配
 （buồi≠buổi、đụ≠du）；中文短词两侧须非 CJK，避免 'ngu' 命中 'nguyễn'。
@@ -14,33 +17,24 @@
 import re
 import unicodedata
 
-# 中文：tier → 词（nature 由 tier 推导：口头语=口头禅，慎用=辱骂）
-ZH_TIERS = {
-    '软化后发': ('我去', '靠', '卧槽', '尼玛', '我勒个去', '奶奶的', '我擦', '我靠'),
-    '别发': ('他妈的', '妈的', '妈蛋', '我操', '我日', '日了', '兔崽子', '王八蛋',
-            '混蛋', '滚蛋', '滚', '傻逼', '煞笔', '二逼', '操蛋', '草泥马', '垃圾'),
-}
+# 中文：口头语=粗话；无脏字的贬称=粗鲁；真脏字=脏话
+ZH_CRUDE = ('我去', '靠', '卧槽', '尼玛', '我勒个去', '奶奶的', '我擦', '我靠')
+ZH_RUDE = ('兔崽子', '王八蛋', '混蛋', '滚蛋', '滚', '垃圾', '妈的', '妈蛋')
+ZH_PROFANITY = ('他妈的', '我操', '我日', '日了', '傻逼', '煞笔', '二逼', '操蛋', '草泥马')
 
-# 越南语：口头缩写=粗话（软化后发），直接辱骂=脏话（别发）
-VI_TIERS = {
-    '软化后发': ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm'),
-    '别发': ('địt', 'lồn', 'cặc', 'đéo', 'cứt', 'đĩ', 'điên', 'khốn', 'ngu', 'buồi', 'dái', 'đụ',
-             'bố mày', 'mẹ mày', 'địt mẹ', 'con cặc', 'con đĩ', 'thằng ngu', 'thằng điên',
-             'con điên', 'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật',
-             'vô dụng', 'vãi lồn', 'vãi cả lồn', 'cái lồn', 'cái đéo', 'vậy cl',
-             'óc chó', 'chó đẻ',
-             'fuck', 'shit', 'bitch', 'cunt', 'slut', 'damn', 'dick'),
-}
+# 越南语：口头缩写=粗话；无脏字的贬低=粗鲁；真辱骂/脏字=脏话
+VI_CRUDE = ('vcl', 'vkl', 'vkc', 'clgt', 'clm', 'vl', 'đm', 'đmm', 'cmm', 'đcm', 'đcmm', 'dcm')
+VI_RUDE = ('gà', 'ngốc', 'noob', 'điên', 'dở hơi', 'ngu', 'óc chó', 'phế vật', 'vô dụng',
+           'mất dạy', 'vô học', 'ranh con', 'láo', 'hỗn')
+VI_PROFANITY = ('địt', 'lồn', 'cặc', 'đéo', 'cứt', 'đĩ', 'buồi', 'dái', 'đụ',
+                'thằng ngu', 'con ngu', 'đồ ngu', 'mẹ mày', 'bố mày', 'địt mẹ',
+                'con cặc', 'con đĩ', 'thằng điên', 'con điên',
+                'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật',
+                'vãi lồn', 'vãi cả lồn', 'cái lồn', 'cái đéo', 'vậy cl', 'chó đẻ',
+                'fuck', 'shit', 'bitch', 'cunt', 'slut', 'damn', 'dick')
 
-# 色情暴力：平台审核直接打击 → 严禁
-SEXUAL_TIER, SEXUAL_NATURE = '别发', '敏感词'
-VI_SEXUAL = (
-    'hiếp dâm', 'gái gọi', 'gái đi đêm', 'thủ dâm', 'sex', 'rape', 'penis',
-)
-
-# 政治敏感：越南直播语境最高危（封禁+法律风险）→ 严禁
-POLITICAL_TIER, POLITICAL_NATURE = '别发', '敏感词'
-VI_POLITICAL = (
+# 敏感词（政治/色情暴力）：直播间严禁 → 别发
+VI_SENSITIVE = (
     'Nguyễn Phú Trọng', 'Võ Văn Thưởng', 'Phạm Minh Chính', 'Vương Đình Huệ',
     'Trương Thị Mai', 'Trần Cẩm Tú', 'Phan Văn Giang', 'Tô Lâm', 'Nguyễn Văn Nên',
     'Đinh Tiến Dũng', 'Phan Đình Trạc', 'Trần Thanh Mẫn', 'Nguyễn Xuân Thắng',
@@ -50,6 +44,7 @@ VI_POLITICAL = (
     'Hồ Chủ Tịch', 'Hà Huy Tập', 'Nguyễn Văn Cừ', 'Hồ Chí Minh', 'Lê Duẩn',
     'Lê Hồng Phong', 'Trường Chinh', 'Lê Khả Phiêu', 'Võ Nguyên Giáp',
     'Tòng Thị Phóng', 'Trần Phú', 'Nguyễn Sinh Hùng', 'Đỗ Mười',
+
     'Nguyễn Chí Dũng', 'Nguyễn Mạnh Hùng', 'Nguyễn Ngọc Thiện', 'Nguyễn Thanh Long',
     'Nguyễn Thiện Nhân', 'Nguyễn Thị Hồng', 'Nguyễn Thị Kim Ngân', 'Nguyễn Tấn Dũng',
     'Nguyễn Văn Bình', 'Nguyễn Văn Thể', 'Ngô Xuân Lịch', 'Nông Đức Mạnh',
@@ -57,6 +52,7 @@ VI_POLITICAL = (
     'Trần Hồng Hà', 'Trịnh Đình Dũng', 'Võ Văn Thưởng', 'Vũ Đức Đam',
     'Đinh Thế Huynh', 'Đặng Thị Ngọc Thịnh', 'Đỗ Văn Chiến',
     'Bác Hồ', 'Việt Cộng', 'Việt Nam Cộng Hòa', 'tổng bí thư',
+    'hiếp dâm', 'gái gọi', 'gái đi đêm', 'thủ dâm', 'sex', 'rape', 'penis',
 )
 
 TIER_RANK = {'软化后发': 1, '别发': 2}
@@ -83,25 +79,31 @@ def _has_diacritic(word):
 def _build():
     """表项：(word, needle, tier, nature, lang, mode, strict)。"""
     table = []
-    for tier, words in ZH_TIERS.items():
-        nature = '粗话' if tier == '软化后发' else '脏话'
-        for word in words:
-            strict = len(_norm(word)) <= 2   # 短词需词边界防误报
-            table.append((word, _norm(word), tier, nature, 'zh', 'fold', strict))
-    for tier, words in VI_TIERS.items():
-        nature = '粗话' if tier == '软化后发' else '脏话'
-        for word in words:
-            if ' ' in word:
-                table.append((word, _norm(word), tier, nature, 'vi', 'fold', False))
-            elif _has_diacritic(word):
-                # 带音符单词：音符区分语义（buồi≠buổi、đụ≠du），必须保音符精确匹配
-                table.append((word, word, tier, nature, 'vi', 'exact', False))
-            else:
-                table.append((word, _norm(word), tier, nature, 'vi', 'fold', False))
-    for word in VI_SEXUAL:
-        table.append((word, _norm(word), SEXUAL_TIER, SEXUAL_NATURE, 'vi', 'fold', False))
-    for word in VI_POLITICAL:
-        table.append((word, _norm(word), POLITICAL_TIER, POLITICAL_NATURE, 'vi', 'fold', False))
+    for word in ZH_CRUDE:
+        table.append((word, _norm(word), '软化后发', '粗话', 'zh', 'fold', len(_norm(word)) <= 2))
+    for word in ZH_RUDE:
+        table.append((word, _norm(word), '软化后发', '粗鲁', 'zh', 'fold', len(_norm(word)) <= 2))
+    for word in ZH_PROFANITY:
+        table.append((word, _norm(word), '别发', '脏话', 'zh', 'fold', len(_norm(word)) <= 2))
+    for word in VI_CRUDE:
+        table.append((word, _norm(word), '软化后发', '粗话', 'vi', 'fold', False))
+    for word in VI_RUDE:
+        if ' ' in word:
+            table.append((word, _norm(word), '软化后发', '粗鲁', 'vi', 'fold', False))
+        elif _has_diacritic(word):
+            table.append((word, word, '软化后发', '粗鲁', 'vi', 'exact', False))
+        else:
+            table.append((word, _norm(word), '软化后发', '粗鲁', 'vi', 'fold', False))
+    for word in VI_PROFANITY:
+        if ' ' in word:
+            table.append((word, _norm(word), '别发', '脏话', 'vi', 'fold', False))
+        elif _has_diacritic(word):
+            # 带音符单词：音符区分语义（buồi≠buổi、đụ≠du），必须保音符精确匹配
+            table.append((word, word, '别发', '脏话', 'vi', 'exact', False))
+        else:
+            table.append((word, _norm(word), '别发', '脏话', 'vi', 'fold', False))
+    for word in VI_SENSITIVE:
+        table.append((word, _norm(word), '别发', '敏感词', 'vi', 'fold', False))
     return table
 
 
