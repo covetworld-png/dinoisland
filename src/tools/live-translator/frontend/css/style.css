@@ -153,8 +153,9 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
   padding: 4px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
   background: var(--panel); color: var(--text);
   border: 1px solid; font-family: inherit;
+  max-width: 240px; overflow: hidden;   /* 长名/长译文不撑破布局 */
 }
-.preset-btn i { font-style: normal; font-size: 10px; font-weight: 700; }
+.preset-btn i { font-style: normal; font-size: 10px; font-weight: 700; flex-shrink: 0; }
 .preset-btn.pk-name   { border-color: #6cb6ff; } .preset-btn.pk-name i   { color: #6cb6ff; }
 .preset-btn.pk-guild  { border-color: #ffd166; } .preset-btn.pk-guild i  { color: #ffd166; }
 .preset-btn.pk-server { border-color: #3fb68b; } .preset-btn.pk-server i { color: #3fb68b; }
@@ -163,12 +164,13 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 .preset-btn:hover { background: var(--accent-soft); }
 /* 已学译文人名：译文为主文本，原文缩为右上角角标（弱化识别，不占宽度） */
 .preset-btn { position: relative; }
-.preset-btn .pt-main { font-weight: 600; }
+.preset-btn .pt-main { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pt-badge {
   position: absolute; top: -8px; right: -4px;
   font-size: 9px; line-height: 1; padding: 2px 4px;
   background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
   color: var(--muted); white-space: nowrap; pointer-events: none;
+  max-width: 160px; overflow: hidden; text-overflow: ellipsis;   /* 超长原名截断 */
 }
 .preset-btn.editing { border-style: dashed; border-color: var(--danger); }
 .preset-btn.editing i { color: var(--danger) !important; }
@@ -294,7 +296,7 @@ textarea { resize: vertical; font-family: inherit; }
 }
 .char-item:last-child { border-bottom: none; }
 .char-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.char-main b { font-size: 13px; flex-shrink: 0; }
+.char-main b { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .char-trans { font-size: 11px; color: var(--accent); word-break: break-all; }
 .char-ops { display: inline-flex; gap: 3px; opacity: .35; transition: opacity .15s; flex-shrink: 0; margin-left: auto; }
 .char-item:hover .char-ops { opacity: .9; }

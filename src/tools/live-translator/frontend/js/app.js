@@ -1277,10 +1277,10 @@
         var display = esc(p.value);
         if (!presetsEditing && kind !== 'cmd') {
           var learned = presetInsertText(p);   // 已学译文（中→外方向）为主文本
-          if (learned !== p.value) {
-            display = '<span class="pt-main">' + esc(learned) + '</span>' +
-              '<span class="pt-badge">' + esc(p.value) + '</span>';
-          }
+          display = '<span class="pt-main">' + esc(learned) + '</span>' +
+            (learned !== p.value ? '<span class="pt-badge">' + esc(p.value) + '</span>' : '');
+        } else if (presetsEditing) {
+          display = '<span class="pt-main">' + esc(p.value) + '</span>';
         }
         btn.innerHTML = '<i>' + esc(PRESET_LABELS[kind]) + '</i>' + display;
         btn.title = presetsEditing ? '点击删除该预设' : '点击插入输入框：' + presetInsertText(p);
