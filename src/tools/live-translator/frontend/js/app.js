@@ -2058,7 +2058,7 @@
     $('btn-history').addEventListener('click', openHistory);
     $('btn-admin').addEventListener('click', openAdmin);
     $('btn-glossary').addEventListener('click', function () {
-      window.open('/glossary/admin/', '_blank');
+      window.open('/glossary/admin', '_blank');   // 不带尾斜杠：服务路由 strict_slashes，/glossary/admin/ 会 404
     });
     $('btn-switch-room').addEventListener('click', leaveRoom);
     $('btn-logout').addEventListener('click', logout);
