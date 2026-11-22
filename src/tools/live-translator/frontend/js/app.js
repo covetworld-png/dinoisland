@@ -511,7 +511,7 @@
       sevTags.map(function (tag) {
         return '<span class="msg-tag sev-tag' + (tag.indexOf('别发') === 0 ? ' hot' : '') + '">' + esc(tag) + '</span>';
       }).join('') +
-      (m.profanity && !sevTags.length ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
+      (m.profanity && !sevTags.length ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
       (m.target_lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +
@@ -651,7 +651,6 @@
       if (m.nature !== '敏感词') canSoften = true;
       else hardBlock = true;
     });
-    if (d.profanity && resHits.length) { worst = 2; canSoften = true; }
     if (hardBlock && resHits.length) warnLines.push('敏感词内容软化无效，请删除或整句重写');
     var sevNames = { 0: '可发', 1: '软化后发', 2: '别发' };
     $('t-warn-text').textContent = (warnLines.length ? sevNames[worst] + '：' : '') + warnLines.join('；');
@@ -1084,11 +1083,20 @@
   function appendMsgTo(container, m) {
     var div = document.createElement('div');
     div.className = 'msg' + (m.target_lang === 'zh' ? ' m-zh' : '');
+    // 分级警示标签（与房间记录同款：别发红、粗话黄；模型判定不抬级）
+    var sevTags = [];
+    (m.sensitive || []).forEach(function (s) {
+      var tag = s.tier + '·' + s.nature;
+      if (sevTags.indexOf(tag) < 0) sevTags.push(tag);
+    });
     div.innerHTML =
       '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
       '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
       '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
-      (m.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
+      sevTags.map(function (tag) {
+        return '<span class="msg-tag sev-tag' + (tag.indexOf('别发') === 0 ? ' hot' : '') + '">' + esc(tag) + '</span>';
+      }).join('') +
+      (m.profanity && !sevTags.length ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
       '<span>' + esc(m.created_at) + '</span></div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>' +
       '<div class="msg-sub"><span class="lbl">原文</span> ' + esc(m.source_text) +
@@ -1145,7 +1153,7 @@
           '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
           '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
           (m.col === 'cmp' ? '<span class="msg-tag">对比栏</span>' : '') +
-          (m.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
+          (m.profanity && !sensTags.length ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
           sensTags +
           '<span>' + esc(m.created_at) + '</span></div>' +
           '<div class="msg-result">' + esc(m.result_text) + '</div>' +
@@ -1892,7 +1900,7 @@
       div.innerHTML =
         '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
         '<span class="msg-tag">' + esc(tonesMap[item.tone] || item.tone) + '</span>' +
-        (item.profanity ? '<span class="msg-tag msg-warn-tag">敏感用语</span>' : '') +
+        (item.profanity ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
         (item.lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
         (item.user ? '<span class="msg-tag">' + esc(item.user) + '</span>' : '') +
         (item.room ? '<span class="msg-tag">' + esc(item.room) + '</span>' : '') +
