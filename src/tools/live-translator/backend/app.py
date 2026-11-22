@@ -903,9 +903,15 @@ def q_one_message(mid):
 
 # ---------- 翻译 ----------
 
-# 连续中文段（含中文标点）；【】等括号对整组原子切分（防拉丁内容拆散括号对）
-_ZH_RUN_RE = re.compile(r'[\u4e00-\u9fff\u3000-\u303f\uff01-\uff5e]+')
+# 连续中文段：CJK+中文标点+全角符号+阿拉伯数字 glued（数字属于中文句，不切开）；
+# 是否需翻译以「含真汉字」判定（纯数字段原样保留）；【】等括号对整组原子切分
+_ZH_RUN_RE = re.compile(r'[\u4e00-\u9fff\u3000-\u303f\uff01-\uffef0-9]+')
+_CJK_RE = re.compile(r'[\u4e00-\u9fff]')
 _BRACKET_RE = re.compile(r'[【〔「『][^】〕」』]*[】〕」』]')
+
+
+def _has_cjk(s):
+    return bool(_CJK_RE.search(s))
 
 
 def _split_plain(seg, runs):
@@ -913,7 +919,7 @@ def _split_plain(seg, runs):
     for m in _ZH_RUN_RE.finditer(seg):
         if m.start() > p:
             runs.append((False, seg[p:m.start()]))
-        runs.append((True, m.group()))
+        runs.append((_has_cjk(m.group()), m.group()))
         p = m.end()
     if p < len(seg):
         runs.append((False, seg[p:]))
@@ -931,7 +937,7 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False)
     for m in _BRACKET_RE.finditer(text):
         if m.start() > pos:
             _split_plain(text[pos:m.start()], runs)
-        inner_cjk = bool(_ZH_RUN_RE.search(m.group()[1:-1]))
+        inner_cjk = _has_cjk(m.group()[1:-1])
         runs.append((inner_cjk, m.group()))   # 括号对：内含中文才译
         pos = m.end()
     if pos < len(text):
