@@ -1056,10 +1056,18 @@
     $('admin-rooms').classList.add('hidden');
     var box = $('admin-room-msgs');
     box.classList.remove('hidden');
-    box.innerHTML = '<button class="back-btn small">← 返回房间列表</button><div class="empty">加载中…</div>';
+    box.innerHTML = '<div class="adm-msg-bar"><button class="back-btn small">← 返回房间列表</button>' +
+      '<button class="chip" type="button" id="ar-enter-room">进入房间</button></div>' +
+      '<div class="empty">加载中…</div>';
     box.querySelector('.back-btn').addEventListener('click', function () {
       box.classList.add('hidden');
       $('admin-rooms').classList.remove('hidden');
+    });
+    // 详情页直达入房（与列表行按钮同款：房间名即口令，管理员伪用户身份）
+    box.querySelector('#ar-enter-room').addEventListener('click', function () {
+      joinRoomWithPassphrase(name, true, state.adminToken || state.token)
+        .then(function () { $('overlay-admin').classList.add('hidden'); })
+        .catch(function (err) { toast(err.message, true); });
     });
     api('api/admin/rooms/' + rid + '/messages?token=' + encodeURIComponent(state.adminToken))
       .then(function (d) {

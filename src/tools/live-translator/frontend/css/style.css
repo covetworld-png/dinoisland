@@ -536,3 +536,6 @@ textarea { resize: vertical; font-family: inherit; }
 /* 复制留痕审计筛选条 */
 .logs-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .logs-bar input[type="text"], .logs-bar input:not([type]) { flex: 1; min-width: 120px; }
+
+/* 管理面板房间详情页头部操作条 */
+.adm-msg-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
