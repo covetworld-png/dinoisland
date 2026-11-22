@@ -54,7 +54,9 @@
     "about.case1.name": "Heni Đảo Khủng Long",
     "about.case1.desc": "人气直播第 1 名 · 3.0M 点赞",
     "about.case2.name": "Zio Main Game",
-    "about.case2.desc": "游戏榜第 1 名 · 18.4M 点赞"
+    "about.case2.desc": "游戏榜第 1 名 · 18.4M 点赞",
+    "apply.qrDivider": "或",
+    "apply.qrLabel": "扫码添加 Zalo 官方客服，直接咨询招聘事宜（10:00~22:00）"
   },
   "en": {
     "meta.title": "Anchor Recruitment - Dinosaur Island",
@@ -111,7 +113,9 @@
     "about.case1.name": "Heni Đảo Khủng Long",
     "about.case1.desc": "Top livestream #1 · 3.0M likes",
     "about.case2.name": "Zio Main Game",
-    "about.case2.desc": "Game chart #1 · 18.4M likes"
+    "about.case2.desc": "Game chart #1 · 18.4M likes",
+    "apply.qrDivider": "OR",
+    "apply.qrLabel": "Scan to add our Zalo official customer service for recruitment inquiries (10:00~22:00)"
   },
   "vi": {
     "meta.title": "Tuyển Dụng Streamer - Đảo Khủng Long",
@@ -168,6 +172,8 @@
     "about.case1.name": "Heni Đảo Khủng Long",
     "about.case1.desc": "Live nổi bật hạng 1 · 3.0M lượt thích",
     "about.case2.name": "Zio Main Game",
-    "about.case2.desc": "Bảng xếp hạng game hạng 1 · 18.4M lượt thích"
+    "about.case2.desc": "Bảng xếp hạng game hạng 1 · 18.4M lượt thích",
+    "apply.qrDivider": "HOẶC",
+    "apply.qrLabel": "Quét mã thêm Zalo CSKH chính thức để tư vấn tuyển dụng (10:00~22:00)"
   }
 }

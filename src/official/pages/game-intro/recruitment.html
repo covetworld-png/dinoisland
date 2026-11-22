@@ -217,6 +217,16 @@
     .apply-desc { color: var(--fg-secondary); font-size: 14px; margin-bottom: 30px; font-family: var(--font-mono); }
     .apply .btn-primary { font-size: 16px; padding: 16px 40px; }
     .apply-back { display: inline-block; margin-top: 24px; color: var(--fg-secondary); font-size: 13px; font-family: var(--font-mono); }
+    .apply-qr-wrap { margin-top: 36px; display: flex; align-items: center; gap: 18px; }
+    .apply-qr-divider { flex: 0 0 auto; color: var(--fg-secondary); font-family: var(--font-mono); font-size: 12px; letter-spacing: 1.5px; }
+    .apply-qr {
+      width: 116px; height: 142px; object-fit: cover;
+      border-radius: 12px; border: 1px solid var(--border);
+      cursor: zoom-in;
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .apply-qr:hover { transform: scale(1.05); box-shadow: 0 12px 32px rgba(0,0,0,0.5); }
+    .apply-qr-label { font-size: 13px; color: var(--fg-secondary); line-height: 1.6; max-width: 220px; }
 
     @media (max-width: 768px) {
       .nav { padding: 12px 16px; }
@@ -229,6 +239,7 @@
       .benefit-card .icon-slot { width: 76px; height: 76px; }
       .apply-inner { flex-direction: column; gap: 32px; text-align: center; }
       .apply .icon-slot { width: 140px; height: 140px; }
+      .apply-qr-wrap { flex-direction: column; text-align: center; }
       .role-table td:first-child { width: auto; white-space: normal; display: block; padding-bottom: 4px; }
       .role-table td { padding: 16px 20px; }
     }
@@ -385,10 +396,23 @@
         <div class="apply-title reveal" data-i18n="apply.title">Send your resume and join the Dinosaur Island family</div>
         <div class="apply-desc reveal" data-i18n="apply.desc">Email subject: Anchor Application - Your Name</div>
         <a class="btn-primary reveal" href="mailto:talent@dinoraid.com?subject=Anchor%20Application" onclick="trackApply('footer')" data-i18n="apply.btn">Send resume to talent@dinoraid.com</a>
+        <div class="apply-qr-wrap reveal">
+          <span class="apply-qr-divider" data-i18n="apply.qrDivider">OR</span>
+          <img class="apply-qr" src="assets/placeholder/oa-qr.png" alt="Zalo QR" onclick="openQr()">
+          <div class="apply-qr-label" data-i18n="apply.qrLabel">扫码添加 Zalo 官方客服，直接咨询招聘事宜</div>
+        </div>
         <div><a class="apply-back" href="index-v2.html" data-i18n="apply.back">Back to Game Intro</a></div>
       </div>
     </div>
   </section>
+
+  <!-- QR 放大弹窗 -->
+  <div id="qrModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.85);align-items:center;justify-content:center;cursor:zoom-out;" onclick="this.style.display='none'">
+    <img src="assets/placeholder/oa-qr.png" alt="Zalo QR" style="max-width:min(90vw,480px);max-height:86vh;border-radius:16px;">
+  </div>
+  <script>
+    function openQr() { document.getElementById('qrModal').style.display = 'flex'; }
+  </script>
 
   <script>
     /* ========== Analytics ========== */
