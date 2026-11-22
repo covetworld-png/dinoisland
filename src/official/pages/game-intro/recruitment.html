@@ -167,10 +167,10 @@
     .req-bonus strong { color: var(--mist); display: block; margin-bottom: 8px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 1.5px; font-weight: 600; }
 
     /* ========== Benefits：左图右字 / 右图左字 ========== */
-    .benefit-grid { display: grid; grid-template-columns: 1fr; gap: 22px; }
+    .benefit-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
     .benefit-card {
-      display: flex; align-items: center; gap: 36px;
-      padding: 32px 40px;
+      display: flex; align-items: center; gap: 26px;
+      padding: 30px 30px;
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
       backdrop-filter: blur(12px);
       transition: border-color .3s ease, transform .3s ease;
@@ -183,7 +183,7 @@
     }
     .icon-slot img { width: 100%; height: 100%; object-fit: contain; }
     .benefit-card .icon-slot {
-      width: 108px; height: 108px;
+      width: 92px; height: 92px;
       filter: drop-shadow(0 8px 20px rgba(0,0,0,0.45));
     }
     .benefit-body { flex: 1; min-width: 0; }
@@ -223,6 +223,7 @@
       .section { padding: 72px 20px; }
       .case-grid { grid-template-columns: 1fr; }
       .card-list { grid-template-columns: 1fr; }
+      .benefit-grid { grid-template-columns: 1fr; }
       .benefit-card { padding: 24px 22px; gap: 22px; }
       .benefit-card.flip { flex-direction: row; }
       .benefit-card .icon-slot { width: 76px; height: 76px; }
