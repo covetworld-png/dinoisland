@@ -320,6 +320,7 @@
     var canReview = (u.role === 'commander' || u.role === 'mentor') && u.status === 'approved';
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
+    $('btn-glossary').classList.toggle('hidden', u.role !== 'admin');
     $('btn-tones').classList.toggle('hidden', u.status !== 'approved');
     $('btn-demo').classList.toggle('hidden', u.status !== 'approved');
     if (state.room && u.status === 'approved') {
@@ -2056,6 +2057,9 @@
     $('btn-inbox').addEventListener('click', openInbox);
     $('btn-history').addEventListener('click', openHistory);
     $('btn-admin').addEventListener('click', openAdmin);
+    $('btn-glossary').addEventListener('click', function () {
+      window.open('/glossary/admin/', '_blank');
+    });
     $('btn-switch-room').addEventListener('click', leaveRoom);
     $('btn-logout').addEventListener('click', logout);
     $('btn-theme').addEventListener('click', toggleTheme);
