@@ -345,6 +345,7 @@
     $('btn-inbox').classList.toggle('hidden', !canReview);
     $('btn-admin').classList.toggle('hidden', u.role !== 'admin');
     $('btn-glossary').classList.toggle('hidden', u.role !== 'admin');
+    $('btn-rename').classList.toggle('hidden', u.role === 'admin' || u.status !== 'approved');
     $('btn-tones').classList.toggle('hidden', u.status !== 'approved');
     $('btn-demo').classList.toggle('hidden', u.status !== 'approved');
     if (state.room && u.status === 'approved') {
@@ -2193,6 +2194,20 @@
     $('btn-admin').addEventListener('click', openAdmin);
     $('btn-glossary').addEventListener('click', function () {
       window.open('/glossary/admin', '_blank');   // 不带尾斜杠：服务路由 strict_slashes，/glossary/admin/ 会 404
+    });
+    // 自助改昵称：顶栏「改名」，保留 id/token/审批状态
+    $('btn-rename').addEventListener('click', function () {
+      var cur = state.user ? state.user.nickname : '';
+      var name = window.prompt('修改昵称（2-8 个汉字）：', cur);
+      if (name === null) return;
+      name = name.trim();
+      if (!name || name === cur) return;
+      api('api/me/nickname', { method: 'PUT', body: { token: state.token, nickname: name } })
+        .then(function (d) {
+          state.user = d.user;
+          renderTopbar();
+          toast('昵称已修改为：' + d.user.nickname);
+        }).catch(function (e) { toast(e.message, true); });
     });
     $('btn-switch-room').addEventListener('click', leaveRoom);
     $('btn-logout').addEventListener('click', logout);

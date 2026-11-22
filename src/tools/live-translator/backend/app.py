@@ -102,6 +102,24 @@ def static_proxy(path):
 
 # ---------- 身份 ----------
 
+@app.route('/api/me/nickname', methods=['PUT'])
+def change_nickname():
+    """自助改昵称：保留 id/token/审批状态，仅改显示名；唯一性校验。"""
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    data = request.json or {}
+    nickname = (data.get('nickname') or '').strip()
+    if not _valid_nickname(nickname):
+        return err('昵称需为 2-8 个汉字（例如：狗蛋）')
+    existing = models.get_user_by_nickname(nickname)
+    if existing and existing['id'] != user['id']:
+        return err('该昵称已被使用')
+    models.execute('UPDATE users SET nickname = ? WHERE id = ?', (nickname, user['id']))
+    fresh = models.get_user_by_id(user['id'])
+    return ok(user=user_payload(fresh), message='昵称已修改')
+
+
 def _auto_application(applicant_id, apply_role, reviewer_ref, note):
     """开放模式下留痕：直接生成已通过的申请记录。"""
     aid = models.create_application(applicant_id, apply_role, reviewer_ref, note)
