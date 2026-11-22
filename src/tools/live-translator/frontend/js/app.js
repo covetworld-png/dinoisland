@@ -1578,7 +1578,9 @@
       box.innerHTML = '';
       var note = document.createElement('p');
       note.className = 'muted small-text';
-      note.textContent = '新增或修改后自动出现在输入框上方的语气栏，点选即生效。';
+      note.textContent = (state.user && state.user.role === 'admin')
+        ? '管理员：这里新增/修改的语气直接保存为全局语气，房间内所有人可用。'
+        : '新增或修改后自动出现在输入框上方的语气栏，点选即生效。';
       box.appendChild(note);
 
       /* 新增区 */
@@ -1681,7 +1683,24 @@
   }
 
   // 合并式保存：后端 PUT 为整体替换，先取已有自定义语气合并目标条目后再提交
+  // 管理员直通全局语气表（伪用户 id=0 无个人语气存储；管理员的语气本就应全员可用）
   function upsertMyTone(key, name, desc, opts) {
+    if (state.user && state.user.role === 'admin') {
+      var isNew = key.indexOf('my_') === 0;   // 面板新增生成 my_ 前缀；全局语气编辑沿用其 key
+      var req = isNew
+        ? api('api/admin/tones', { method: 'POST',
+            body: { token: state.token, name: name, desc: desc } })
+        : api('api/admin/tones/' + key, { method: 'PUT',
+            body: { token: state.token, name: name, desc: desc } });
+      req.then(function (r) {
+        toast(opts && opts.select ? '已新增为全局语气，房间内所有人可用' : '已保存，翻译即时生效');
+        if (opts && opts.select && r.key) state.tone = r.key;   // 新增即选用
+        openMyTones();
+        refreshMyTonesChips();
+        if (opts && opts.select) translateNow({ silent: true, force: true });
+      }).catch(function (e) { toast(e.message, true); });
+      return;
+    }
     api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
       var tones = d.tones.filter(function (t) { return t.custom; })
         .map(function (t) { return { key: t.key, name: t.name, desc: t.desc }; });
@@ -1702,6 +1721,16 @@
   }
 
   function deleteMyTone(t) {
+    if (state.user && state.user.role === 'admin') {
+      api('api/admin/tones/' + t.key, { method: 'DELETE', body: { token: state.token } })
+        .then(function () {
+          if (state.tone === t.key) state.tone = '';
+          toast('已删除全局语气：' + t.name);
+          openMyTones();
+          refreshMyTonesChips();
+        }).catch(function (e) { toast(e.message, true); });
+      return;
+    }
     api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
       var tones = d.tones.filter(function (x) { return x.custom && x.key !== t.key; })
         .map(function (x) { return { key: x.key, name: x.name, desc: x.desc }; });

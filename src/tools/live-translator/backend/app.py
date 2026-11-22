@@ -522,6 +522,19 @@ def admin_update_tone(key):
     return ok(message='已保存')
 
 
+@app.route('/api/admin/tones/<key>', methods=['DELETE'])
+def admin_delete_tone(key):
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    if not models.get_tone(key):
+        return err('该语气预设不存在', 404)
+    if len(models.list_tones()) <= 1:
+        return err('至少保留一个语气预设')
+    models.delete_tone(key)
+    return ok(message='已删除')
+
+
 @app.route('/api/admin/tones/ai-desc', methods=['POST'])
 def admin_tone_ai_desc():
     admin, resp_err = require_admin()

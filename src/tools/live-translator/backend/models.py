@@ -438,6 +438,10 @@ def update_tone(key, name, desc):
     execute('UPDATE tones SET name = ?, desc = ? WHERE key = ?', (name, desc, key))
 
 
+def delete_tone(key):
+    execute('DELETE FROM tones WHERE key = ?', (key,))
+
+
 # ---------- settings ----------
 
 def get_setting(key, default=None):
