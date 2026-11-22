@@ -31,6 +31,7 @@
       font-family: var(--font-body);
       line-height: 1.7;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
     a { color: var(--gold); text-decoration: none; }
     a:hover { text-decoration: underline; }
@@ -59,117 +60,175 @@
 
     /* ========== Hero ========== */
     .hero {
-      position: relative; min-height: 72vh;
+      position: relative; min-height: 86vh;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 120px 24px 80px;
+      text-align: center; padding: 140px 24px 100px;
       overflow: hidden;
+      background:
+        radial-gradient(ellipse 70% 60% at 50% 35%, rgba(74,154,138,0.12), transparent),
+        radial-gradient(ellipse 55% 45% at 50% 85%, rgba(212,168,67,0.10), transparent),
+        var(--bg);
     }
     .hero-bg {
       position: absolute; inset: 0; z-index: -2;
       width: 100%; height: 100%; object-fit: cover;
-      filter: brightness(0.42) saturate(0.9);
+      filter: brightness(0.45) saturate(0.95);
     }
     .hero::after {
       content: ''; position: absolute; inset: 0; z-index: -1;
-      background: linear-gradient(180deg, rgba(8,10,15,0.55) 0%, rgba(8,10,15,0.25) 45%, var(--bg) 100%);
+      background: linear-gradient(180deg, rgba(8,10,15,0.6) 0%, rgba(8,10,15,0.2) 45%, var(--bg) 100%);
     }
     .hero::before {
       content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 2;
       background: linear-gradient(90deg, transparent, var(--gold), transparent);
       opacity: 0.5;
     }
-    .hero-label { font-family: var(--font-mono); font-size: 13px; letter-spacing: 3px; color: var(--mist); margin-bottom: 18px; }
+    .hero-label { font-family: var(--font-mono); font-size: 13px; letter-spacing: 4px; color: var(--mist); margin-bottom: 20px; }
     .hero-title {
       font-family: var(--font-display); font-weight: 700;
-      font-size: clamp(34px, 6vw, 64px); line-height: 1.15;
-      color: var(--fg); margin-bottom: 18px;
+      font-size: clamp(38px, 7vw, 72px); line-height: 1.12;
+      color: var(--fg); margin-bottom: 20px;
+      text-shadow: 0 4px 40px rgba(0,0,0,0.6);
     }
-    .hero-subtitle { font-size: clamp(15px, 2vw, 19px); color: var(--fg-secondary); margin-bottom: 36px; }
+    .hero-subtitle { font-size: clamp(16px, 2.2vw, 21px); color: var(--fg-secondary); margin-bottom: 44px; text-shadow: 0 2px 20px rgba(0,0,0,0.6); }
     .btn-primary {
       display: inline-flex; align-items: center; gap: 10px;
-      padding: 15px 36px;
+      padding: 17px 44px;
       background: linear-gradient(135deg, #e2bd5b, var(--gold));
-      color: #1a1408; font-weight: 600; font-size: 15px;
+      color: #1a1408; font-weight: 600; font-size: 16px;
       border-radius: 999px; border: none; cursor: pointer;
-      box-shadow: 0 8px 28px rgba(212,168,67,0.35);
+      box-shadow: 0 10px 32px rgba(212,168,67,0.4);
       transition: transform .2s, box-shadow .2s;
       font-family: var(--font-body);
     }
-    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 36px rgba(212,168,67,0.5); text-decoration: none; }
+    .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 16px 44px rgba(212,168,67,0.55); text-decoration: none; }
 
     /* ========== Sections ========== */
-    .section { padding: 84px 24px; max-width: 960px; margin: 0 auto; }
+    .section { position: relative; padding: 100px 24px; max-width: 1080px; margin: 0 auto; }
     .section + .section { border-top: 1px solid rgba(255,255,255,0.06); }
-    .section-label { font-family: var(--font-mono); font-size: 13px; letter-spacing: 3px; color: var(--gold); margin-bottom: 12px; }
-    .section-title { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 4vw, 38px); margin-bottom: 28px; }
-    .section-desc { color: var(--fg-secondary); font-size: 15px; }
-
-    .about-grid { display: grid; grid-template-columns: 1fr; gap: 36px; align-items: start; }
-    .case-title { font-family: var(--font-mono); font-size: 13px; letter-spacing: 2px; color: var(--mist); margin-bottom: 16px; }
-    .case-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    .case-item { border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
-    .case-item img { width: 100%; display: block; object-fit: cover; }
-    .case-caption { padding: 12px 16px; font-size: 13px; color: var(--fg-secondary); font-family: var(--font-mono); }
-    .case-caption strong { color: var(--gold); font-weight: 600; }
-    .about-links { margin-top: 4px; display: flex; gap: 24px; font-size: 14px; }
-
-    .role-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-    .role-table td { padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 15px; vertical-align: top; }
-    .role-table tr:last-child td { border-bottom: none; }
-    .role-table td:first-child { width: 130px; font-family: var(--font-mono); font-size: 13px; color: var(--gold); letter-spacing: 1px; white-space: nowrap; }
-
-    .duty-list, .req-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
-    .duty-list li, .req-list li {
-      position: relative; padding-left: 30px; color: var(--fg-secondary); font-size: 15px;
+    .section::before {
+      content: ''; position: absolute; top: 0; left: 15%; right: 15%; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(212,168,67,0.35), transparent);
     }
-    .duty-list li::before, .req-list li::before {
-      content: ''; position: absolute; left: 6px; top: 10px;
-      width: 7px; height: 7px; border-radius: 50%;
-      background: var(--gold); box-shadow: 0 0 8px rgba(212,168,67,0.6);
+    .section-label { font-family: var(--font-mono); font-size: 13px; letter-spacing: 3px; color: var(--gold); margin-bottom: 14px; }
+    .section-title { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 4.4vw, 42px); margin-bottom: 36px; }
+    .section-desc { color: var(--fg-secondary); font-size: 16px; }
+
+    /* reveal 动画 */
+    .reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* ========== About / Cases ========== */
+    .about-desc-wrap { max-width: 820px; margin-bottom: 52px; }
+    .case-title { font-family: var(--font-mono); font-size: 13px; letter-spacing: 2.5px; color: var(--mist); margin-bottom: 22px; }
+    .case-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+    .case-item {
+      border-radius: var(--radius-lg); overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: transform .35s ease, border-color .35s ease, box-shadow .35s ease;
+    }
+    .case-item:hover { transform: translateY(-6px); border-color: rgba(212,168,67,0.5); box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
+    .case-item img { width: 100%; display: block; object-fit: cover; }
+    .case-caption { padding: 16px 20px; font-size: 13px; color: var(--fg-secondary); font-family: var(--font-mono); }
+    .case-caption strong { color: var(--gold); font-weight: 600; }
+    .about-links { margin-top: 28px; display: flex; gap: 28px; font-size: 14px; flex-wrap: wrap; }
+
+    /* ========== Role table ========== */
+    .role-table {
+      width: 100%; border-collapse: collapse;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); overflow: hidden;
+    }
+    .role-table td { padding: 20px 26px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 16px; vertical-align: top; }
+    .role-table tr:last-child td { border-bottom: none; }
+    .role-table tr:hover td { background: rgba(212,168,67,0.04); }
+    .role-table td:first-child { width: 150px; font-family: var(--font-mono); font-size: 13px; color: var(--gold); letter-spacing: 1px; white-space: nowrap; }
+
+    /* ========== Duty / Req cards ========== */
+    .card-list { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card-item {
+      position: relative; padding: 22px 24px 22px 52px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      color: var(--fg-secondary); font-size: 15px;
+      transition: border-color .25s ease, transform .25s ease;
+    }
+    .card-item:hover { border-color: rgba(212,168,67,0.45); transform: translateY(-3px); }
+    .card-item::before {
+      content: ''; position: absolute; left: 24px; top: 30px;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--gold); box-shadow: 0 0 10px rgba(212,168,67,0.7);
     }
     .req-bonus {
-      margin-top: 26px; padding: 20px 24px;
-      background: rgba(74,154,138,0.08); border: 1px solid rgba(74,154,138,0.3);
-      border-radius: var(--radius); font-size: 14px;
+      margin-top: 28px; padding: 24px 28px;
+      background: rgba(74,154,138,0.08); border: 1px solid rgba(74,154,138,0.32);
+      border-radius: var(--radius); font-size: 15px;
     }
-    .req-bonus strong { color: var(--mist); display: block; margin-bottom: 6px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 1.5px; font-weight: 600; }
+    .req-bonus strong { color: var(--mist); display: block; margin-bottom: 8px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 1.5px; font-weight: 600; }
 
-    .benefit-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    /* ========== Benefits：大图主角布局 ========== */
+    .benefit-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px; }
     .benefit-card {
-      padding: 30px 26px;
+      position: relative;
+      padding: 52px 44px 44px;
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
       backdrop-filter: blur(12px);
-      transition: transform .3s, border-color .3s;
+      text-align: center;
+      overflow: hidden;
+      transition: transform .35s ease, border-color .35s ease, box-shadow .35s ease;
     }
-    .benefit-card:hover { transform: translateY(-4px); border-color: rgba(212,168,67,0.5); }
+    .benefit-card::after {
+      content: ''; position: absolute; inset: auto 20% -40% 20%; height: 60%;
+      background: radial-gradient(ellipse at 50% 100%, rgba(212,168,67,0.14), transparent 70%);
+      pointer-events: none;
+    }
+    .benefit-card:hover { transform: translateY(-8px); border-color: rgba(212,168,67,0.55); box-shadow: 0 28px 70px rgba(0,0,0,0.5); }
     .icon-slot {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 136px; height: 136px; margin-bottom: 20px;
-      overflow: hidden;
-      flex-shrink: 0;
+      overflow: hidden; flex-shrink: 0;
     }
     .icon-slot img { width: 100%; height: 100%; object-fit: contain; }
-    .benefit-title { font-family: var(--font-display); font-size: 19px; font-weight: 600; margin-bottom: 8px; }
-    .benefit-desc { color: var(--fg-secondary); font-size: 14px; line-height: 1.65; }
+    .benefit-card .icon-slot {
+      width: 208px; height: 208px; margin-bottom: 26px;
+      filter: drop-shadow(0 12px 28px rgba(0,0,0,0.5));
+    }
+    .benefit-title { font-family: var(--font-display); font-size: 23px; font-weight: 600; margin-bottom: 12px; }
+    .benefit-desc { color: var(--fg-secondary); font-size: 15px; line-height: 1.7; max-width: 340px; margin: 0 auto; }
 
     /* ========== Apply ========== */
     .apply {
-      padding: 100px 24px 110px; text-align: center;
+      position: relative;
+      padding: 130px 24px 140px; text-align: center;
       border-top: 1px solid rgba(255,255,255,0.06);
-      background: radial-gradient(ellipse 60% 55% at 50% 60%, rgba(212,168,67,0.08), transparent);
+      background:
+        radial-gradient(ellipse 50% 55% at 50% 62%, rgba(212,168,67,0.12), transparent),
+        var(--bg);
+      overflow: hidden;
     }
-    .apply .icon-slot { width: 168px; height: 168px; margin: 0 auto 28px; }
-    .apply-title { font-family: var(--font-display); font-weight: 700; font-size: clamp(24px, 4vw, 36px); margin-bottom: 12px; }
-    .apply-desc { color: var(--fg-secondary); font-size: 14px; margin-bottom: 32px; font-family: var(--font-mono); }
-    .apply .btn-primary { font-size: 16px; padding: 17px 42px; }
-    .apply-back { display: inline-block; margin-top: 28px; color: var(--fg-secondary); font-size: 13px; font-family: var(--font-mono); }
+    .apply::before {
+      content: ''; position: absolute; top: 0; left: 20%; right: 20%; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(212,168,67,0.5), transparent);
+    }
+    .apply .icon-slot {
+      width: 220px; height: 220px; margin: 0 auto 34px;
+      filter: drop-shadow(0 16px 44px rgba(212,168,67,0.28));
+    }
+    .apply-title { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 4.4vw, 40px); margin-bottom: 14px; }
+    .apply-desc { color: var(--fg-secondary); font-size: 14px; margin-bottom: 40px; font-family: var(--font-mono); }
+    .apply .btn-primary { font-size: 17px; padding: 19px 48px; }
+    .apply-back { display: inline-block; margin-top: 32px; color: var(--fg-secondary); font-size: 13px; font-family: var(--font-mono); }
 
     @media (max-width: 768px) {
       .nav { padding: 12px 16px; }
-      .about-grid { grid-template-columns: 1fr; }
+      .section { padding: 72px 20px; }
       .case-grid { grid-template-columns: 1fr; }
+      .card-list { grid-template-columns: 1fr; }
       .benefit-grid { grid-template-columns: 1fr; }
-      .section { padding: 64px 20px; }
+      .benefit-card { padding: 40px 28px 36px; }
+      .benefit-card .icon-slot { width: 168px; height: 168px; }
+      .apply .icon-slot { width: 172px; height: 172px; }
+      .role-table td:first-child { width: auto; white-space: normal; display: block; padding-bottom: 4px; }
+      .role-table td { padding: 16px 20px; }
     }
   </style>
   <script>
@@ -193,86 +252,88 @@
   <!-- Hero -->
   <header class="hero">
     <img class="hero-bg" src="assets/placeholder/recruit-hero.jpg" alt="">
-    <div class="hero-label" data-i18n="hero.label">09  RECRUIT</div>
-    <h1 class="hero-title" data-i18n="hero.title">TikTok Game Anchor</h1>
-    <div class="hero-subtitle" data-i18n="hero.subtitle">Nationwide Vietnam · Remote training & streaming</div>
-    <a class="btn-primary" href="mailto:talent@dinoraid.com?subject=Anchor%20Application" onclick="trackApply('hero')"><span data-i18n="hero.cta">Apply Now</span></a>
+    <div class="hero-label reveal" data-i18n="hero.label">09  RECRUIT</div>
+    <h1 class="hero-title reveal" data-i18n="hero.title">TikTok Game Anchor</h1>
+    <div class="hero-subtitle reveal" data-i18n="hero.subtitle">Nationwide Vietnam · Remote training & streaming</div>
+    <a class="btn-primary reveal" href="mailto:talent@dinoraid.com?subject=Anchor%20Application" onclick="trackApply('hero')"><span data-i18n="hero.cta">Apply Now</span></a>
   </header>
 
   <!-- 01 ABOUT -->
   <section class="section" id="about">
-    <div class="section-label" data-i18n="about.label">01  ABOUT</div>
-    <h2 class="section-title" data-i18n="about.title">About Us</h2>
-    <p class="section-desc" data-i18n="about.desc" style="margin-bottom:36px;">We are an internet company focused on game promotion and operation...</p>
-    <div class="about-grid">
-      <div>
-        <div class="case-title" data-i18n="about.caseTitle">优秀主播案例 · 游戏排行榜第 1 名</div>
-        <div class="case-grid">
-          <div class="case-item">
-            <img src="assets/placeholder/anchor-case-1.jpg" alt="Heni ranking #1">
-            <div class="case-caption"><strong data-i18n="about.case1.name">Heni Đảo Khủng Long</strong> · <span data-i18n="about.case1.desc">人气直播第 1 名 · 3.0M 点赞</span></div>
-          </div>
-          <div class="case-item">
-            <img src="assets/placeholder/anchor-case-2.jpg" alt="Zio ranking #1">
-            <div class="case-caption"><strong data-i18n="about.case2.name">Zio Main Game</strong> · <span data-i18n="about.case2.desc">游戏榜第 1 名 · 18.4M 点赞</span></div>
-          </div>
+    <div class="section-label reveal" data-i18n="about.label">01  ABOUT</div>
+    <h2 class="section-title reveal" data-i18n="about.title">About Us</h2>
+    <div class="about-desc-wrap reveal">
+      <p class="section-desc" data-i18n="about.desc">We are an internet company focused on game promotion and operation...</p>
+    </div>
+    <div class="reveal">
+      <div class="case-title" data-i18n="about.caseTitle">优秀主播案例 · 游戏排行榜第 1 名</div>
+      <div class="case-grid">
+        <div class="case-item">
+          <img src="assets/placeholder/anchor-case-1.jpg" alt="Heni ranking #1">
+          <div class="case-caption"><strong data-i18n="about.case1.name">Heni Đảo Khủng Long</strong> · <span data-i18n="about.case1.desc">人气直播第 1 名 · 3.0M 点赞</span></div>
         </div>
-        <div class="about-links" style="margin-top:20px;">
-          <a href="https://www.tiktok.com/@henidaokhunglong" target="_blank">TikTok @henidaokhunglong</a>
-          <a href="https://www.tiktok.com/@riconsinhton" target="_blank">TikTok @riconsinhton</a>
+        <div class="case-item">
+          <img src="assets/placeholder/anchor-case-2.jpg" alt="Zio ranking #1">
+          <div class="case-caption"><strong data-i18n="about.case2.name">Zio Main Game</strong> · <span data-i18n="about.case2.desc">游戏榜第 1 名 · 18.4M 点赞</span></div>
         </div>
+      </div>
+      <div class="about-links">
+        <a href="https://www.tiktok.com/@henidaokhunglong" target="_blank">TikTok @henidaokhunglong</a>
+        <a href="https://www.tiktok.com/@riconsinhton" target="_blank">TikTok @riconsinhton</a>
       </div>
     </div>
   </section>
 
   <!-- 02 ROLE -->
   <section class="section" id="role">
-    <div class="section-label" data-i18n="role.label">02  ROLE</div>
-    <h2 class="section-title" data-i18n="role.title">Position</h2>
-    <table class="role-table">
-      <tr>
-        <td data-i18n="role.nameLabel">Title</td>
-        <td data-i18n="role.nameValue">TikTok Game Anchor</td>
-      </tr>
-      <tr>
-        <td data-i18n="role.locLabel">Location</td>
-        <td data-i18n="role.locValue">Nationwide Vietnam, remote training & streaming</td>
-      </tr>
-      <tr>
-        <td data-i18n="role.addrLabel">Office</td>
-        <td data-i18n="role.addrValue">Phòng 201, Tòa ST Moritz, 1014 Đường Phạm Văn Đồng, Phường Hiệp Bình Chánh, TP. Thủ Đức, TP. Hồ Chí Minh</td>
-      </tr>
-    </table>
+    <div class="section-label reveal" data-i18n="role.label">02  ROLE</div>
+    <h2 class="section-title reveal" data-i18n="role.title">Position</h2>
+    <div class="reveal">
+      <table class="role-table">
+        <tr>
+          <td data-i18n="role.nameLabel">Title</td>
+          <td data-i18n="role.nameValue">TikTok Game Anchor</td>
+        </tr>
+        <tr>
+          <td data-i18n="role.locLabel">Location</td>
+          <td data-i18n="role.locValue">Nationwide Vietnam, remote training & streaming</td>
+        </tr>
+        <tr>
+          <td data-i18n="role.addrLabel">Office</td>
+          <td data-i18n="role.addrValue">Phòng 201, Tòa ST Moritz, 1014 Đường Phạm Văn Đồng, Phường Hiệp Bình Chánh, TP. Thủ Đức, TP. Hồ Chí Minh</td>
+        </tr>
+      </table>
+    </div>
   </section>
 
   <!-- 03 DUTIES -->
   <section class="section" id="duties">
-    <div class="section-label" data-i18n="duties.label">03  DUTIES</div>
-    <h2 class="section-title" data-i18n="duties.title">Responsibilities</h2>
-    <ul class="duty-list">
-      <li data-i18n="duties.i1">Host game livestreams on TikTok</li>
-      <li data-i18n="duties.i2">Actively interact with viewers to boost engagement</li>
-      <li data-i18n="duties.i3">Introduce gameplay, events and featured content</li>
-      <li data-i18n="duties.i4">Maintain a positive livestream atmosphere and improve user retention</li>
-      <li data-i18n="duties.i5">Cooperate with the operations team on promotional campaigns</li>
-      <li data-i18n="duties.i6">Collect user feedback and provide suggestions to the team</li>
-      <li data-i18n="duties.i7">Complete streaming and content production tasks assigned by the company</li>
-    </ul>
+    <div class="section-label reveal" data-i18n="duties.label">03  DUTIES</div>
+    <h2 class="section-title reveal" data-i18n="duties.title">Responsibilities</h2>
+    <div class="card-list reveal">
+      <div class="card-item" data-i18n="duties.i1">Host game livestreams on TikTok</div>
+      <div class="card-item" data-i18n="duties.i2">Actively interact with viewers to boost engagement</div>
+      <div class="card-item" data-i18n="duties.i3">Introduce gameplay, events and featured content</div>
+      <div class="card-item" data-i18n="duties.i4">Maintain a positive livestream atmosphere and improve user retention</div>
+      <div class="card-item" data-i18n="duties.i5">Cooperate with the operations team on promotional campaigns</div>
+      <div class="card-item" data-i18n="duties.i6">Collect user feedback and provide suggestions to the team</div>
+      <div class="card-item" data-i18n="duties.i7">Complete streaming and content production tasks assigned by the company</div>
+    </div>
   </section>
 
   <!-- 04 REQUIREMENTS -->
   <section class="section" id="req">
-    <div class="section-label" data-i18n="req.label">04  REQUIREMENTS</div>
-    <h2 class="section-title" data-i18n="req.title">Requirements</h2>
-    <ul class="req-list">
-      <li data-i18n="req.i1">18 years or older</li>
-      <li data-i18n="req.i2">Passionate about performance, with strong expressiveness and emotional delivery</li>
-      <li data-i18n="req.i3">Distinctive voice, clear articulation, infectious language</li>
-      <li data-i18n="req.i4">Familiar with or willing to learn PC gaming; no 3D motion sickness</li>
-      <li data-i18n="req.i5">Must have own computer and stable streaming setup</li>
-      <li data-i18n="req.i6">No streaming experience required — systematic pre-job training provided</li>
-    </ul>
-    <div class="req-bonus">
+    <div class="section-label reveal" data-i18n="req.label">04  REQUIREMENTS</div>
+    <h2 class="section-title reveal" data-i18n="req.title">Requirements</h2>
+    <div class="card-list reveal">
+      <div class="card-item" data-i18n="req.i1">18 years or older</div>
+      <div class="card-item" data-i18n="req.i2">Passionate about performance, with strong expressiveness and emotional delivery</div>
+      <div class="card-item" data-i18n="req.i3">Distinctive voice, clear articulation, infectious language</div>
+      <div class="card-item" data-i18n="req.i4">Familiar with or willing to learn PC gaming; no 3D motion sickness</div>
+      <div class="card-item" data-i18n="req.i5">Must have own computer and stable streaming setup</div>
+      <div class="card-item" data-i18n="req.i6">No streaming experience required — systematic pre-job training provided</div>
+    </div>
+    <div class="req-bonus reveal">
       <strong data-i18n="req.bonusTitle">Bonus (not required)</strong>
       <span data-i18n="req.bonus">Experience in short drama, dubbing, hosting, theater, livestreaming or short-video performance is a plus</span>
     </div>
@@ -280,25 +341,25 @@
 
   <!-- 05 BENEFITS -->
   <section class="section" id="benefits">
-    <div class="section-label" data-i18n="benefits.label">05  BENEFITS</div>
-    <h2 class="section-title" data-i18n="benefits.title">Compensation & Benefits</h2>
+    <div class="section-label reveal" data-i18n="benefits.label">05  BENEFITS</div>
+    <h2 class="section-title reveal" data-i18n="benefits.title">Compensation & Benefits</h2>
     <div class="benefit-grid">
-      <div class="benefit-card">
+      <div class="benefit-card reveal">
         <div class="icon-slot"><img src="assets/placeholder/icon-salary.png" alt=""></div>
         <div class="benefit-title" data-i18n="benefits.b1.title">Paid Base Salary</div>
         <div class="benefit-desc" data-i18n="benefits.b1.desc">Base salary of 5,500K VND+ during training (negotiable)</div>
       </div>
-      <div class="benefit-card">
+      <div class="benefit-card reveal">
         <div class="icon-slot"><img src="assets/placeholder/icon-bonus.png" alt=""></div>
         <div class="benefit-title" data-i18n="benefits.b2.title">Unlimited Incentives</div>
         <div class="benefit-desc" data-i18n="benefits.b2.desc">Live-stream revenue incentives with no cap</div>
       </div>
-      <div class="benefit-card">
+      <div class="benefit-card reveal">
         <div class="icon-slot"><img src="assets/placeholder/icon-training.png" alt=""></div>
         <div class="benefit-title" data-i18n="benefits.b3.title">Free Training</div>
         <div class="benefit-desc" data-i18n="benefits.b3.desc">2-week basic training + 2-month mentor-guided livestreaming</div>
       </div>
-      <div class="benefit-card">
+      <div class="benefit-card reveal">
         <div class="icon-slot"><img src="assets/placeholder/icon-career.png" alt=""></div>
         <div class="benefit-title" data-i18n="benefits.b4.title">Career Growth</div>
         <div class="benefit-desc" data-i18n="benefits.b4.desc">Excellent career development with an international team environment</div>
@@ -308,10 +369,10 @@
 
   <!-- Apply -->
   <section class="apply">
-    <div class="icon-slot"><img src="assets/placeholder/icon-mail.png" alt=""></div>
-    <div class="apply-title" data-i18n="apply.title">Send your resume and join the Dinosaur Island family</div>
-    <div class="apply-desc" data-i18n="apply.desc">Email subject: Anchor Application - Your Name</div>
-    <a class="btn-primary" href="mailto:talent@dinoraid.com?subject=Anchor%20Application" onclick="trackApply('footer')" data-i18n="apply.btn">Send resume to talent@dinoraid.com</a>
+    <div class="icon-slot reveal"><img src="assets/placeholder/icon-mail.png" alt=""></div>
+    <div class="apply-title reveal" data-i18n="apply.title">Send your resume and join the Dinosaur Island family</div>
+    <div class="apply-desc reveal" data-i18n="apply.desc">Email subject: Anchor Application - Your Name</div>
+    <a class="btn-primary reveal" href="mailto:talent@dinoraid.com?subject=Anchor%20Application" onclick="trackApply('footer')" data-i18n="apply.btn">Send resume to talent@dinoraid.com</a>
     <div><a class="apply-back" href="index-v2.html" data-i18n="apply.back">Back to Game Intro</a></div>
   </section>
 
@@ -327,6 +388,19 @@
       var traceId = window.Analytics.startTrace('apply', { position: position });
       window.Analytics.endTrace(traceId, 'success', { position: position });
     }
+
+    /* ========== Reveal on scroll ========== */
+    (function () {
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry, i) {
+          if (entry.isIntersecting) {
+            setTimeout(function () { entry.target.classList.add('visible'); }, (i % 4) * 90);
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+      document.querySelectorAll('.reveal').forEach(function (el) { observer.observe(el); });
+    })();
   </script>
   <script src="assets/i18n.js"></script>
 </body>
