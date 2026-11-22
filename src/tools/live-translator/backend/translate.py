@@ -59,8 +59,9 @@ _SYSTEM_TMPL = (
     '若输入仅为名称、术语或短词组，保持原样，不添加语气词。\n'
     '3. {glossary}'
     '4. 保持原意完整，适合直接发给玩家。\n'
-    '5. **混合输入处理**：若输入中混有已是{lang}的内容（命令、前缀、名称、编号、表情等），'
-    '这些部分保持原样并保留在原有位置，只把其中的中文翻译成{lang}；'
+    '5. **混合输入处理**：逐段判断输入的语言——已是{lang}的片段（命令、编号、表情、'
+    '已译好的名称等）保持原样并留在原位置；所有中文片段都必须翻译成{lang}，'
+    '绝对不允许中文原文未译出现在结果中。'
     '**特别注意：【】只是名称的标记符号，若括号内仍是中文（如【黄飞鸿】），必须把内容翻译并保留括号'
     '（如【Huỳnh Phi Hồng】）；【】内的功能性标签（如【翻译】【公告】【通知】）同样要翻译内容并保留括号'
     '（如【翻译】→【Dịch】）；不得整段照抄、不得丢弃任何【】片段，'
@@ -80,8 +81,9 @@ _SYSTEM_TO_ZH = (
     '要求：\n'
     '1. 准确、通顺的中文，保留原意与说话语气。\n'
     '2. {glossary}'
-    '3. **混合输入处理**：若输入中混有已是中文的内容（命令、前缀、名称、编号等），'
-    '这些部分保持原样并保留在原有位置，只把其中的{lang}翻译成中文；'
+    '3. **混合输入处理**：逐段判断输入的语言——已是中文的片段（命令、编号、表情等）'
+    '保持原样并留在原位置；所有{lang}片段都必须翻译成中文，'
+    '绝对不允许{lang}原文整段未译出现在结果中。'
     '**特别注意：【】只是名称的标记符号，若括号内仍是{lang}（如【Bạo Chúa】），必须把内容译成中文并保留括号'
     '（如【霸王龙】）；【】内的功能性标签同样要翻译内容并保留括号（如【Dịch】→【翻译】）；'
     '不得整段照抄、不得丢弃任何【】片段，'
@@ -134,14 +136,17 @@ def _term_pairs(hits, target_lang, to_zh):
 
 
 def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
-              soften=False, soften_extra=''):
-    """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设；to_zh=外语译中文。"""
+              soften=False, soften_extra='', extra=''):
+    """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设；to_zh=外语译中文。
+    extra=附加系统指令（如漏译重试点名）。"""
     built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
     if built is None:
         return None, '不支持的目标语言或语气'
     system, hits = built
     if not config.DEEPSEEK_API_KEY:
         return None, '服务器未配置 DeepSeek API Key'
+    if extra:
+        system += '\n' + extra + '\n'
     if soften:
         system += ('\n软化要求（外科手术式，勿整句重写）：译文中如出现粗鲁或敏感词语，'
                    '只把这些词替换为更委婉、意思相近的说法（例如 ngu→chưa quen、'

@@ -571,6 +571,19 @@ def admin_tone_ai_desc():
     desc, error = translate.ai_tone_desc(keyword)
     if error:
         return err(error, 502)
+
+    # 漏译兜底（中→外）：模型偶发把中文片段原样保留；剥掉【】后结果仍含汉字=漏译，点名重试一次
+    if not to_zh:
+        stripped = re.sub(r'【[^】]*】', '', result['result'])
+        if re.search(r'[\u4e00-\u9fff]', stripped):
+            retried, retry_err = translate.translate(
+                text, target_lang, tone, tones=tones_for_prompt, to_zh=False,
+                extra='上次结果中仍有中文片段未翻译：所有中文都必须翻译成目标语言，'
+                      '不得把任何中文原文原样保留在结果中。')
+            if not retry_err:
+                re_stripped = re.sub(r'【[^】]*】', '', retried['result'])
+                if not re.search(r'[\u4e00-\u9fff]', re_stripped):
+                    result = retried   # 重试干净才采用
     return ok(desc=desc)
 
 
@@ -890,6 +903,47 @@ def q_one_message(mid):
 
 # ---------- 翻译 ----------
 
+# 连续中文段（含中文标点、【】等中文符号），用于混合输入切分
+_ZH_RUN_RE = re.compile(r'[\u4e00-\u9fff\u3000-\u303f\uff01-\uff5e【】〔〕「」『』]+')
+
+
+def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False):
+    """中→外混合输入兜底：切出中文段逐段翻译后原位拼接，非中文段原样保留。
+
+    模型对「目标语+中文」混合句偶发整段照抄（点名重试无效），切分翻译根除该问题。
+    返回 None 表示非混合输入，走常规整句翻译。
+    """
+    runs = []
+    pos = 0
+    for m in _ZH_RUN_RE.finditer(text):
+        if m.start() > pos:
+            runs.append((False, text[pos:m.start()]))
+        runs.append((True, m.group()))
+        pos = m.end()
+    if pos < len(text):
+        runs.append((False, text[pos:]))
+    if not any(z for z, _ in runs) or not any(not z for z, _ in runs):
+        return None   # 纯中文或纯外语，常规翻译
+    parts, backs, prof, reasons = [], [], False, []
+    for is_zh, seg in runs:
+        if not is_zh:
+            parts.append(seg)
+            continue
+        r, e = translate.translate(seg, target_lang, tone,
+                                   tones=tones_for_prompt, soften=soften)
+        if e or not r or not r.get('result'):
+            return None   # 分段失败：回退整句翻译，由漏译检测再兜
+        parts.append(r['result'])
+        if r.get('back'):
+            backs.append(r['back'])
+        if r.get('profanity'):
+            prof = True
+        if r.get('reason'):
+            reasons.append(r['reason'])
+    return {'result': ''.join(parts), 'back': ' '.join(backs),
+            'profanity': prof, 'reason': '; '.join(reasons) if reasons else None,
+            'terms': []}
+
 @app.route('/api/translate', methods=['POST'])
 def do_translate():
     user, resp_err = require_user()
@@ -948,6 +1002,16 @@ def do_translate():
         result, error = translate.qwen_translate(text, target_lang, tone,
                                                  tones=tones_for_prompt, to_zh=to_zh,
                                                  soften=soften)
+    elif not to_zh:
+        # 中→外混合输入：中文段与非中文段切分翻译（模型对混合句偶发整段照抄，切分根除）
+        result = _translate_mixed_zh(text, target_lang, tone, tones_for_prompt,
+                                     soften=soften)
+        if result is None:
+            result, error = translate.translate(text, target_lang, tone,
+                                                tones=tones_for_prompt, to_zh=to_zh,
+                                                soften=soften)
+        else:
+            error = None
     else:
         result, error = translate.translate(text, target_lang, tone,
                                             tones=tones_for_prompt, to_zh=to_zh,
