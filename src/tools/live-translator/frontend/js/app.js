@@ -256,6 +256,42 @@
     return Promise.reject(new Error('当前浏览器不支持自动复制'));
   }
 
+  var TIP_SELECTOR = '.pt-main, .pt-badge, .char-main b, .char-trans';
+  var tipEl = null;
+  function hideTip() { if (tipEl) tipEl.style.display = 'none'; }
+  function ensureTip() {
+    if (!tipEl) {
+      tipEl = document.createElement('div');
+      tipEl.className = 'ui-tip';
+      document.body.appendChild(tipEl);
+    }
+    return tipEl;
+  }
+  function isClipped(el) {
+    return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+  }
+  // 事件委托：mouseover 即时出提示，无延迟；只有截断元素才触发
+  document.addEventListener('mouseover', function (e) {
+    var t = e.target.closest ? e.target.closest(TIP_SELECTOR) : null;
+    if (!t || !isClipped(t)) { hideTip(); return; }
+    var tip = ensureTip();
+    tip.textContent = t.textContent;   // line-clamp 只裁视觉，DOM 文本完整
+    tip.style.display = 'block';
+    var r = t.getBoundingClientRect();
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var x = Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, window.innerWidth - tw - 8));
+    var y = r.top - th - 8;
+    if (y < 8) y = r.bottom + 8;   // 上方放不下放下方
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  });
+  document.addEventListener('mouseout', function (e) {
+    var t = e.target.closest ? e.target.closest(TIP_SELECTOR) : null;
+    if (t) hideTip();
+  });
+  window.addEventListener('scroll', hideTip, true);
+  document.addEventListener('click', hideTip);
+
   function esc(s) {
     var d = document.createElement('div');
     d.textContent = s == null ? '' : String(s);
@@ -1283,7 +1319,7 @@
           display = '<span class="pt-main">' + esc(p.value) + '</span>';
         }
         btn.innerHTML = '<i>' + esc(PRESET_LABELS[kind]) + '</i>' + display;
-        btn.title = presetsEditing ? '点击删除该预设' : '点击插入输入框：' + presetInsertText(p);
+        btn.title = presetsEditing ? '点击删除该预设' : '';   // 悬停全文走 .ui-tip 速查，原生 title 有延迟且重叠
         btn.addEventListener('click', function (e) {
           if (presetsEditing) {
             if (!confirm('删除预设「' + p.value + '」？')) return;

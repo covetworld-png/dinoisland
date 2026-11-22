@@ -291,6 +291,16 @@ textarea { resize: vertical; font-family: inherit; }
   .side-bar { width: 100%; position: static; }
 }
 
+/* 悬停速查提示：仅当内容被截断时出现，零延迟显示完整文本（替代原生 title 的等待） */
+.ui-tip {
+  position: fixed; z-index: 9999; display: none;
+  max-width: 360px; padding: 6px 10px;
+  background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+  font-size: 12px; line-height: 1.5; color: var(--text);
+  white-space: pre-wrap; word-break: break-word; pointer-events: none;
+}
+
 /* ---------- 房间角色（侧栏管理区）：无卡片，划线分割，名称后 inline 小图标 ---------- */
 .sb-section h3 { font-size: 13px; margin: 0; }
 #side-chars { display: flex; flex-direction: column; }
