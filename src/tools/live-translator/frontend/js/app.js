@@ -756,7 +756,8 @@
       api('api/translate', {
         method: 'POST',
         body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone,
-                direction: state.dir, engine: state.engine, compare: state.cmp, soften: true }
+                direction: state.dir, engine: state.engine, compare: state.cmp, soften: true,
+                room_id: state.room ? state.room.room_id : undefined }
       }).then(function (d) {
         if (seq !== translateSeq) return;
         renderResult(text, d, '已换委婉说法');
@@ -791,7 +792,8 @@
     var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面是最新输入的完整译文
     api('api/translate', {
       method: 'POST',
-      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir, engine: state.engine, compare: state.cmp }
+      body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir, engine: state.engine, compare: state.cmp,
+              room_id: state.room ? state.room.room_id : undefined }
     }).then(function (d) {
       if (seq !== translateSeq) return;  // 已有更新的请求
       renderResult(text, d, state.dir === 'to_zh' ? '实时预览 · 回车复制并存入房间' : '实时预览 · 回车复制并存入房间');
@@ -1572,15 +1574,25 @@
 
   function openMyTones() {
     $('overlay-tones').classList.remove('hidden');
+    var isAdminUser = state.user && state.user.role === 'admin';
+    $('tones-title').textContent = (state.room && !isAdminUser)
+      ? '语气预设（房间 + 我的）' : '我的语气预设';
     var box = $('my-tones');
     box.innerHTML = '<div class="empty">加载中…</div>';
-    api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
+    // 与语气栏同一数据源：房内拉「全局+个人+房间」，房外拉「全局+个人」
+    var url = state.room
+      ? 'api/rooms/' + state.room.room_id + '/tones?token=' + encodeURIComponent(state.token)
+      : 'api/my-tones?token=' + encodeURIComponent(state.token);
+    api(url).then(function (d) {
       box.innerHTML = '';
       var note = document.createElement('p');
       note.className = 'muted small-text';
-      note.textContent = (state.user && state.user.role === 'admin')
+      var isAdminUser = state.user && state.user.role === 'admin';
+      note.textContent = isAdminUser
         ? '管理员：这里新增/修改的语气直接保存为全局语气，房间内所有人可用。'
-        : '新增或修改后自动出现在输入框上方的语气栏，点选即生效。';
+        : (state.room
+          ? '「房间」语气：本房间所有人可见可用；「我的」语气：仅自己可见。'
+          : '新增或修改后自动出现在输入框上方的语气栏，点选即生效。');
       box.appendChild(note);
 
       /* 新增区 */
@@ -1591,8 +1603,28 @@
         '<input id="mt-new-name" maxlength="20" placeholder="语气名称，如：豪迈">' +
         '<textarea id="mt-new-desc" rows="2" maxlength="200" placeholder="描述口吻、用词特点与适用场景，可点 AI 填写"></textarea>' +
         '<div class="app-actions"><button id="mt-new-ai" type="button">AI 填写</button>' +
-        '<button class="approve" id="mt-new-add" type="button">新增我的语气</button></div>';
+        '<button class="approve" id="mt-new-add" type="button">新增语气</button></div>';
       box.appendChild(addDiv);
+      // 房内非管理员：可选保存范围（房间共享 or 个人私有）
+      var toneScope = 'mine';
+      if (state.room && !isAdminUser) {
+        toneScope = 'room';
+        var scopeRow = document.createElement('div');
+        scopeRow.className = 'chip-row';
+        scopeRow.style.margin = '6px 0';
+        scopeRow.innerHTML =
+          '<button type="button" class="chip active" data-scope="room">存到房间（大家可用）</button>' +
+          '<button type="button" class="chip" data-scope="mine">存为我的（仅自己）</button>';
+        Array.prototype.forEach.call(scopeRow.querySelectorAll('.chip'), function (c) {
+          c.addEventListener('click', function () {
+            toneScope = c.getAttribute('data-scope');
+            Array.prototype.forEach.call(scopeRow.querySelectorAll('.chip'), function (x) {
+              x.classList.toggle('active', x === c);
+            });
+          });
+        });
+        addDiv.insertBefore(scopeRow, addDiv.querySelector('.app-actions'));
+      }
       $('mt-new-ai').addEventListener('click', function () {
         var btn = $('mt-new-ai');
         var keyword = $('mt-new-name').value.trim();
@@ -1611,8 +1643,8 @@
         var name = $('mt-new-name').value.trim();
         var desc = $('mt-new-desc').value.trim();
         if (!name || !desc) { toast('填名称和描述', true); return; }
-        var key = 'my_' + Math.random().toString(36).slice(2, 8);
-        upsertMyTone(key, name, desc, { select: true });   // 新增后自动选中上栏
+        var key = (toneScope === 'room' ? 'rt_' : 'my_') + Math.random().toString(36).slice(2, 8);
+        upsertMyTone(key, name, desc, { select: true, scope: toneScope, create: true });   // 新增后自动选中上栏
       });
 
       /* 已有语气：查看态列表，编辑时行内展开 */
@@ -1629,16 +1661,17 @@
   }
 
   function renderToneView(row, t) {
+    var editable = t.room || t.custom;
     row.innerHTML =
       '<div class="tone-info">' +
       '<div class="tone-title"><b>' + esc(t.name) + '</b>' +
-      '<span class="msg-tag">' + (t.custom ? '自定义' : '默认') + '</span></div>' +
+      '<span class="msg-tag">' + (t.room ? '房间' : (t.custom ? '我的' : '默认')) + '</span></div>' +
       '<div class="tone-desc-view">' + esc(t.desc) + '</div></div>' +
       '<div class="char-ops">' +
-      '<button type="button" data-act="edit" title="编辑">' + TONE_SVG_EDIT + '</button>' +
-      (t.custom ? '<button type="button" class="danger" data-act="del" title="删除">' + TONE_SVG_TRASH + '</button>' : '') +
+      (editable ? '<button type="button" data-act="edit" title="编辑">' + TONE_SVG_EDIT + '</button>' : '') +
+      (editable ? '<button type="button" class="danger" data-act="del" title="删除">' + TONE_SVG_TRASH + '</button>' : '') +
       '</div>';
-    row.querySelector('[data-act="edit"]').addEventListener('click', function () {
+    row.querySelector('[data-act="edit"]') && row.querySelector('[data-act="edit"]').addEventListener('click', function () {
       renderToneEdit(row, t);
     });
     var delBtn = row.querySelector('[data-act="del"]');
@@ -1675,7 +1708,8 @@
     row.querySelector('.tone-save').addEventListener('click', function () {
       upsertMyTone(t.key,
         row.querySelector('.tone-name').value.trim(),
-        row.querySelector('.tone-desc').value.trim());
+        row.querySelector('.tone-desc').value.trim(),
+        t.room ? { scope: 'room' } : undefined);
     });
     row.querySelector('.tone-cancel').addEventListener('click', function () {
       renderToneView(row, t);
@@ -1698,6 +1732,20 @@
         openMyTones();
         refreshMyTonesChips();
         if (opts && opts.select) translateNow({ silent: true, force: true });
+      }).catch(function (e) { toast(e.message, true); });
+      return;
+    }
+    if (opts && opts.scope === 'room' && state.room) {
+      var base = 'api/rooms/' + state.room.room_id + '/tones';
+      var req2 = opts.create
+        ? api(base, { method: 'POST', body: { token: state.token, name: name, desc: desc } })
+        : api(base + '/' + key, { method: 'PUT', body: { token: state.token, name: name, desc: desc } });
+      req2.then(function (r) {
+        toast(opts.select ? '已保存为房间语气，本房间所有人可用' : '已保存');
+        if (opts.select && r.key) state.tone = r.key;
+        openMyTones();
+        refreshMyTonesChips();
+        if (opts.select) translateNow({ silent: true, force: true });
       }).catch(function (e) { toast(e.message, true); });
       return;
     }
@@ -1731,6 +1779,17 @@
         }).catch(function (e) { toast(e.message, true); });
       return;
     }
+    if (t.key.indexOf('rt_') === 0 && state.room) {
+      api('api/rooms/' + state.room.room_id + '/tones/' + t.key,
+          { method: 'DELETE', body: { token: state.token } })
+        .then(function () {
+          if (state.tone === t.key) state.tone = '';
+          toast('已删除房间语气：' + t.name);
+          openMyTones();
+          refreshMyTonesChips();
+        }).catch(function (e) { toast(e.message, true); });
+      return;
+    }
     api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
       var tones = d.tones.filter(function (x) { return x.custom && x.key !== t.key; })
         .map(function (x) { return { key: x.key, name: x.name, desc: x.desc }; });
@@ -1748,7 +1807,11 @@
 
   var myTonesRetry = 0;
   function refreshMyTonesChips() {
-    api('api/my-tones?token=' + encodeURIComponent(state.token)).then(function (d) {
+    // 在房间：拉「全局+个人+房间」合并集；未进房：拉「全局+个人」
+    var url = state.room
+      ? 'api/rooms/' + state.room.room_id + '/tones?token=' + encodeURIComponent(state.token)
+      : 'api/my-tones?token=' + encodeURIComponent(state.token);
+    api(url).then(function (d) {
       myTonesRetry = 0;
       toneKeys = d.tones.map(function (t) {
         tonesMap[t.key] = t.name;

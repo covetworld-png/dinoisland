@@ -108,6 +108,17 @@ CREATE TABLE IF NOT EXISTS translate_logs (
     created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_tlogs_time ON translate_logs(created_at);
+-- 房间语气：房内成员共享的自定义语气（任何人可增删改，仅本房可见）
+CREATE TABLE IF NOT EXISTS room_tones (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id    INTEGER NOT NULL REFERENCES rooms(id),
+    key        TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    desc       TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_room_tones_room ON room_tones(room_id);
 CREATE INDEX IF NOT EXISTS idx_presets_room ON room_presets(room_id);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
@@ -440,6 +451,30 @@ def update_tone(key, name, desc):
 
 def delete_tone(key):
     execute('DELETE FROM tones WHERE key = ?', (key,))
+
+
+# ---------- room_tones（房间共享语气） ----------
+
+def add_room_tone(rid, key, name, desc, created_by=''):
+    execute('INSERT INTO room_tones(room_id, key, name, desc, created_by) VALUES(?,?,?,?,?)',
+            (rid, key, name, desc, created_by))
+
+
+def get_room_tone(rid, key):
+    return q('SELECT * FROM room_tones WHERE room_id = ? AND key = ?', (rid, key), one=True)
+
+
+def update_room_tone(rid, key, name, desc):
+    execute('UPDATE room_tones SET name = ?, desc = ? WHERE room_id = ? AND key = ?',
+            (name, desc, rid, key))
+
+
+def delete_room_tone(rid, key):
+    execute('DELETE FROM room_tones WHERE room_id = ? AND key = ?', (rid, key))
+
+
+def list_room_tones(rid):
+    return q('SELECT * FROM room_tones WHERE room_id = ? ORDER BY id', (rid,))
 
 
 # ---------- settings ----------

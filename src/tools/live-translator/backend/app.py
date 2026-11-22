@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import sqlite3
 import time
 
@@ -568,6 +569,66 @@ def tone_ai_desc():
     return ok(desc=desc)
 
 
+# ---------- 房间共享语气（房内成员全员可见可用） ----------
+
+@app.route('/api/rooms/<int:rid>/tones', methods=['GET', 'POST'])
+def room_tones(rid):
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    if not models.get_room(rid):
+        return err('房间不存在', 404)
+    if request.method == 'GET':
+        merged = translate.get_tones()
+        custom = models.get_user_tones(user['id'])
+        if custom:
+            for k, v in custom.items():
+                if isinstance(v, dict) and v.get('desc'):
+                    merged[k] = v
+        room_keys = set()
+        for t in models.list_room_tones(rid):
+            if t['key'] not in merged:
+                merged[t['key']] = {'name': t['name'], 'desc': t['desc']}
+            room_keys.add(t['key'])
+        return ok(tones=[{'key': k, 'name': t['name'], 'desc': t['desc'],
+                          'custom': bool(custom and k in custom),
+                          'room': k in room_keys}
+                         for k, t in merged.items()])
+    data = request.json or {}
+    name = (data.get('name') or '').strip()
+    desc = (data.get('desc') or '').strip()
+    if not (1 <= len(name) <= 20):
+        return err('名称长度需 1-20 字')
+    if not (1 <= len(desc) <= 200):
+        return err('描述长度需 1-200 字')
+    key = 'rt_' + secrets.token_hex(3)
+    models.add_room_tone(rid, key, name, desc, user['nickname'])
+    return ok(key=key, message='已保存为房间语气，本房间所有人可用')
+
+
+@app.route('/api/rooms/<int:rid>/tones/<key>', methods=['PUT', 'DELETE'])
+def room_tone_item(rid, key):
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    if not models.get_room(rid):
+        return err('房间不存在', 404)
+    if not models.get_room_tone(rid, key):
+        return err('该房间语气不存在', 404)
+    if request.method == 'DELETE':
+        models.delete_room_tone(rid, key)
+        return ok(message='已删除')
+    data = request.json or {}
+    name = (data.get('name') or '').strip()
+    desc = (data.get('desc') or '').strip()
+    if not (1 <= len(name) <= 20):
+        return err('名称长度需 1-20 字')
+    if not (1 <= len(desc) <= 200):
+        return err('描述长度需 1-200 字')
+    models.update_room_tone(rid, key, name, desc)
+    return ok(message='已保存')
+
+
 # ---------- 复制留痕（审计：复制但未发送的译文） ----------
 
 @app.route('/api/translate-log', methods=['POST'])
@@ -776,8 +837,12 @@ def room_add_message(rid):
     target_lang = data.get('target_lang') or ''
     if not source_text or not result_text:
         return err('内容不能为空')
-    if (target_lang not in translate.LANGS and target_lang != 'zh') \
-            or tone not in translate.get_tones():
+    if (target_lang not in translate.LANGS and target_lang != 'zh'):
+        return err('语言或语气无效')
+    tone_pool = translate.get_tones()
+    for t in models.list_room_tones(rid):   # 房间语气同样可入消息
+        tone_pool[t['key']] = {'name': t['name'], 'desc': t['desc']}
+    if tone not in tone_pool:
         return err('语言或语气无效')
     room = models.get_room(rid)
     if room['langs'] and target_lang != 'zh' and target_lang not in room['langs'].split(','):
@@ -826,7 +891,13 @@ def do_translate():
         return err('内容过长（限 1000 字）')
     if target_lang not in translate.LANGS:
         return err('不支持的语言')
-    if not to_zh and tone not in translate.get_tones():
+    # 语气池 = 全局默认 + 房间共享语气（携带 room_id 时）；校验与提示词注入共用它
+    tone_pool = translate.get_tones()
+    room_id = data.get('room_id')
+    if room_id and models.get_room(int(room_id)):
+        for t in models.list_room_tones(int(room_id)):
+            tone_pool[t['key']] = {'name': t['name'], 'desc': t['desc']}
+    if not to_zh and tone not in tone_pool:
         return err('不支持的语气')
 
     # 限流：每 token×引擎 2 秒 1 次
@@ -837,16 +908,18 @@ def do_translate():
         return err('翻译太频繁，请稍候', 429)
     _last_translate[limit_key] = now
 
-    # 个人语气预设（管理员的全局 tones 为默认/回退）
+    # 个人语气预设（管理员的全局 tones 为默认/回退；房间语气已并入 tone_pool）
     user_tones = models.get_user_tones(user['id'])
     tones_for_prompt = None
     if user_tones:
         effective = {k: v for k, v in user_tones.items()
                      if isinstance(v, dict) and v.get('desc')}
         if effective:
-            merged = translate.get_tones()
+            merged = dict(tone_pool)
             merged.update(effective)
             tones_for_prompt = merged
+    elif room_id and models.get_room(int(room_id)):
+        tones_for_prompt = tone_pool
 
     if engine == 'qwen':
         result, error = translate.qwen_translate(text, target_lang, tone,
