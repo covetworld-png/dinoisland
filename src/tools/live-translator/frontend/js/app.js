@@ -1719,6 +1719,22 @@
   // 合并式保存：后端 PUT 为整体替换，先取已有自定义语气合并目标条目后再提交
   // 管理员直通全局语气表（伪用户 id=0 无个人语气存储；管理员的语气本就应全员可用）
   function upsertMyTone(key, name, desc, opts) {
+    // 房间语气优先判定（含管理员在房内管理房间语气），rt_ 键绝不进全局/个人通道
+    if ((opts && opts.scope === 'room') || key.indexOf('rt_') === 0) {
+      if (!state.room) { toast('进入房间后才能管理房间语气', true); return; }
+      var base = 'api/rooms/' + state.room.room_id + '/tones';
+      var req2 = opts && opts.create
+        ? api(base, { method: 'POST', body: { token: state.token, name: name, desc: desc } })
+        : api(base + '/' + key, { method: 'PUT', body: { token: state.token, name: name, desc: desc } });
+      req2.then(function (r) {
+        toast(opts && opts.select ? '已保存为房间语气，本房间所有人可用' : '已保存');
+        if (opts && opts.select && r.key) state.tone = r.key;
+        openMyTones();
+        refreshMyTonesChips();
+        if (opts && opts.select) translateNow({ silent: true, force: true });
+      }).catch(function (e) { toast(e.message, true); });
+      return;
+    }
     if (state.user && state.user.role === 'admin') {
       var isNew = key.indexOf('my_') === 0;   // 面板新增生成 my_ 前缀；全局语气编辑沿用其 key
       var req = isNew
@@ -1732,20 +1748,6 @@
         openMyTones();
         refreshMyTonesChips();
         if (opts && opts.select) translateNow({ silent: true, force: true });
-      }).catch(function (e) { toast(e.message, true); });
-      return;
-    }
-    if (opts && opts.scope === 'room' && state.room) {
-      var base = 'api/rooms/' + state.room.room_id + '/tones';
-      var req2 = opts.create
-        ? api(base, { method: 'POST', body: { token: state.token, name: name, desc: desc } })
-        : api(base + '/' + key, { method: 'PUT', body: { token: state.token, name: name, desc: desc } });
-      req2.then(function (r) {
-        toast(opts.select ? '已保存为房间语气，本房间所有人可用' : '已保存');
-        if (opts.select && r.key) state.tone = r.key;
-        openMyTones();
-        refreshMyTonesChips();
-        if (opts.select) translateNow({ silent: true, force: true });
       }).catch(function (e) { toast(e.message, true); });
       return;
     }
@@ -1769,22 +1771,22 @@
   }
 
   function deleteMyTone(t) {
-    if (state.user && state.user.role === 'admin') {
-      api('api/admin/tones/' + t.key, { method: 'DELETE', body: { token: state.token } })
-        .then(function () {
-          if (state.tone === t.key) state.tone = '';
-          toast('已删除全局语气：' + t.name);
-          openMyTones();
-          refreshMyTonesChips();
-        }).catch(function (e) { toast(e.message, true); });
-      return;
-    }
     if (t.key.indexOf('rt_') === 0 && state.room) {
       api('api/rooms/' + state.room.room_id + '/tones/' + t.key,
           { method: 'DELETE', body: { token: state.token } })
         .then(function () {
           if (state.tone === t.key) state.tone = '';
           toast('已删除房间语气：' + t.name);
+          openMyTones();
+          refreshMyTonesChips();
+        }).catch(function (e) { toast(e.message, true); });
+      return;
+    }
+    if (state.user && state.user.role === 'admin') {
+      api('api/admin/tones/' + t.key, { method: 'DELETE', body: { token: state.token } })
+        .then(function () {
+          if (state.tone === t.key) state.tone = '';
+          toast('已删除全局语气：' + t.name);
           openMyTones();
           refreshMyTonesChips();
         }).catch(function (e) { toast(e.message, true); });
