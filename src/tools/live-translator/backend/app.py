@@ -903,25 +903,39 @@ def q_one_message(mid):
 
 # ---------- 翻译 ----------
 
-# 连续中文段（含中文标点、【】等中文符号），用于混合输入切分
-_ZH_RUN_RE = re.compile(r'[\u4e00-\u9fff\u3000-\u303f\uff01-\uff5e【】〔〕「」『』]+')
+# 连续中文段（含中文标点）；【】等括号对整组原子切分（防拉丁内容拆散括号对）
+_ZH_RUN_RE = re.compile(r'[\u4e00-\u9fff\u3000-\u303f\uff01-\uff5e]+')
+_BRACKET_RE = re.compile(r'[【〔「『][^】〕」』]*[】〕」』]')
+
+
+def _split_plain(seg, runs):
+    p = 0
+    for m in _ZH_RUN_RE.finditer(seg):
+        if m.start() > p:
+            runs.append((False, seg[p:m.start()]))
+        runs.append((True, m.group()))
+        p = m.end()
+    if p < len(seg):
+        runs.append((False, seg[p:]))
 
 
 def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False):
     """中→外混合输入兜底：切出中文段逐段翻译后原位拼接，非中文段原样保留。
 
     模型对「目标语+中文」混合句偶发整段照抄（点名重试无效），切分翻译根除该问题。
+    【】整组原子处理：组内含中文→整组翻译（模型保括号），否则原样保留。
     返回 None 表示非混合输入，走常规整句翻译。
     """
     runs = []
     pos = 0
-    for m in _ZH_RUN_RE.finditer(text):
+    for m in _BRACKET_RE.finditer(text):
         if m.start() > pos:
-            runs.append((False, text[pos:m.start()]))
-        runs.append((True, m.group()))
+            _split_plain(text[pos:m.start()], runs)
+        inner_cjk = bool(_ZH_RUN_RE.search(m.group()[1:-1]))
+        runs.append((inner_cjk, m.group()))   # 括号对：内含中文才译
         pos = m.end()
     if pos < len(text):
-        runs.append((False, text[pos:]))
+        _split_plain(text[pos:], runs)
     if not any(z for z, _ in runs) or not any(not z for z, _ in runs):
         return None   # 纯中文或纯外语，常规翻译
     parts, backs, prof, reasons = [], [], False, []
