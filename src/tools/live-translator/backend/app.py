@@ -914,6 +914,28 @@ def _has_cjk(s):
     return bool(_CJK_RE.search(s))
 
 
+# 段首/段尾的纯标点（无汉字无数字）属于排版边界，原位保留不送译
+_PUNCT_CLASS = r'\u3000-\u303f\uff01-\uffef,.!?;:、'
+
+
+def _peel_boundary_punct(seg):
+    """剥出中文段首尾的纯标点，返回 (头标点, 中段, 尾标点)；中段必含汉字。"""
+    lead_m = re.match(r'^[' + _PUNCT_CLASS + r']+', seg)
+    lead = lead_m.group(0) if lead_m else ''
+    rest = seg[len(lead):]
+    trail = ''
+    while True:
+        tm = re.search(r'[' + _PUNCT_CLASS + r']+$', rest)
+        if not tm:
+            break
+        core = rest[:tm.start()]
+        if not _has_cjk(core) or re.search(r'[0-9]$', core):
+            break   # 剩余不含汉字或以数字结尾（如 8.5）：停止剥
+        trail = tm.group(0) + trail
+        rest = core
+    return lead, rest, trail
+
+
 def _split_plain(seg, runs):
     p = 0
     for m in _ZH_RUN_RE.finditer(seg):
@@ -949,11 +971,27 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False)
         if not is_zh:
             parts.append(seg)
             continue
-        r, e = translate.translate(seg, target_lang, tone,
+        lead, core, trail = _peel_boundary_punct(seg)
+        if lead:
+            parts.append(lead)   # 边界标点原位保留
+        # 括号组：剥掉外层括号送译（防模型自加括号导致重组装双括号），回来原样裹回
+        bopen = bclose = ''
+        m_br = re.match(r'^([【〔「『])(.*)([】〕」』])$', core, re.S)
+        if m_br:
+            bopen, bclose = m_br.group(1), m_br.group(3)
+            core = m_br.group(2)
+        r, e = translate.translate(core, target_lang, tone,
                                    tones=tones_for_prompt, soften=soften)
         if e or not r or not r.get('result'):
             return None   # 分段失败：回退整句翻译，由漏译检测再兜
-        parts.append(r['result'])
+        out = r['result'].strip()
+        out = re.sub(r'^[【〔「『]|[】〕」』]$', '', out)   # 剥模型自加的括号
+        # 模型已带句末标点时，不再追加剥出的原标点（防 ?？/！ 叠用）
+        if trail and out and re.match(r'[' + _PUNCT_CLASS + r']$', out):
+            trail = ''
+        parts.append(bopen + out + bclose if bopen else out)
+        if trail:
+            parts.append(trail)
         if r.get('back'):
             backs.append(r['back'])
         if r.get('profanity'):
