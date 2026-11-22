@@ -358,13 +358,16 @@ def room_add_preset(rid):
         return err(meta_err)
     pid = models.add_preset(rid, kind, value, user['nickname'],
                             json.dumps(clean, ensure_ascii=False))
-    # 创建时预翻译：非指令类按当前目标语言先译一版，免「先发一次才认识」
+    # 创建时预翻译：非指令类按当前目标语言先译一版，免「先发一次才认识」；
+    # 用户已手填译文时尊重手填，不得用模型预译覆盖
     target_lang = data.get('target_lang') or ''
     if kind != 'cmd' and target_lang in translate.LANGS:
-        pre, _ = translate.translate(value, target_lang, 'friendly')
-        if pre and pre.get('result'):
-            clean.setdefault('translations', {})[target_lang] = pre['result']
-            models.update_preset(pid, meta=json.dumps(clean, ensure_ascii=False))
+        user_trans = (clean.get('translations') or {}).get(target_lang)
+        if not user_trans:
+            pre, _ = translate.translate(value, target_lang, 'friendly')
+            if pre and pre.get('result'):
+                clean.setdefault('translations', {})[target_lang] = pre['result']
+                models.update_preset(pid, meta=json.dumps(clean, ensure_ascii=False))
     return ok(id=pid, meta=clean)
 
 
@@ -397,15 +400,17 @@ def room_update_preset(rid, pid):
             return err(meta_err)
         meta_json = json.dumps(clean, ensure_ascii=False)
     models.update_preset(pid, value, meta_json)
-    # 改名后预翻译当前目标语言（原译文不适用于新名）
+    # 改名后预翻译当前目标语言（原译文不适用于新名）；用户本次已带译文则尊重手填
     if value is not None and value != old_value and p['kind'] != 'cmd':
         target_lang = data.get('target_lang') or ''
         if target_lang in translate.LANGS:
-            pre, _ = translate.translate(value, target_lang, 'friendly')
-            if pre and pre.get('result'):
-                meta = models.get_preset(pid)['meta']
-                meta.setdefault('translations', {})[target_lang] = pre['result']
-                models.update_preset(pid, meta=json.dumps(meta, ensure_ascii=False))
+            cur_meta = json.loads(meta_json) if meta_json else json.loads(p['meta'] or '{}')
+            user_trans = (cur_meta.get('translations') or {}).get(target_lang)
+            if not user_trans:
+                pre, _ = translate.translate(value, target_lang, 'friendly')
+                if pre and pre.get('result'):
+                    cur_meta.setdefault('translations', {})[target_lang] = pre['result']
+                    models.update_preset(pid, meta=json.dumps(cur_meta, ensure_ascii=False))
     return ok(message='已保存', meta=models.get_preset(pid)['meta'])
 
 
