@@ -97,7 +97,18 @@
     toneKeys.forEach(function (key) {
       var chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'chip' + (key === state.tone ? ' active' : '');
+      chip.className = 'chip';
+      var col = toneColor(key);   // 每个语气固定一种颜色（按 key 哈希，顺序变化不变色）
+      chip.style.borderColor = col.c;
+      if (key === state.tone) {
+        chip.classList.add('active');
+        chip.style.background = col.c;
+        chip.style.color = col.t;
+        chip.style.fontWeight = '700';
+      } else {
+        chip.style.background = 'transparent';
+        chip.style.color = col.c;
+      }
       chip.textContent = tonesMap[key] || key;
       chip.addEventListener('click', function () {
         state.tone = key;
@@ -106,6 +117,19 @@
       });
       box.appendChild(chip);
     });
+  }
+
+  /* 语气配色板： border/填充色 + 填充时的文字对比色（深浅色主题通用） */
+  var TONE_COLORS = [
+    { c: '#6cb6ff', t: '#06121f' }, { c: '#ffd166', t: '#241c00' },
+    { c: '#3fb68b', t: '#06110d' }, { c: '#b48ce8', t: '#150a24' },
+    { c: '#e8833f', t: '#1f0e02' }, { c: '#e56b9a', t: '#23060f' },
+    { c: '#5ad0d0', t: '#06302f' }, { c: '#a3be4c', t: '#1e2605' }
+  ];
+  function toneColor(key) {
+    var h = 0;
+    for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+    return TONE_COLORS[h % TONE_COLORS.length];
   }
 
   /* ---------- 注册页文案随审批开关联动 ---------- */
