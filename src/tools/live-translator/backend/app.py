@@ -823,6 +823,18 @@ def admin_force_rename(uid):
               if on else ('已解除「' + target['nickname'] + '」的改名要求'))
 
 
+@app.route('/api/admin/rooms/<int:rid>', methods=['DELETE'])
+def admin_delete_room(rid):
+    """手动删房（级联）：预设/房间语气/在线/消息/留痕一并删除，不可恢复。"""
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    if not models.get_room(rid):
+        return err('房间不存在', 404)
+    models.delete_room_full(rid)
+    return ok(message='房间已删除（含房内记录/预设/留痕）')
+
+
 # ---------- 房间 ----------
 
 def _log_payload(r):

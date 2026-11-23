@@ -1107,12 +1107,21 @@
           div.innerHTML = '<div><div>' + esc(r.name) + '</div>' +
             '<div class="room-users">创建者：' + esc(r.creator || '未知') + ' · 参与者：' + (usersLine || '暂无') + '</div></div>' +
             '<div class="room-item-ops"><span class="muted">' + esc(r.created_at) + ' · ' + r.message_count + ' 条记录</span>' +
-            '<button class="chip ar-enter" type="button">进入房间</button></div>';
+            '<button class="chip ar-enter" type="button">进入房间</button>' +
+            '<button class="chip ar-del danger-chip" type="button">删除</button></div>';
           div.querySelector('.ar-enter').addEventListener('click', function (e) {
             e.stopPropagation();
             // 房间名即口令；管理员以 adminToken 伪用户身份入房
             joinRoomWithPassphrase(r.name, true, state.adminToken || state.token)
               .then(function () { $('overlay-admin').classList.add('hidden'); })
+              .catch(function (err) { toast(err.message, true); });
+          });
+          div.querySelector('.ar-del').addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (!confirm('删除房间「' + r.name + '」？房内 ' + r.message_count +
+                ' 条记录、预设与留痕将一并删除，不可恢复。')) return;
+            api('api/admin/rooms/' + r.id, { method: 'DELETE', body: { token: state.adminToken } })
+              .then(function () { toast('已删除房间：' + r.name); loadAdminRooms(); })
               .catch(function (err) { toast(err.message, true); });
           });
           div.addEventListener('click', function () { loadAdminRoomMsgs(r.id, r.name); });

@@ -355,6 +355,19 @@ def get_room(rid):
     return q('SELECT * FROM rooms WHERE id = ?', (rid,), one=True)
 
 
+def delete_room_full(rid):
+    """级联删房：预设/房间语气/在线心跳/消息/翻译留痕，最后删房间本身。"""
+    for sql in (
+        'DELETE FROM room_presets WHERE room_id = ?',
+        'DELETE FROM room_tones WHERE room_id = ?',
+        'DELETE FROM room_presence WHERE room_id = ?',
+        'DELETE FROM messages WHERE room_id = ?',
+        'DELETE FROM translate_logs WHERE room_id = ?',
+        'DELETE FROM rooms WHERE id = ?',
+    ):
+        execute(sql, (rid,))
+
+
 def list_rooms(limit=200):
     return q(
         'SELECT r.*, (SELECT COUNT(*) FROM messages m WHERE m.room_id = r.id) AS message_count, '

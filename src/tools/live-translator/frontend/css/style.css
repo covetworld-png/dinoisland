@@ -550,3 +550,7 @@ textarea { resize: vertical; font-family: inherit; }
 
 /* 房间留痕：已发送状态（绿），与复制(黄)/预览(灰)三色区分 */
 .sent-tag { color: var(--accent) !important; border-color: var(--accent) !important; font-weight: 700; }
+
+/* 管理端房间行删除按钮 */
+.danger-chip { border-color: var(--danger) !important; color: var(--warn-text) !important; }
+.danger-chip:hover { background: var(--danger) !important; color: #fff !important; }
