@@ -6,7 +6,7 @@
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=20261122k">
+<link rel="stylesheet" href="css/style.css?v=20261124b">
 </head>
 <body>
 
@@ -111,7 +111,7 @@
       <div id="t-cols" class="t-cols">
       <div class="t-col adopted" id="main-col">
       <div class="cmp-head main-head hidden" id="main-head"><span id="main-title">DeepSeek · 主译文</span><span class="adopt-state on" id="main-adopt">✓ 将提交</span></div>
-      <div id="t-result" class="t-result" title="单击采用 · 双击提交"><span id="t-result-text" class="t-placeholder">译文将显示在这里</span><span class="t-dbl-hint">双击提交并复制</span><span class="t-actions"><button id="btn-send" type="button" disabled title="存入房间共享记录"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button><button id="btn-copy" type="button" disabled title="复制译文"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制译文</span></button></span></div>
+      <div id="t-result" class="t-result" title="单击采用 · 双击提交"><span id="t-result-text" class="t-placeholder">译文将显示在这里</span><span class="t-dbl-hint">双击提交并复制</span><span class="t-actions"><button id="btn-copy" type="button" disabled title="复制并发送到房间共享记录"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制并发送</span></button></span></div>
       <div id="t-terms" class="t-terms hidden"><span class="t-back-label">术语</span><span id="t-terms-list"></span></div>
       <div id="t-back" class="t-back hidden"><span class="t-back-label">回译核对</span><span id="t-back-text"></span></div>
       <div id="t-warn" class="t-warn hidden">
@@ -122,7 +122,7 @@
       </div>
       <div class="t-col cmp-col hidden" id="cmp-col">
         <div class="cmp-head"><span id="cmp-title">对比译文</span><span class="adopt-state" id="cmp-adopt">点击译文采用</span></div>
-        <div id="c-result" class="t-result" title="单击采用 · 双击提交"><span id="c-result-text" class="t-placeholder">对比译文将显示在这里</span><span class="t-dbl-hint">双击提交并复制</span><span class="t-actions"><button id="c-btn-copy" type="button" disabled title="复制对比译文"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制译文</span></button></span></div>
+        <div id="c-result" class="t-result" title="单击采用 · 双击提交"><span id="c-result-text" class="t-placeholder">对比译文将显示在这里</span><span class="t-dbl-hint">双击提交并复制</span><span class="t-actions"><button id="c-btn-copy" type="button" disabled title="复制对比译文"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>复制并发送</span></button></span></div>
         <div id="c-terms" class="t-terms hidden"><span class="t-back-label">术语</span><span id="c-terms-list"></span></div>
         <div id="c-back" class="t-back hidden"><span class="t-back-label">回译核对</span><span id="c-back-text"></span></div>
         <div id="c-warn" class="t-warn hidden">
@@ -328,6 +328,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261122k"></script>
+<script src="js/app.js?v=20261124b"></script>
 </body>
 </html>

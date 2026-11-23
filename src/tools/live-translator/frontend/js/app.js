@@ -702,7 +702,6 @@
     }
     var hasResult = mode === 'done';
     $('btn-copy').disabled = !hasResult;
-    $('btn-send').disabled = !hasResult;
   }
 
   function recLang() { return state.dir === 'to_zh' ? 'zh' : state.lang; }  // 记录用目标语言
@@ -748,7 +747,6 @@
     $('t-status').textContent = statusMsg;
     $('t-result-text').textContent = d.result;
     $('t-result-text').className = '';
-    $('btn-send').disabled = false;
     $('btn-copy').disabled = false;
     adoptCol('main', true);   // 新译文到达，默认采用左栏
     if (d.back) {
@@ -956,7 +954,7 @@
     debounceTimer = setTimeout(function () { translateNow({ silent: true }); }, 1000);
   }
 
-  /* ---------- 回车/纸飞机 = 发送：复制 + 存房间 + 清空 ---------- */
+  /* ---------- 回车/复制按钮 = 发送：复制 + 存房间 + 清空 ---------- */
 
   function clearAfterSend(msg) {
     $('t-input').value = '';
@@ -2131,7 +2129,7 @@
       body: '彩色按钮点击即插入（人名/军团插译文，指令带空格）；输入停顿 1 秒自动出预览。',
       onEnter: function () { $('overlay-char').classList.add('hidden'); } },
     { title: '③ 复制译文', anchor: 't-result',
-      body: '点译文框右下角的复制按钮；或双击译文框，直接复制译文。' },
+      body: '点译文框右下角的「复制并发送」：复制译文并存入房间记录；或双击译文框，一步到位。' },
     { title: '④ 编辑语气', anchor: 'btn-tones',
       body: '顶栏「语气」新增你自己的口吻，保存后出现在上方语气栏。' },
     { title: '⑤ 何时用双模型/双语', anchor: 'cmp-row',
@@ -2389,9 +2387,9 @@
         else { sendCurrent(); }
       }
     });
+    // 复制=发送：与回车同一流程（复制译文+存入房间+清空），单独发送按钮已取消
     $('btn-copy').addEventListener('click', function () {
-      copyText(state.lastResult).then(function () { logCopyUsage('main'); toast('已复制'); $('t-input').focus(); })
-        .catch(function () { toast('复制失败，请手动选择复制', true); });
+      sendCurrent();
     });
     $('c-btn-copy').addEventListener('click', function () {
       copyText(state.cmpResult || '').then(function () { logCopyUsage('cmp'); toast('已复制对比译文'); $('t-input').focus(); })
@@ -2432,7 +2430,6 @@
     // 双击译文框 = 采用该栏并直接提交（复制 + 存房间 + 清空）
     $('t-result').addEventListener('dblclick', function () { dblSubmit('main'); });
     $('c-result').addEventListener('dblclick', function () { dblSubmit('cmp'); });
-    $('btn-send').addEventListener('click', sendCurrent);
     $('btn-soften').addEventListener('click', softenRetranslate);
     $('dir-from-zh').addEventListener('click', function () {
       if (state.dir === 'from_zh') return;
