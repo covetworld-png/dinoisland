@@ -547,3 +547,6 @@ textarea { resize: vertical; font-family: inherit; }
 .usage-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .usage-table th, .usage-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; }
 .usage-table th { color: var(--muted); font-weight: 600; }
+
+/* 房间留痕：已发送状态（绿），与复制(黄)/预览(灰)三色区分 */
+.sent-tag { color: var(--accent) !important; border-color: var(--accent) !important; font-weight: 700; }

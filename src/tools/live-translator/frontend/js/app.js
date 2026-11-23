@@ -1280,15 +1280,28 @@
       '&room_id=' + roomId + '&limit=200' +
       '&kind=' + encodeURIComponent(atraceKind) +
       '&sensitive_only=' + ($('atrace-sensitive').checked ? '1' : '0');
-    api('api/admin/translate-logs?' + qs).then(function (d) {
+    // 并行拉取该房已发送消息：命中（人+原文+译文）的留痕行标「已发送」
+    Promise.all([
+      api('api/admin/translate-logs?' + qs),
+      api('api/admin/rooms/' + roomId + '/messages?token=' + encodeURIComponent(state.adminToken))
+    ]).then(function (results) {
+      var d = results[0];
+      var sentKeys = {};
+      (results[1].messages || []).forEach(function (m) {
+        sentKeys[m.user_nickname + '|' + m.source_text + '|' + m.result_text] = true;
+      });
       if (!d.logs.length) { box.innerHTML = '<div class="empty">该房间暂无翻译留痕</div>'; return; }
       box.innerHTML = '';
       d.logs.forEach(function (m) {
         var div = document.createElement('div');
         div.className = 'msg';
-        var kindTag = m.kind === 'preview'
-          ? '<span class="msg-tag">预览</span>'
-          : '<span class="msg-tag sev-tag">复制</span>';
+        // 状态标记：已发送(绿) > 复制(黄) > 预览(灰)，三色区分
+        var sent = sentKeys[m.user_nickname + '|' + m.source_text + '|' + m.result_text];
+        var kindTag = sent
+          ? '<span class="msg-tag sent-tag">已发送</span>'
+          : (m.kind === 'preview'
+            ? '<span class="msg-tag">预览</span>'
+            : '<span class="msg-tag sev-tag">复制</span>');
         var hits = (m.sensitive || []).filter(function (s) { return s.where === 'result'; });
         var sensTags = hits.map(function (s) {
           return '<span class="msg-tag sev-tag' + (s.tier === '别发' ? ' hot' : '') + '">' +
