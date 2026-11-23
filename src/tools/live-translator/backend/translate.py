@@ -166,6 +166,7 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
         'temperature': 0.4,
         'max_tokens': max_tokens,
         'response_format': {'type': 'json_object'},
+        **getattr(config, 'DEEPSEEK_EXTRA_PARAMS', {}),
     }).encode()
 
     req = urllib.request.Request(

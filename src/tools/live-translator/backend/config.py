@@ -14,6 +14,8 @@ DB_PATH = os.path.join(DATA_DIR, 'live_translator.db')
 DEEPSEEK_API_KEY = os.environ.get('DEEPSEEK_API_KEY', '')
 DEEPSEEK_BASE_URL = os.environ.get('DEEPSEEK_BASE_URL', 'https://api.deepseek.com')
 DEEPSEEK_MODEL = os.environ.get('DEEPSEEK_MODEL', 'deepseek-chat')
+# 附加请求参数：如 UCloud v4 推理模型关推理 {'reasoning_effort': 'none'}（config.local.py 可覆盖，默认空）
+DEEPSEEK_EXTRA_PARAMS = {}
 
 # Qwen MT（对比引擎）：不支持 system 角色，端点 OpenAI 兼容
 QWEN_API_KEY = os.environ.get('QWEN_API_KEY', '')
