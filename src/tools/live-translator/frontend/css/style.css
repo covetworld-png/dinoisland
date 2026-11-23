@@ -550,6 +550,3 @@ textarea { resize: vertical; font-family: inherit; }
 
 /* 房间留痕：已发送状态（绿），与复制(黄)/预览(灰)三色区分 */
 .sent-tag { color: var(--accent) !important; border-color: var(--accent) !important; font-weight: 700; }
-
-/* 房间共享记录区：已发送/全部留痕 页签 */
-.room-feed-tabs { margin-bottom: 8px; align-items: center; }
