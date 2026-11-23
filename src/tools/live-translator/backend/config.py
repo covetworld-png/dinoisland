@@ -16,6 +16,9 @@ DEEPSEEK_BASE_URL = os.environ.get('DEEPSEEK_BASE_URL', 'https://api.deepseek.co
 DEEPSEEK_MODEL = os.environ.get('DEEPSEEK_MODEL', 'deepseek-chat')
 # 附加请求参数：如 UCloud v4 推理模型关推理 {'reasoning_effort': 'none'}（config.local.py 可覆盖，默认空）
 DEEPSEEK_EXTRA_PARAMS = {}
+# 多渠道档案（config.local.py 定义，管理面板可切换）：
+# {'key': {'label': '显示名', 'base_url': ..., 'api_key': ..., 'model': ..., 'extra': {...}}}
+DEEPSEEK_PROFILES = {}
 
 # Qwen MT（对比引擎）：不支持 system 角色，端点 OpenAI 兼容
 QWEN_API_KEY = os.environ.get('QWEN_API_KEY', '')

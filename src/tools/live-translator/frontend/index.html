@@ -6,7 +6,7 @@
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=20261124c">
+<link rel="stylesheet" href="css/style.css?v=20261124d">
 </head>
 <body>
 
@@ -217,6 +217,13 @@
           <span class="slider"></span>
         </label>
       </div>
+      <div class="settings-card">
+        <div>
+          <div class="settings-title">翻译渠道</div>
+          <div class="muted small-text">切换 DeepSeek 服务商/模型，立即生效无需重启</div>
+        </div>
+        <select id="ds-profile" style="max-width:220px"></select>
+      </div>
       <div class="admin-tabs">
         <button class="tab active" data-tab="rooms">房间记录</button>
         <button class="tab" data-tab="apps">申请收件箱 <span id="admin-app-badge" class="badge hidden">0</span></button>
@@ -328,6 +335,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261124c"></script>
+<script src="js/app.js?v=20261124d"></script>
 </body>
 </html>

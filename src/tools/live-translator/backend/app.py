@@ -454,7 +454,11 @@ def room_delete_preset(rid, pid):
 
 @app.route('/api/settings')
 def settings():
-    return ok(approval_enabled=models.get_setting('approval_enabled', '1') == '1')
+    profiles = [{'key': k, 'label': v.get('label', k)}
+                for k, v in getattr(config, 'DEEPSEEK_PROFILES', {}).items()]
+    return ok(approval_enabled=models.get_setting('approval_enabled', '1') == '1',
+              deepseek_profile=models.get_setting('deepseek_profile', ''),
+              deepseek_profiles=profiles)
 
 
 @app.route('/api/admin/settings', methods=['PUT'])
@@ -467,8 +471,15 @@ def admin_update_settings():
     if not isinstance(enabled, bool):
         return err('approval_enabled 必须为布尔值')
     models.set_setting('approval_enabled', '1' if enabled else '0')
-    return ok(approval_enabled=enabled,
-              message='审批机制已开启' if enabled else '审批机制已关闭，所有人输入昵称即可使用')
+    msg = '审批机制已开启' if enabled else '审批机制已关闭，所有人输入昵称即可使用'
+    if 'deepseek_profile' in data:
+        prof = data.get('deepseek_profile') or ''
+        profiles = getattr(config, 'DEEPSEEK_PROFILES', {})
+        if prof and prof not in profiles:
+            return err('未知的翻译渠道：' + prof)
+        models.set_setting('deepseek_profile', prof)
+        msg += '；翻译渠道已切至：' + (profiles[prof].get('label', prof) if prof else '默认配置')
+    return ok(approval_enabled=enabled, message=msg)
 
 
 # ---------- 语气预设 ----------

@@ -1116,6 +1116,14 @@
       $('approval-hint').textContent = d.approval_enabled
         ? '已开启：昵称需审批后使用'
         : '已关闭：任何人输入昵称即可直接使用';
+      // 翻译渠道下拉：默认配置 + config.local.py 定义的档案
+      var sel = $('ds-profile');
+      var opts = '<option value="">默认配置（config.local.py）</option>';
+      (d.deepseek_profiles || []).forEach(function (p) {
+        opts += '<option value="' + esc(p.key) + '">' + esc(p.label) + '</option>';
+      });
+      sel.innerHTML = opts;
+      sel.value = d.deepseek_profile || '';
     }).catch(function () {});
   }
 
@@ -1131,6 +1139,19 @@
       }).catch(function (e) {
         toast(e.message, true);
         $('approval-toggle').checked = !enabled;
+      });
+    });
+    $('ds-profile').addEventListener('change', function () {
+      var prof = $('ds-profile').value;
+      api('api/admin/settings', {
+        method: 'PUT',
+        body: { token: state.adminToken, approval_enabled: $('approval-toggle').checked,
+                deepseek_profile: prof }
+      }).then(function (d) {
+        toast(d.message);
+      }).catch(function (e) {
+        toast(e.message, true);
+        loadSettings();
       });
     });
   }

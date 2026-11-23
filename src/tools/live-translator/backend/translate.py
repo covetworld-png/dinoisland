@@ -135,6 +135,24 @@ def _term_pairs(hits, target_lang, to_zh):
     return pairs
 
 
+def _deepseek_conf():
+    """解析当前 DeepSeek 渠道：settings 表选的档案（config.DEEPSEEK_PROFILES）优先，
+    回退 config.local.py 的 DEEPSEEK_* 单渠道配置。返回 (base_url, api_key, model, extra)。"""
+    try:
+        prof = models.get_setting('deepseek_profile')
+        profiles = getattr(config, 'DEEPSEEK_PROFILES', None)
+        if prof and profiles and prof in profiles:
+            p = profiles[prof]
+            return (p.get('base_url') or config.DEEPSEEK_BASE_URL,
+                    p.get('api_key') or config.DEEPSEEK_API_KEY,
+                    p.get('model') or 'deepseek-chat',
+                    p.get('extra') or {})
+    except Exception:
+        pass
+    return (config.DEEPSEEK_BASE_URL, config.DEEPSEEK_API_KEY, config.DEEPSEEK_MODEL,
+            getattr(config, 'DEEPSEEK_EXTRA_PARAMS', {}))
+
+
 def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
               soften=False, soften_extra='', extra='', uid=None):
     """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设；to_zh=外语译中文。
@@ -143,7 +161,8 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
     if built is None:
         return None, '不支持的目标语言或语气'
     system, hits = built
-    if not config.DEEPSEEK_API_KEY:
+    base_url, api_key, model, ds_extra = _deepseek_conf()
+    if not api_key:
         return None, '服务器未配置 DeepSeek API Key'
     if extra:
         system += '\n' + extra + '\n'
@@ -158,7 +177,7 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
     max_tokens = min(4096, max(1500, int(len(text) * 4) + 800))
 
     body = json.dumps({
-        'model': config.DEEPSEEK_MODEL,
+        'model': model,
         'messages': [
             {'role': 'system', 'content': system},
             {'role': 'user', 'content': text},
@@ -166,15 +185,15 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
         'temperature': 0.4,
         'max_tokens': max_tokens,
         'response_format': {'type': 'json_object'},
-        **getattr(config, 'DEEPSEEK_EXTRA_PARAMS', {}),
+        **ds_extra,
     }).encode()
 
     req = urllib.request.Request(
-        f'{config.DEEPSEEK_BASE_URL.rstrip("/")}/chat/completions',
+        f'{base_url.rstrip("/")}/chat/completions',
         data=body,
         headers={
             'Content-Type': 'application/json',
-            'Authorization': f'Bearer {config.DEEPSEEK_API_KEY}',
+            'Authorization': f'Bearer {api_key}',
         },
         method='POST')
     try:
@@ -197,22 +216,24 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
 
 def _post_chat(messages, timeout=30, response_format=None, max_tokens=1500):
     """DeepSeek chat 通用调用，返回 (content, error)。"""
-    if not config.DEEPSEEK_API_KEY:
+    base_url, api_key, model, ds_extra = _deepseek_conf()
+    if not api_key:
         return None, '服务器未配置 DeepSeek API Key'
     payload = {
-        'model': config.DEEPSEEK_MODEL,
+        'model': model,
         'messages': messages,
         'temperature': 0.4,
         'max_tokens': max_tokens,
     }
+    payload.update(ds_extra)
     if response_format:
         payload['response_format'] = response_format
     req = urllib.request.Request(
-        f'{config.DEEPSEEK_BASE_URL.rstrip("/")}/chat/completions',
+        f'{base_url.rstrip("/")}/chat/completions',
         data=json.dumps(payload).encode(),
         headers={
             'Content-Type': 'application/json',
-            'Authorization': f'Bearer {config.DEEPSEEK_API_KEY}',
+            'Authorization': f'Bearer {api_key}',
         },
         method='POST')
     try:
@@ -375,7 +396,7 @@ def polish_translate(text, first, target_lang, tone, tones=None, to_zh=False,
             timeout=timeout, response_format={'type': 'json_object'},
             max_tokens=max_tokens)
     else:
-        if not config.DEEPSEEK_API_KEY:
+        if not _deepseek_conf()[1]:
             return None, '服务器未配置 DeepSeek API Key'
         max_tokens = min(4096, max(1500, int((len(text) + len(first)) * 3) + 800))
         content, error = _post_chat(
