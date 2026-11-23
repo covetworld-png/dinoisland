@@ -382,7 +382,7 @@ def room_add_preset(rid):
     if kind != 'cmd' and target_lang in translate.LANGS:
         user_trans = (clean.get('translations') or {}).get(target_lang)
         if not user_trans:
-            pre, _ = translate.translate(value, target_lang, 'friendly')
+            pre, _ = translate.translate(value, target_lang, 'friendly', uid=user['id'])
             if pre and pre.get('result'):
                 clean.setdefault('translations', {})[target_lang] = pre['result']
                 models.update_preset(pid, meta=json.dumps(clean, ensure_ascii=False))
@@ -425,7 +425,7 @@ def room_update_preset(rid, pid):
             cur_meta = json.loads(meta_json) if meta_json else json.loads(p['meta'] or '{}')
             user_trans = (cur_meta.get('translations') or {}).get(target_lang)
             if not user_trans:
-                pre, _ = translate.translate(value, target_lang, 'friendly')
+                pre, _ = translate.translate(value, target_lang, 'friendly', uid=user['id'])
                 if pre and pre.get('result'):
                     cur_meta.setdefault('translations', {})[target_lang] = pre['result']
                     models.update_preset(pid, meta=json.dumps(cur_meta, ensure_ascii=False))
@@ -568,7 +568,7 @@ def admin_tone_ai_desc():
     keyword = (data.get('keyword') or '').strip()
     if not (1 <= len(keyword) <= 20):
         return err('请先填写 1-20 字的语气名称')
-    desc, error = translate.ai_tone_desc(keyword)
+    desc, error = translate.ai_tone_desc(keyword, uid=user['id'])
     if error:
         return err(error, 502)
 
@@ -577,7 +577,7 @@ def admin_tone_ai_desc():
         stripped = re.sub(r'【[^】]*】', '', result['result'])
         if re.search(r'[\u4e00-\u9fff]', stripped):
             retried, retry_err = translate.translate(
-                text, target_lang, tone, tones=tones_for_prompt, to_zh=False,
+                text, target_lang, tone, tones=tones_for_prompt, to_zh=False, uid=user['id'],
                 extra='上次结果中仍有中文片段未翻译：所有中文都必须翻译成目标语言，'
                       '不得把任何中文原文原样保留在结果中。')
             if not retry_err:
@@ -599,7 +599,7 @@ def tone_ai_desc():
     keyword = (data.get('keyword') or '').strip()
     if not (1 <= len(keyword) <= 20):
         return err('请先填写 1-20 字的语气名称')
-    desc, error = translate.ai_tone_desc(keyword)
+    desc, error = translate.ai_tone_desc(keyword, uid=user['id'])
     if error:
         return err(error, 502)
     return ok(desc=desc)
@@ -666,6 +666,20 @@ def room_tone_item(rid, key):
 
 
 # ---------- 复制留痕（审计：复制但未发送的译文） ----------
+
+@app.route('/api/admin/usage')
+def admin_usage():
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    try:
+        days = min(int(request.args.get('days') or 14), 60)
+    except ValueError:
+        days = 14
+    rows = models.list_usage(days)
+    return ok(usage=[{'day': r['day'], 'user_id': r['user_id'],
+                      'user_nickname': r['user_nickname'], 'engine': r['engine'],
+                      'calls': r['calls']} for r in rows])
 
 @app.route('/api/translate-log', methods=['POST'])
 def translate_log():
@@ -947,7 +961,7 @@ def _split_plain(seg, runs):
         runs.append((False, seg[p:]))
 
 
-def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False):
+def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False, uid=None):
     """中→外混合输入兜底：切出中文段逐段翻译后原位拼接，非中文段原样保留。
 
     模型对「目标语+中文」混合句偶发整段照抄（点名重试无效），切分翻译根除该问题。
@@ -981,7 +995,7 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False)
             bopen, bclose = m_br.group(1), m_br.group(3)
             core = m_br.group(2)
         r, e = translate.translate(core, target_lang, tone,
-                                   tones=tones_for_prompt, soften=soften)
+                                   tones=tones_for_prompt, soften=soften, uid=uid)
         if e or not r or not r.get('result'):
             return None   # 分段失败：回退整句翻译，由漏译检测再兜
         out = r['result'].strip()
@@ -1059,21 +1073,21 @@ def do_translate():
     if engine == 'qwen':
         result, error = translate.qwen_translate(text, target_lang, tone,
                                                  tones=tones_for_prompt, to_zh=to_zh,
-                                                 soften=soften)
+                                                 soften=soften, uid=user['id'])
     elif not to_zh:
         # 中→外混合输入：中文段与非中文段切分翻译（模型对混合句偶发整段照抄，切分根除）
         result = _translate_mixed_zh(text, target_lang, tone, tones_for_prompt,
-                                     soften=soften)
+                                     soften=soften, uid=user['id'])
         if result is None:
             result, error = translate.translate(text, target_lang, tone,
                                                 tones=tones_for_prompt, to_zh=to_zh,
-                                                soften=soften)
+                                                soften=soften, uid=user['id'])
         else:
             error = None
     else:
         result, error = translate.translate(text, target_lang, tone,
                                             tones=tones_for_prompt, to_zh=to_zh,
-                                            soften=soften)
+                                            soften=soften, uid=user['id'])
     if error:
         return err(error, 502)
 
@@ -1091,7 +1105,7 @@ def do_translate():
                      '」，这些词必须全部替换掉，不得保留。')
             retried, error = translate.translate(
                 text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh,
-                soften=True, soften_extra=extra)
+                soften=True, soften_extra=extra, uid=user['id'])
             if error:
                 break   # 重译失败保留上一轮结果，不回退整次请求
             result = retried
@@ -1105,17 +1119,19 @@ def do_translate():
         other = 'qwen' if engine != 'qwen' else 'deepseek'
         if other == 'qwen':
             cmp_result, cmp_error = translate.qwen_translate(
-                text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh)
+                text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh,
+                uid=user['id'])
         else:
             cmp_result, cmp_error = translate.translate(
-                text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh)
+                text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh,
+                uid=user['id'])
         if cmp_error:
             cmp_result = {'result': '', 'back': '', 'profanity': False,
                           'terms': [], 'error': cmp_error}
     elif compare == 'polish':
         cmp_result, cmp_error = translate.polish_translate(
             text, result['result'], target_lang, tone,
-            tones=tones_for_prompt, to_zh=to_zh, engine=engine)
+            tones=tones_for_prompt, to_zh=to_zh, engine=engine, uid=user['id'])
         if cmp_error:
             cmp_result = {'result': '', 'back': '', 'profanity': False,
                           'terms': [], 'error': cmp_error}

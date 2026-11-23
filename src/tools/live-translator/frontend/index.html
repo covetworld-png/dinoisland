@@ -6,7 +6,7 @@
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=20261122f">
+<link rel="stylesheet" href="css/style.css?v=20261122g">
 </head>
 <body>
 
@@ -216,10 +216,15 @@
         <button class="tab" data-tab="apps">申请收件箱 <span id="admin-app-badge" class="badge hidden">0</span></button>
         <button class="tab" data-tab="tones">语气预设</button>
         <button class="tab" data-tab="logs">复制留痕</button>
+        <button class="tab" data-tab="usage">用量统计</button>
       </div>
       <div id="admin-tab-rooms" class="admin-tab-page">
         <div id="admin-rooms"></div>
         <div id="admin-room-msgs" class="msg-list hidden"></div>
+      </div>
+      <div id="admin-tab-usage" class="admin-tab-page hidden">
+        <p class="muted small-text">近 14 天翻译引擎调用计数（含预览/混合切分/软化复检/对比引擎/AI 填写，按天×用户×引擎汇总）</p>
+        <div id="admin-usage"></div>
       </div>
       <div id="admin-tab-apps" class="admin-tab-page hidden"><div id="admin-apps"></div></div>
       <div id="admin-tab-tones" class="admin-tab-page hidden"><div id="admin-tones"></div></div>
@@ -286,6 +291,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261122f"></script>
+<script src="js/app.js?v=20261122g"></script>
 </body>
 </html>

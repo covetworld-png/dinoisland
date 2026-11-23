@@ -119,6 +119,15 @@ CREATE TABLE IF NOT EXISTS room_tones (
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_room_tones_room ON room_tones(room_id);
+-- 翻译用量统计：天×用户×引擎 调用计数（管理面板「用量统计」数据源）
+CREATE TABLE IF NOT EXISTS usage_daily (
+    day          TEXT NOT NULL,
+    user_id      INTEGER NOT NULL,
+    user_nickname TEXT NOT NULL DEFAULT '',
+    engine       TEXT NOT NULL,
+    calls        INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, user_id, engine)
+);
 CREATE INDEX IF NOT EXISTS idx_presets_room ON room_presets(room_id);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
@@ -475,6 +484,24 @@ def delete_room_tone(rid, key):
 
 def list_room_tones(rid):
     return q('SELECT * FROM room_tones WHERE room_id = ? ORDER BY id', (rid,))
+
+
+# ---------- usage_daily（翻译用量统计） ----------
+
+def bump_engine_usage(uid, engine):
+    """翻译引擎调用计数：按 天×用户×引擎 累加（混合切分段/软化复检/对比引擎各自计一次）。"""
+    row = get_user_by_id(uid) if uid else None
+    nick = row['nickname'] if row else '管理员'
+    execute(
+        'INSERT INTO usage_daily(day, user_id, user_nickname, engine, calls) '
+        "VALUES(date('now','localtime'), ?, ?, ?, 1) "
+        'ON CONFLICT(day, user_id, engine) DO UPDATE SET calls = calls + 1',
+        (uid or 0, nick, engine))
+
+
+def list_usage(days=14):
+    return q("SELECT * FROM usage_daily WHERE day >= date('now','localtime','-%d days') "
+             'ORDER BY day DESC, calls DESC' % int(days))
 
 
 # ---------- settings ----------

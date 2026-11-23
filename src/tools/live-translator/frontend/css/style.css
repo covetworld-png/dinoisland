@@ -539,3 +539,11 @@ textarea { resize: vertical; font-family: inherit; }
 
 /* 管理面板房间详情页头部操作条 */
 .adm-msg-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+
+/* 用量统计 */
+.usage-day-sum { margin-bottom: 12px; }
+.usage-day-row { display: flex; justify-content: space-between; padding: 5px 2px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.usage-day-row.usage-total { font-weight: 700; color: var(--accent); border-bottom: none; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.usage-table th, .usage-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+.usage-table th { color: var(--muted); font-weight: 600; }

@@ -136,7 +136,7 @@ def _term_pairs(hits, target_lang, to_zh):
 
 
 def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
-              soften=False, soften_extra='', extra=''):
+              soften=False, soften_extra='', extra='', uid=None):
     """调用 DeepSeek，返回 (result_dict, error)。tones 可传个人预设；to_zh=外语译中文。
     extra=附加系统指令（如漏译重试点名）。"""
     built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
@@ -184,6 +184,8 @@ def translate(text, target_lang, tone, timeout=30, tones=None, to_zh=False,
             return None, '模型返回空内容'
         result = parse_result(content)
         result['terms'] = _term_pairs(hits or [], target_lang, to_zh)
+        if uid is not None:
+            models.bump_engine_usage(uid, 'deepseek')
         return result, None
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors='replace')[:300]
@@ -226,7 +228,7 @@ def _post_chat(messages, timeout=30, response_format=None, max_tokens=1500):
         return None, f'请求失败: {e}'
 
 
-def ai_tone_desc(keyword):
+def ai_tone_desc(keyword, uid=None):
     """根据语气名称自动生成预设描述（管理员确认后保存）。"""
     system = (
         '你在为游戏直播翻译工具编写「语气预设」的描述。'
@@ -243,11 +245,13 @@ def ai_tone_desc(keyword):
         return None, error
     if len(content) > 200:
         content = content[:200]
+    if uid is not None:
+        models.bump_engine_usage(uid, 'deepseek')
     return content, None
 
 
 def qwen_translate(text, target_lang, tone, tones=None, to_zh=False, timeout=45,
-                   soften=False, soften_extra=''):
+                   soften=False, soften_extra='', uid=None):
     """千问 MT 引擎：不支持 system 角色（合并进 user）；JSON 不合规时降级为裸译文。"""
     built = build_prompt(text, target_lang, tone, tones, to_zh=to_zh)
     if built is None:
@@ -272,6 +276,8 @@ def qwen_translate(text, target_lang, tone, tones=None, to_zh=False, timeout=45,
         result = {'result': content.strip().strip('"'), 'back': '',
                   'profanity': False, 'raw': True}
     result['terms'] = _term_pairs(hits or [], target_lang, to_zh)
+    if uid is not None:
+        models.bump_engine_usage(uid, 'qwen')
     return result, None
 
 
@@ -338,7 +344,7 @@ _POLISH_TO_ZH = (
 
 
 def polish_translate(text, first, target_lang, tone, tones=None, to_zh=False,
-                     engine='deepseek', timeout=30):
+                     engine='deepseek', timeout=30, uid=None):
     """二次润色（双语模式）：输入原文+第一版译文，用指定引擎输出更地道版本。"""
     lang = LANGS.get(target_lang)
     if not lang:
@@ -387,6 +393,8 @@ def polish_translate(text, first, target_lang, tone, tones=None, to_zh=False,
         obj = json.loads(text)
         result = (obj.get('result') or '').strip()
         if result:
+            if uid is not None:
+                models.bump_engine_usage(uid, engine)
             return {'result': result,
                     'back': (obj.get('back') or '').strip(),
                     'profanity': False,

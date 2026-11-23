@@ -1200,6 +1200,36 @@
     }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
+  /* ---------- 用量统计（管理端） ---------- */
+
+  function loadAdminUsage() {
+    var box = $('admin-usage');
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    api('api/admin/usage?token=' + encodeURIComponent(state.adminToken) + '&days=14')
+      .then(function (d) {
+        if (!d.usage.length) { box.innerHTML = '<div class="empty">暂无用量数据</div>'; return; }
+        var daySum = {}, total = 0;
+        d.usage.forEach(function (r) {
+          daySum[r.day] = (daySum[r.day] || 0) + r.calls;
+          total += r.calls;
+        });
+        var html = '<div class="usage-day-sum">' + Object.keys(daySum).sort().reverse()
+          .map(function (day) {
+            return '<div class="usage-day-row"><b>' + esc(day) + '</b><span>共 ' +
+              daySum[day] + ' 次</span></div>';
+          }).join('') +
+          '<div class="usage-day-row usage-total"><b>合计</b><span>' + total + ' 次</span></div></div>';
+        html += '<table class="usage-table"><thead><tr><th>日期</th><th>用户</th><th>引擎</th><th>次数</th></tr></thead><tbody>';
+        d.usage.forEach(function (r) {
+          html += '<tr><td>' + esc(r.day) + '</td><td>' + esc(r.user_nickname) +
+            '</td><td>' + esc(r.engine) + '</td><td>' + r.calls + '</td></tr>';
+        });
+        html += '</tbody></table>';
+        box.innerHTML = html;
+      })
+      .catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
   /* ---------- 语气预设（管理端编辑） ---------- */
 
   function loadToneEditor() {
@@ -2263,8 +2293,10 @@
         $('admin-tab-apps').classList.toggle('hidden', tab.dataset.tab !== 'apps');
         $('admin-tab-tones').classList.toggle('hidden', tab.dataset.tab !== 'tones');
         $('admin-tab-logs').classList.toggle('hidden', tab.dataset.tab !== 'logs');
+        $('admin-tab-usage').classList.toggle('hidden', tab.dataset.tab !== 'usage');
         if (tab.dataset.tab === 'tones') loadToneEditor();
         if (tab.dataset.tab === 'logs') loadAdminLogs();
+        if (tab.dataset.tab === 'usage') loadAdminUsage();
       });
     });
     $('alog-refresh').addEventListener('click', loadAdminLogs);
