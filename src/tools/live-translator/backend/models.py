@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS translate_logs (
     target_lang   TEXT NOT NULL DEFAULT '',
     engine        TEXT NOT NULL DEFAULT '',
     col           TEXT NOT NULL DEFAULT 'main',
+    kind          TEXT NOT NULL DEFAULT 'copy',   -- preview=翻译预览留痕 | copy=复制留痕
     created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_tlogs_time ON translate_logs(created_at);
@@ -170,6 +171,10 @@ def init_db():
         conn.execute('ALTER TABLE messages ADD COLUMN profanity INTEGER NOT NULL DEFAULT 0')
     if 'sensitive' not in cols:
         conn.execute("ALTER TABLE messages ADD COLUMN sensitive TEXT NOT NULL DEFAULT ''")
+    # 存量库迁移：translate_logs 增 kind 列（preview=预览留痕/copy=复制留痕）
+    tcols = [r['name'] for r in conn.execute('PRAGMA table_info(translate_logs)').fetchall()]
+    if tcols and 'kind' not in tcols:
+        conn.execute("ALTER TABLE translate_logs ADD COLUMN kind TEXT NOT NULL DEFAULT 'copy'")
     # 存量库迁移：role CHECK 扩展 mentor + 修复 rename 遗留的 users_old 悬空外键
     ucols = [r['name'] for r in conn.execute('PRAGMA table_info(users)')]
     if 'must_rename' not in ucols:
@@ -400,24 +405,30 @@ LOG_RETENTION_DAYS = 90
 
 def add_translate_log(user_id, user_nickname, room_id, source_text, result_text,
                       back_text='', profanity=0, sensitive='', tone='',
-                      target_lang='', engine='', col='main'):
+                      target_lang='', engine='', col='main', kind='copy'):
     execute(
         'INSERT INTO translate_logs(user_id, user_nickname, room_id, source_text, '
-        'result_text, back_text, profanity, sensitive, tone, target_lang, engine, col) '
-        'VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        'result_text, back_text, profanity, sensitive, tone, target_lang, engine, col, kind) '
+        'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
         (user_id, user_nickname, room_id, source_text, result_text, back_text,
-         1 if profanity else 0, sensitive, tone, target_lang, engine, col))
+         1 if profanity else 0, sensitive, tone, target_lang, engine, col, kind))
     # 保留期清理：写入时顺带删过期，表量小开销可忽略
     execute('DELETE FROM translate_logs WHERE created_at < '
             "datetime('now','localtime','-%d days')" % LOG_RETENTION_DAYS)
 
 
 def list_translate_logs(user=None, sensitive_only=False, profanity_only=False,
-                        limit=200, offset=0):
+                        room_id=None, kind=None, limit=200, offset=0):
     where, args = ['1=1'], []
     if user:
         where.append('user_nickname LIKE ?')
         args.append('%' + user + '%')
+    if room_id:
+        where.append('room_id = ?')
+        args.append(room_id)
+    if kind:
+        where.append('kind = ?')
+        args.append(kind)
     if sensitive_only:
         where.append("sensitive != '' AND sensitive != '[]'")
     if profanity_only:

@@ -1255,6 +1255,81 @@
       .catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
+  /* ---------- 房间翻译留痕（每次翻译都记录，含预览） ---------- */
+
+  var atraceKind = '';
+  function loadAdminTraces() {
+    var sel = $('atrace-room');
+    var roomId = sel.value;
+    if (!sel.options.length) {
+      // 首次：加载房间下拉
+      api('api/admin/rooms?token=' + encodeURIComponent(state.adminToken))
+        .then(function (d) {
+          sel.innerHTML = d.rooms.map(function (r) {
+            return '<option value="' + r.id + '">' + esc(r.name) + '（' + r.message_count + '条记录）</option>';
+          }).join('') || '<option value="">暂无房间</option>';
+          loadAdminTraces();
+        })
+        .catch(function (e) { $('admin-traces').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+      return;
+    }
+    var box = $('admin-traces');
+    if (!roomId) { box.innerHTML = '<div class="empty">选择房间后显示留痕</div>'; return; }
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    var qs = 'token=' + encodeURIComponent(state.adminToken) +
+      '&room_id=' + roomId + '&limit=200' +
+      '&kind=' + encodeURIComponent(atraceKind) +
+      '&sensitive_only=' + ($('atrace-sensitive').checked ? '1' : '0');
+    api('api/admin/translate-logs?' + qs).then(function (d) {
+      if (!d.logs.length) { box.innerHTML = '<div class="empty">该房间暂无翻译留痕</div>'; return; }
+      box.innerHTML = '';
+      d.logs.forEach(function (m) {
+        var div = document.createElement('div');
+        div.className = 'msg';
+        var kindTag = m.kind === 'preview'
+          ? '<span class="msg-tag">预览</span>'
+          : '<span class="msg-tag sev-tag">复制</span>';
+        var hits = (m.sensitive || []).filter(function (s) { return s.where === 'result'; });
+        var sensTags = hits.map(function (s) {
+          return '<span class="msg-tag sev-tag' + (s.tier === '别发' ? ' hot' : '') + '">' +
+            esc(s.tier + '·' + s.nature) + '</span>';
+        }).join('');
+        div.innerHTML =
+          '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
+          kindTag +
+          '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
+          (m.col === 'cmp' ? '<span class="msg-tag">对比栏</span>' : '') +
+          (m.profanity ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
+          sensTags +
+          '<span>' + esc(m.created_at) + '</span></div>' +
+          '<div class="msg-result">' + esc(m.result_text) + '</div>' +
+          '<div class="msg-sub"><span class="lbl">原文</span> ' + esc(m.source_text) +
+          (m.back_text ? ' <button class="msg-back-toggle" type="button">回译 ▾</button>' : '') + '</div>' +
+          (m.back_text ? '<div class="msg-back hidden">' + esc(m.back_text) + '</div>' : '');
+        var bt = div.querySelector('.msg-back-toggle');
+        if (bt) {
+          bt.addEventListener('click', function () {
+            var back = div.querySelector('.msg-back');
+            var show = back.classList.toggle('hidden');
+            bt.textContent = show ? '回译 ▾' : '回译 ▴';
+          });
+        }
+        box.appendChild(div);
+      });
+    }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+  $('atrace-room').addEventListener('change', loadAdminTraces);
+  $('atrace-sensitive').addEventListener('change', loadAdminTraces);
+  document.querySelectorAll('[data-tkind]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      atraceKind = btn.getAttribute('data-tkind');
+      document.querySelectorAll('[data-tkind]').forEach(function (x) {
+        x.classList.toggle('active', x === btn);
+      });
+      loadAdminTraces();
+    });
+  });
+
   /* ---------- 用户管理（强制改名） ---------- */
 
   function loadAdminUsers() {
@@ -2354,10 +2429,12 @@
         $('admin-tab-logs').classList.toggle('hidden', tab.dataset.tab !== 'logs');
         $('admin-tab-usage').classList.toggle('hidden', tab.dataset.tab !== 'usage');
         $('admin-tab-users').classList.toggle('hidden', tab.dataset.tab !== 'users');
+        $('admin-tab-traces').classList.toggle('hidden', tab.dataset.tab !== 'traces');
         if (tab.dataset.tab === 'tones') loadToneEditor();
         if (tab.dataset.tab === 'logs') loadAdminLogs();
         if (tab.dataset.tab === 'usage') loadAdminUsage();
         if (tab.dataset.tab === 'users') loadAdminUsers();
+        if (tab.dataset.tab === 'traces') loadAdminTraces();
       });
     });
     $('alog-refresh').addEventListener('click', loadAdminLogs);

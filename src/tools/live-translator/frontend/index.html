@@ -6,7 +6,7 @@
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=20261122h">
+<link rel="stylesheet" href="css/style.css?v=20261122i">
 </head>
 <body>
 
@@ -218,6 +218,7 @@
         <button class="tab" data-tab="logs">复制留痕</button>
         <button class="tab" data-tab="usage">用量统计</button>
         <button class="tab" data-tab="users">用户管理</button>
+        <button class="tab" data-tab="traces">房间留痕</button>
       </div>
       <div id="admin-tab-rooms" class="admin-tab-page">
         <div id="admin-rooms"></div>
@@ -230,6 +231,17 @@
       <div id="admin-tab-users" class="admin-tab-page hidden">
         <p class="muted small-text">「要求改名」：该用户下次任何操作即弹出不可关闭的改名窗口，改名完成前无法使用任何功能。</p>
         <div id="admin-users"></div>
+      </div>
+      <div id="admin-tab-traces" class="admin-tab-page hidden">
+        <p class="muted small-text">房间内每一次翻译都留痕（含打字预览），已发送的见「房间记录」。选房间查看，最新 200 条。</p>
+        <div class="logs-bar">
+          <select id="atrace-room" style="flex:1;min-width:140px"></select>
+          <button class="chip active" data-tkind="" type="button">全部</button>
+          <button class="chip" data-tkind="preview" type="button">预览</button>
+          <button class="chip" data-tkind="copy" type="button">复制</button>
+          <label class="muted small-text"><input type="checkbox" id="atrace-sensitive"> 只看敏感</label>
+        </div>
+        <div id="admin-traces" class="msg-list"></div>
       </div>
       <div id="admin-tab-apps" class="admin-tab-page hidden"><div id="admin-apps"></div></div>
       <div id="admin-tab-tones" class="admin-tab-page hidden"><div id="admin-tones"></div></div>
@@ -310,6 +322,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261122h"></script>
+<script src="js/app.js?v=20261122i"></script>
 </body>
 </html>

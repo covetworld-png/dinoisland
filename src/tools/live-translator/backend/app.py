@@ -709,7 +709,8 @@ def translate_log():
         profanity=1 if data.get('profanity') else 0,
         sensitive=json.dumps(sensitive, ensure_ascii=False)[:4000],
         tone=data.get('tone') or '', target_lang=data.get('target_lang') or '',
-        engine=data.get('engine') or '', col=data.get('col') or 'main')
+        engine=data.get('engine') or '', col=data.get('col') or 'main',
+        kind=data.get('kind') or 'copy')
     return ok()
 
 
@@ -727,6 +728,8 @@ def admin_translate_logs():
         user=(request.args.get('user') or '').strip() or None,
         sensitive_only=request.args.get('sensitive_only') == '1',
         profanity_only=request.args.get('profanity_only') == '1',
+        room_id=request.args.get('room_id') or None,
+        kind=(request.args.get('kind') or '') or None,
         limit=limit, offset=offset)
     return ok(logs=[_log_payload(r) for r in data['rows']], total=data['total'])
 
@@ -810,7 +813,7 @@ def _log_payload(r):
         'back_text': r['back_text'] if 'back_text' in r.keys() else '',
         'profanity': bool(r['profanity']),
         'tone': r['tone'], 'target_lang': r['target_lang'],
-        'engine': r['engine'], 'col': r['col'],
+        'engine': r['engine'], 'col': r['col'], 'kind': r['kind'] if 'kind' in r.keys() else 'copy',
         'created_at': r['created_at'],
         'sensitive': [],
     }
@@ -1144,6 +1147,16 @@ def do_translate():
 
     # 敏感词表确定性扫描（原文+译文），与模型 profanity 判定互补
     result['sensitive'] = sensitive.scan_pair(text, result['result'])
+
+    # 每次翻译留痕（kind=preview）：房间翻译留痕页签的数据源，含未发送的预览
+    models.add_translate_log(
+        user_id=user['id'], user_nickname=user['nickname'], room_id=room_id,
+        source_text=text[:1000], result_text=result['result'][:2000],
+        back_text=(result.get('back') or '')[:1000],
+        profanity=1 if result.get('profanity') else 0,
+        sensitive=json.dumps(result['sensitive'], ensure_ascii=False)[:4000],
+        tone=tone, target_lang=target_lang, engine=engine,
+        col='main', kind='preview')
 
     # 对比模式：同请求内跑第二引擎，结果放 cmp 字段；提交哪栏由前端「采用」决定
     cmp_result = None
