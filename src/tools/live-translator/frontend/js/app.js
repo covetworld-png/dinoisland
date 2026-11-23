@@ -368,6 +368,7 @@
     }
     api('api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
       state.user = d.user;
+      if (d.user.must_rename) { showMustRename(); return; }   // 强制改名：全站封锁，只放行改名
       if (d.user.status === 'approved') {
         renderTopbar();
         if (state.room) { enterMain(); } else { show('view-room'); }
@@ -388,6 +389,30 @@
       }
     });
   }
+
+  /* ---------- 强制改名弹窗（不可关闭） ---------- */
+
+  function showMustRename() {
+    renderTopbar();
+    show('view-room');           // 底视图兜底（内容仍被 overlay 遮蔽）
+    $('mr-name').value = '';
+    $('overlay-must-rename').classList.remove('hidden');
+  }
+
+  $('mr-save').addEventListener('click', function () {
+    var name = $('mr-name').value.trim();
+    if (!/^[\u4e00-\u9fff]{2,8}$/.test(name)) { toast('昵称需为 2-8 个汉字', true); return; }
+    $('mr-save').disabled = true;
+    api('api/me/nickname', { method: 'PUT', body: { token: state.token, nickname: name } })
+      .then(function (d) {
+        state.user = d.user;
+        $('overlay-must-rename').classList.add('hidden');
+        toast('昵称已更新：' + d.user.nickname);
+        boot();
+      })
+      .catch(function (e) { toast(e.message, true); })
+      .finally(function () { $('mr-save').disabled = false; });
+  });
 
   function pollMe() {
     api('api/me?token=' + encodeURIComponent(state.token)).then(function (d) {
@@ -1226,6 +1251,40 @@
         });
         html += '</tbody></table>';
         box.innerHTML = html;
+      })
+      .catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
+  /* ---------- 用户管理（强制改名） ---------- */
+
+  function loadAdminUsers() {
+    var box = $('admin-users');
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    api('api/admin/users?token=' + encodeURIComponent(state.adminToken))
+      .then(function (d) {
+        if (!d.users.length) { box.innerHTML = '<div class="empty">暂无用户</div>'; return; }
+        var html = '<table class="usage-table"><thead><tr><th>ID</th><th>昵称</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody>';
+        d.users.forEach(function (u) {
+          html += '<tr><td>' + u.id + '</td><td>' + esc(u.nickname) +
+            (u.must_rename ? ' <span class="msg-tag sev-tag hot">待改名</span>' : '') + '</td><td>' +
+            esc(ROLE_NAMES[u.role] || u.role) + '</td><td>' + esc(u.status) + '</td><td>' +
+            esc(u.created_at) + '</td><td><button class="chip" data-uid="' + u.id +
+            '" data-on="' + (u.must_rename ? 0 : 1) + '" type="button">' +
+            (u.must_rename ? '解除要求' : '要求改名') + '</button></td></tr>';
+        });
+        html += '</tbody></table>';
+        box.innerHTML = html;
+        Array.prototype.forEach.call(box.querySelectorAll('button[data-uid]'), function (btn) {
+          btn.addEventListener('click', function () {
+            var uid = btn.getAttribute('data-uid'), on = btn.getAttribute('data-on') === '1';
+            api('api/admin/users/' + uid + '/force-rename', {
+              method: 'POST', body: { token: state.adminToken, on: on }
+            }).then(function (r) {
+              toast(r.message);
+              loadAdminUsers();
+            }).catch(function (e) { toast(e.message, true); });
+          });
+        });
       })
       .catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
@@ -2294,9 +2353,11 @@
         $('admin-tab-tones').classList.toggle('hidden', tab.dataset.tab !== 'tones');
         $('admin-tab-logs').classList.toggle('hidden', tab.dataset.tab !== 'logs');
         $('admin-tab-usage').classList.toggle('hidden', tab.dataset.tab !== 'usage');
+        $('admin-tab-users').classList.toggle('hidden', tab.dataset.tab !== 'users');
         if (tab.dataset.tab === 'tones') loadToneEditor();
         if (tab.dataset.tab === 'logs') loadAdminLogs();
         if (tab.dataset.tab === 'usage') loadAdminUsage();
+        if (tab.dataset.tab === 'users') loadAdminUsers();
       });
     });
     $('alog-refresh').addEventListener('click', loadAdminLogs);

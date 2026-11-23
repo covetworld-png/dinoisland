@@ -60,6 +60,10 @@ def require_user():
             return None, err('身份无效，请重新注册', 401)
     elif user['status'] != 'approved':
         return None, err(f'账号状态为 {user["status"]}，未通过审批', 403)
+    # 管理员强制改名：除查看自身/提交新昵称外，全部接口拒绝（前端弹窗引导改名）
+    if ('must_rename' in user.keys() and user['must_rename']) \
+            and request.endpoint not in ('me', 'change_nickname'):
+        return None, err('管理员要求规范昵称：请修改昵称后继续使用', 403)
     return user, None
 
 
@@ -85,6 +89,7 @@ def user_payload(user):
         'role': user['role'],
         'status': user['status'],
         'reject_reason': user['reject_reason'],
+        'must_rename': bool(user['must_rename']) if 'must_rename' in user.keys() else False,
     }
 
 
@@ -115,7 +120,8 @@ def change_nickname():
     existing = models.get_user_by_nickname(nickname)
     if existing and existing['id'] != user['id']:
         return err('该昵称已被使用')
-    models.execute('UPDATE users SET nickname = ? WHERE id = ?', (nickname, user['id']))
+    models.execute('UPDATE users SET nickname = ?, must_rename = 0 WHERE id = ?',
+                   (nickname, user['id']))   # 改名即解除强制改名状态
     fresh = models.get_user_by_id(user['id'])
     return ok(user=user_payload(fresh), message='昵称已修改')
 
@@ -764,6 +770,32 @@ def admin_room_messages(rid):
         return resp_err
     rows = models.list_room_messages(rid, limit=1000)
     return ok(messages=[_msg_payload(r) for r in rows])
+
+
+@app.route('/api/admin/users')
+def admin_users():
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    rows = models.list_users()
+    return ok(users=[{'id': r['id'], 'nickname': r['nickname'], 'role': r['role'],
+                      'status': r['status'], 'must_rename': bool(r['must_rename']),
+                      'created_at': r['created_at']} for r in rows])
+
+
+@app.route('/api/admin/users/<int:uid>/force-rename', methods=['POST'])
+def admin_force_rename(uid):
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    target = models.get_user_by_id(uid)
+    if not target:
+        return err('用户不存在', 404)
+    data = request.json or {}
+    on = bool(data.get('on'))
+    models.set_force_rename(uid, on)
+    return ok(message=('已要求「' + target['nickname'] + '」修改昵称，其下次操作将弹出改名窗口')
+              if on else ('已解除「' + target['nickname'] + '」的改名要求'))
 
 
 # ---------- 房间 ----------

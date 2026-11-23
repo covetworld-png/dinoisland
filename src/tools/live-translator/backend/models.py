@@ -172,6 +172,8 @@ def init_db():
         conn.execute("ALTER TABLE messages ADD COLUMN sensitive TEXT NOT NULL DEFAULT ''")
     # 存量库迁移：role CHECK 扩展 mentor + 修复 rename 遗留的 users_old 悬空外键
     ucols = [r['name'] for r in conn.execute('PRAGMA table_info(users)')]
+    if 'must_rename' not in ucols:
+        conn.execute('ALTER TABLE users ADD COLUMN must_rename INTEGER NOT NULL DEFAULT 0')
     if 'tones' not in ucols:
         conn.execute('ALTER TABLE users ADD COLUMN tones TEXT')
     cols = [r['name'] for r in conn.execute('PRAGMA table_info(rooms)')]
@@ -531,6 +533,17 @@ def get_user_tones(uid):
 
 def set_user_tones(uid, tones_json):
     execute('UPDATE users SET tones = ? WHERE id = ?', (tones_json, uid))
+
+
+# ---------- 强制改名（管理员发起，用户不改名则禁止使用） ----------
+
+def set_force_rename(uid, on):
+    execute('UPDATE users SET must_rename = ? WHERE id = ?', (1 if on else 0, uid))
+
+
+def list_users():
+    return q('SELECT id, nickname, role, status, must_rename, created_at '
+             'FROM users ORDER BY id')
 
 
 PRESET_KINDS = ('name', 'guild', 'server', 'prefix', 'cmd')   # 人名/军团名/服务器名/前缀/指令

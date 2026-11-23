@@ -6,7 +6,7 @@
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=20261122g">
+<link rel="stylesheet" href="css/style.css?v=20261122h">
 </head>
 <body>
 
@@ -217,6 +217,7 @@
         <button class="tab" data-tab="tones">语气预设</button>
         <button class="tab" data-tab="logs">复制留痕</button>
         <button class="tab" data-tab="usage">用量统计</button>
+        <button class="tab" data-tab="users">用户管理</button>
       </div>
       <div id="admin-tab-rooms" class="admin-tab-page">
         <div id="admin-rooms"></div>
@@ -225,6 +226,10 @@
       <div id="admin-tab-usage" class="admin-tab-page hidden">
         <p class="muted small-text">近 14 天翻译引擎调用计数（含预览/混合切分/软化复检/对比引擎/AI 填写，按天×用户×引擎汇总）</p>
         <div id="admin-usage"></div>
+      </div>
+      <div id="admin-tab-users" class="admin-tab-page hidden">
+        <p class="muted small-text">「要求改名」：该用户下次任何操作即弹出不可关闭的改名窗口，改名完成前无法使用任何功能。</p>
+        <div id="admin-users"></div>
       </div>
       <div id="admin-tab-apps" class="admin-tab-page hidden"><div id="admin-apps"></div></div>
       <div id="admin-tab-tones" class="admin-tab-page hidden"><div id="admin-tones"></div></div>
@@ -281,6 +286,20 @@
   </div>
 </div>
 
+<!-- 强制改名弹窗（管理员发起；不可关闭，改名前禁止使用） -->
+<div id="overlay-must-rename" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head"><h2>请规范你的昵称</h2></div>
+    <div class="panel-body">
+      <p class="muted">管理员要求规范昵称。请输入 2-8 个汉字的新昵称，保存后才能继续使用翻译台。</p>
+      <input id="mr-name" maxlength="8" placeholder="2-8 个汉字，例如：怀真">
+      <div class="app-actions" style="margin-top:10px">
+        <button class="approve" id="mr-save" type="button">保存并继续</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 个人历史弹层 -->
 <div id="overlay-history" class="overlay hidden">
   <div class="panel">
@@ -291,6 +310,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261122g"></script>
+<script src="js/app.js?v=20261122h"></script>
 </body>
 </html>
