@@ -1283,48 +1283,6 @@
     }).catch(function () { /* 留痕失败静默，不影响复制本身 */ });
   }
 
-  function loadAdminLogs() {
-    var box = $('admin-logs');
-    box.innerHTML = '<div class="empty">加载中…</div>';
-    var qs = 'token=' + encodeURIComponent(state.adminToken) +
-      '&user=' + encodeURIComponent($('alog-user').value.trim()) +
-      '&sensitive_only=' + ($('alog-sensitive').checked ? '1' : '0');
-    api('api/admin/translate-logs?' + qs).then(function (d) {
-      $('alog-count').textContent = '共 ' + d.total + ' 条（近 90 天）';
-      if (!d.logs.length) { box.innerHTML = '<div class="empty">暂无复制留痕</div>'; return; }
-      box.innerHTML = '';
-      d.logs.forEach(function (m) {
-        var div = document.createElement('div');
-        div.className = 'msg';
-        var hits = (m.sensitive || []).filter(function (s) { return s.where === 'result'; });
-        var sensTags = hits.map(function (s) {
-          return '<span class="msg-tag sev-tag' + (s.tier === '别发' ? ' hot' : '') + '">' +
-            esc(s.tier + '·' + s.nature) + '</span>';
-        }).join('');
-        div.innerHTML =
-          '<div class="msg-head"><span class="msg-nick">' + esc(m.user_nickname) + '</span>' +
-          '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
-          '<span class="msg-tag">' + esc(tonesMap[m.tone] || m.tone) + '</span>' +
-          (m.col === 'cmp' ? '<span class="msg-tag">对比栏</span>' : '') +
-          (m.profanity && !sensTags.length ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
-          sensTags +
-          '<span>' + esc(m.created_at) + '</span></div>' +
-          '<div class="msg-result">' + esc(m.result_text) + '</div>' +
-          '<div class="msg-sub"><span class="lbl">原文</span> ' + esc(m.source_text) +
-          (m.back_text ? ' <button class="msg-back-toggle" type="button">回译 ▾</button>' : '') + '</div>' +
-          (m.back_text ? '<div class="msg-back hidden">' + esc(m.back_text) + '</div>' : '');
-        var bt = div.querySelector('.msg-back-toggle');
-        if (bt) {
-          bt.addEventListener('click', function () {
-            var back = div.querySelector('.msg-back');
-            var show = back.classList.toggle('hidden');
-            bt.textContent = show ? '回译 ▾' : '回译 ▴';
-          });
-        }
-        box.appendChild(div);
-      });
-    }).catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
-  }
 
   /* ---------- 用量统计（管理端） ---------- */
 
@@ -2544,13 +2502,11 @@
         $('admin-tab-users').classList.toggle('hidden', tab.dataset.tab !== 'users');
         $('admin-tab-traces').classList.toggle('hidden', tab.dataset.tab !== 'traces');
         if (tab.dataset.tab === 'tones') loadToneEditor();
-        if (tab.dataset.tab === 'logs') loadAdminLogs();
         if (tab.dataset.tab === 'usage') loadAdminUsage();
         if (tab.dataset.tab === 'users') loadAdminUsers();
         if (tab.dataset.tab === 'traces') loadAdminTraces();
       });
     });
-    $('alog-refresh').addEventListener('click', loadAdminLogs);
   }
 
   function logout() {
