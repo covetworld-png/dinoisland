@@ -613,6 +613,17 @@ def tone_ai_desc():
 
 # ---------- 房间共享语气（房内成员全员可见可用） ----------
 
+@app.route('/api/rooms/<int:rid>/traces')
+def room_traces(rid):
+    """房间翻译留痕（成员可读）：房内每个人的每次翻译，含预览/复制，最新 200 条。"""
+    user, resp_err = require_user()
+    if resp_err:
+        return resp_err
+    if not models.get_room(rid):
+        return err('房间不存在', 404)
+    data = models.list_translate_logs(room_id=rid, limit=200)
+    return ok(logs=[_log_payload(r) for r in data['rows']], total=data['total'])
+
 @app.route('/api/rooms/<int:rid>/tones', methods=['GET', 'POST'])
 def room_tones(rid):
     user, resp_err = require_user()
