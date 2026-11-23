@@ -2437,7 +2437,6 @@
         $('admin-tab-rooms').classList.toggle('hidden', tab.dataset.tab !== 'rooms');
         $('admin-tab-apps').classList.toggle('hidden', tab.dataset.tab !== 'apps');
         $('admin-tab-tones').classList.toggle('hidden', tab.dataset.tab !== 'tones');
-        $('admin-tab-logs').classList.toggle('hidden', tab.dataset.tab !== 'logs');
         $('admin-tab-usage').classList.toggle('hidden', tab.dataset.tab !== 'usage');
         $('admin-tab-users').classList.toggle('hidden', tab.dataset.tab !== 'users');
         $('admin-tab-traces').classList.toggle('hidden', tab.dataset.tab !== 'traces');
