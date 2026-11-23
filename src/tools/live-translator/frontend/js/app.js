@@ -1136,7 +1136,8 @@
     var box = $('admin-room-msgs');
     box.classList.remove('hidden');
     box.innerHTML = '<div class="adm-msg-bar"><button class="back-btn small">← 返回房间列表</button>' +
-      '<button class="chip" type="button" id="ar-enter-room">进入房间</button></div>' +
+      '<button class="chip" type="button" id="ar-enter-room">进入房间</button>' +
+      '<button class="chip danger-chip" type="button" id="ar-del-room">删除房间</button></div>' +
       '<div class="empty">加载中…</div>';
     box.querySelector('.back-btn').addEventListener('click', function () {
       box.classList.add('hidden');
@@ -1146,6 +1147,18 @@
     box.querySelector('#ar-enter-room').addEventListener('click', function () {
       joinRoomWithPassphrase(name, true, state.adminToken || state.token)
         .then(function () { $('overlay-admin').classList.add('hidden'); })
+        .catch(function (err) { toast(err.message, true); });
+    });
+    // 详情页删房：级联删除后返回列表
+    box.querySelector('#ar-del-room').addEventListener('click', function () {
+      if (!confirm('删除房间「' + name + '」？房内记录、预设与留痕将一并删除，不可恢复。')) return;
+      api('api/admin/rooms/' + rid, { method: 'DELETE', body: { token: state.adminToken } })
+        .then(function () {
+          toast('已删除房间：' + name);
+          box.classList.add('hidden');
+          loadAdminRooms();
+          $('admin-rooms').classList.remove('hidden');
+        })
         .catch(function (err) { toast(err.message, true); });
     });
     api('api/admin/rooms/' + rid + '/messages?token=' + encodeURIComponent(state.adminToken))
