@@ -101,7 +101,9 @@
     "footer.req.title": "系统配置",
     "footer.req.min": "最低配置",
     "footer.req.rec": "推荐配置",
-    "footer.req.network": "网络：宽带互联网连接"
+    "footer.req.network": "网络：宽带互联网连接",
+    "nav.recruit": "招聘",
+    "nav.recruitV1": "招聘·经典版"
   },
   "en": {
     "meta.title": "Dinosaur Island - Survival Evolution Game",
@@ -205,7 +207,9 @@
     "footer.req.title": "System Requirements",
     "footer.req.min": "Minimum",
     "footer.req.rec": "Recommended",
-    "footer.req.network": "Network: Broadband Internet"
+    "footer.req.network": "Network: Broadband Internet",
+    "nav.recruit": "Careers",
+    "nav.recruitV1": "Careers · Classic"
   },
   "vi": {
     "meta.title": "Đảo Khủng Long - Game Sinh Tồn Tiến Hóa",
@@ -309,6 +313,8 @@
     "footer.req.title": "Yêu cầu hệ thống",
     "footer.req.min": "Tối thiểu",
     "footer.req.rec": "Đề xuất",
-    "footer.req.network": "Mạng: Internet băng thông rộng"
+    "footer.req.network": "Mạng: Internet băng thông rộng",
+    "nav.recruit": "Tuyển Dụng",
+    "nav.recruitV1": "Tuyển Dụng · Cổ Điển"
   }
 }
