@@ -710,6 +710,21 @@ def admin_usage():
                       'user_nickname': r['user_nickname'], 'engine': r['engine'],
                       'calls': r['calls']} for r in rows])
 
+
+@app.route('/api/admin/perf')
+def admin_perf():
+    """性能监测：近 N 天汇总 + 慢请求归因 + 每日趋势（perf_daily 长期 + 今日实时）。"""
+    admin, resp_err = require_admin()
+    if resp_err:
+        return resp_err
+    try:
+        days = min(int(request.args.get('days') or 7), 30)
+    except ValueError:
+        days = 7
+    summary = models.perf_summary(days)
+    summary['daily'] = models.list_perf_daily(30)
+    return ok(perf=summary)
+
 @app.route('/api/translate-log', methods=['POST'])
 def translate_log():
     """用户点「复制译文」时静默上报：记录被取走但未发到房间的译文。"""
@@ -1113,10 +1128,11 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False,
         models.bump_engine_usage(uid, 'deepseek', n=ok_segs)
     return {'result': ''.join(parts), 'back': ' '.join(backs),
             'profanity': prof, 'reason': '; '.join(reasons) if reasons else None,
-            'terms': []}
+            'terms': [], '_segs': ok_segs}
 
 @app.route('/api/translate', methods=['POST'])
 def do_translate():
+    _req_t0 = time.time()   # 性能埋点：请求起点
     user, resp_err = require_user()
     if resp_err:
         return resp_err
@@ -1171,6 +1187,7 @@ def do_translate():
 
     # 结果缓存：key=原文|语言|语气|引擎|方向|语气池签名；soften 不缓存（软化结果不可复用）
     cache_key = None
+    cache_hit = False
     if not soften:
         tone_sig = ''
         if tones_for_prompt:
@@ -1182,6 +1199,7 @@ def do_translate():
         cached = models.get_translate_cache(cache_key)
         if cached is not None:
             result, error = cached, None
+            cache_hit = True
         else:
             result = error = None
     else:
@@ -1189,6 +1207,7 @@ def do_translate():
 
     if result is None:
         _last_translate[limit_key] = time.time()   # 仅真实引擎调用计入限流
+        _eng_t0 = time.time()
         if engine == 'qwen':
             result, error = translate.qwen_translate(text, target_lang, tone,
                                                      tones=tones_for_prompt, to_zh=to_zh,
@@ -1207,6 +1226,9 @@ def do_translate():
             result, error = translate.translate(text, target_lang, tone,
                                                 tones=tones_for_prompt, to_zh=to_zh,
                                                 soften=soften, uid=user['id'])
+        engine_ms = int((time.time() - _eng_t0) * 1000)
+    else:
+        engine_ms = 0
     if error:
         return err(error, 502)
 
@@ -1222,14 +1244,17 @@ def do_translate():
             extra = (' 注意：上一轮译文中仍含「' +
                      '」「'.join(h['word'] for h in remain[:5]) +
                      '」，这些词必须全部替换掉，不得保留。')
+            _s_t0 = time.time()
             retried, error = translate.translate(
                 text, target_lang, tone, tones=tones_for_prompt, to_zh=to_zh,
                 soften=True, soften_extra=extra, uid=user['id'])
+            engine_ms += int((time.time() - _s_t0) * 1000)   # 软化重译计入引擎耗时
             if error:
                 break   # 重译失败保留上一轮结果，不回退整次请求
             result = retried
 
-    # 写缓存（引擎原始结果，不含 sensitive——敏感词表更新后命中仍能重扫）
+    # 写缓存（引擎原始结果，不含 sensitive/_segs——敏感词表更新后命中仍能重扫）
+    seg_count = result.pop('_segs', 0) if isinstance(result, dict) else 0
     if cache_key and not soften and result and result.get('result'):
         models.set_translate_cache(cache_key,
                                    {k: v for k, v in result.items() if k != 'sensitive'})
@@ -1249,6 +1274,7 @@ def do_translate():
 
     # 对比模式：同请求内跑第二引擎，结果放 cmp 字段；提交哪栏由前端「采用」决定
     cmp_result = None
+    _cmp_t0 = time.time()
     if compare == 'other':
         other = 'qwen' if engine != 'qwen' else 'deepseek'
         if other == 'qwen':
@@ -1271,6 +1297,19 @@ def do_translate():
                           'terms': [], 'error': cmp_error}
         else:
             cmp_result['sensitive'] = sensitive.scan_pair(text, cmp_result['result'])
+    cmp_ms = int((time.time() - _cmp_t0) * 1000) if compare != 'off' else 0
+
+    # 性能埋点：每次请求落一行（慢请求自动归因），管理面板「性能」页签数据源
+    total_ms = int((time.time() - _req_t0) * 1000)
+    try:
+        models.add_perf_log(
+            user_id=user['id'], room_id=room_id, engine=engine, target_lang=target_lang,
+            text_len=len(text), seg_count=seg_count, mixed=1 if seg_count else 0,
+            cache_hit=cache_hit, soften=soften, compare=compare,
+            engine_ms=engine_ms, cmp_ms=cmp_ms, total_ms=total_ms,
+            source_head=text)
+    except Exception:
+        pass   # 埋点失败不影响翻译主流程
 
     return ok(result=result['result'], back=result['back'],
               profanity=result['profanity'], terms=result.get('terms', []),

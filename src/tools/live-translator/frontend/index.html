@@ -6,7 +6,7 @@
 <title>直播翻译台 · 指挥/陪玩</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('lt_theme')||'dark'}catch(e){}</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=20261201a">
+<link rel="stylesheet" href="css/style.css?v=20261202a">
 </head>
 <body>
 
@@ -225,6 +225,7 @@
         <button class="tab" data-tab="usage">用量统计</button>
         <button class="tab" data-tab="users">用户管理</button>
         <button class="tab" data-tab="traces">房间留痕</button>
+        <button class="tab" data-tab="perf">性能</button>
       </div>
       <div id="admin-tab-rooms" class="admin-tab-page">
         <div id="admin-rooms"></div>
@@ -251,6 +252,15 @@
       </div>
       <div id="admin-tab-apps" class="admin-tab-page hidden"><div id="admin-apps"></div></div>
       <div id="admin-tab-tones" class="admin-tab-page hidden"><div id="admin-tones"></div></div>
+      <div id="admin-tab-perf" class="admin-tab-page hidden">
+        <p class="muted small-text">每次翻译请求落性能埋点（耗时/切分段数/缓存命中/慢请求归因），慢请求阈值 3s。明细保留 90 天，每日汇总长期保留。</p>
+        <div class="logs-bar">
+          <button class="chip active" data-pdays="7" type="button">近 7 天</button>
+          <button class="chip" data-pdays="14" type="button">近 14 天</button>
+          <button class="chip" data-pdays="30" type="button">近 30 天</button>
+        </div>
+        <div id="admin-perf"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -319,6 +329,6 @@
 
 <div id="toasts"></div>
 
-<script src="js/app.js?v=20261201a"></script>
+<script src="js/app.js?v=20261202a"></script>
 </body>
 </html>

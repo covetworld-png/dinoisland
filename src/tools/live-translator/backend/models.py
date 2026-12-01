@@ -134,6 +134,38 @@ CREATE TABLE IF NOT EXISTS translate_cache (
     result_json TEXT NOT NULL,
     created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+CREATE TABLE IF NOT EXISTS translate_perf (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    user_id     INTEGER NOT NULL DEFAULT 0,
+    room_id     INTEGER,
+    engine      TEXT NOT NULL DEFAULT '',
+    target_lang TEXT NOT NULL DEFAULT '',
+    text_len    INTEGER NOT NULL DEFAULT 0,
+    seg_count   INTEGER NOT NULL DEFAULT 0,
+    mixed       INTEGER NOT NULL DEFAULT 0,
+    cache_hit   INTEGER NOT NULL DEFAULT 0,
+    soften      INTEGER NOT NULL DEFAULT 0,
+    compare     TEXT NOT NULL DEFAULT 'off',
+    engine_ms   INTEGER NOT NULL DEFAULT 0,
+    cmp_ms      INTEGER NOT NULL DEFAULT 0,
+    total_ms    INTEGER NOT NULL DEFAULT 0,
+    slow        INTEGER NOT NULL DEFAULT 0,
+    reason      TEXT NOT NULL DEFAULT '',
+    source_head TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_perf_time ON translate_perf(created_at);
+CREATE TABLE IF NOT EXISTS perf_daily (
+    day         TEXT PRIMARY KEY,
+    total       INTEGER NOT NULL DEFAULT 0,
+    avg_ms      INTEGER NOT NULL DEFAULT 0,
+    p90_ms      INTEGER NOT NULL DEFAULT 0,
+    max_ms      INTEGER NOT NULL DEFAULT 0,
+    slow_n      INTEGER NOT NULL DEFAULT 0,
+    cache_hits  INTEGER NOT NULL DEFAULT 0,
+    mixed_n     INTEGER NOT NULL DEFAULT 0,
+    summary_json TEXT NOT NULL DEFAULT '{}'
+);
 CREATE INDEX IF NOT EXISTS idx_presets_room ON room_presets(room_id);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
@@ -555,6 +587,114 @@ def set_translate_cache(ckey, result):
             (ckey, json.dumps(result, ensure_ascii=False)))
     execute("DELETE FROM translate_cache WHERE created_at < "
             "datetime('now','localtime','-%d minutes')" % CACHE_TTL_MINUTES)
+
+
+# ---------- 翻译性能监测 ----------
+
+PERF_SLOW_MS = 3000          # 慢请求阈值
+PERF_RETENTION_DAYS = 90     # 明细保留期（perf_daily 长期保留）
+
+
+def add_perf_log(user_id, room_id, engine, target_lang, text_len, seg_count,
+                 mixed, cache_hit, soften, compare, engine_ms, cmp_ms, total_ms,
+                 source_head=''):
+    """每次翻译请求落一行性能埋点；慢请求自动归因。"""
+    slow = 1 if total_ms > PERF_SLOW_MS else 0
+    reason = ''
+    if slow:
+        if cache_hit:
+            reason = 'cache_slow'          # 缓存命中还慢，异常
+        elif soften:
+            reason = 'soften'              # 软化复检循环
+        elif seg_count >= 3:
+            reason = 'mixed_multi'         # 混合句多段（并行后仍慢=单段引擎慢）
+        elif seg_count >= 1:
+            reason = 'mixed_few'
+        elif compare != 'off':
+            reason = 'compare'             # 对比引擎串行
+        elif engine_ms > 2500:
+            reason = 'engine_slow'         # 引擎本身慢
+        else:
+            reason = 'other'
+    execute(
+        'INSERT INTO translate_perf(user_id, room_id, engine, target_lang, text_len, '
+        'seg_count, mixed, cache_hit, soften, compare, engine_ms, cmp_ms, total_ms, '
+        'slow, reason, source_head) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        (user_id or 0, room_id, engine, target_lang, text_len, seg_count,
+         1 if mixed else 0, 1 if cache_hit else 0, 1 if soften else 0, compare,
+         engine_ms, cmp_ms, total_ms, slow, reason,
+         (source_head or '')[:60] if slow else ''))
+    execute('DELETE FROM translate_perf WHERE created_at < '
+            "datetime('now','localtime','-%d days')" % PERF_RETENTION_DAYS)
+
+
+def perf_summary(days=7):
+    """近 N 天汇总：总量/均值/p90/慢请求/缓存命中率/混合句占比 + 按天趋势 + 慢请求归因分布。"""
+    since = "datetime('now','localtime','-%d days')" % int(days)
+    rows = q('SELECT total_ms, slow, cache_hit, mixed, reason, created_at '
+             'FROM translate_perf WHERE created_at >= ' + since)
+    total = len(rows)
+    if not total:
+        return {'total': 0, 'days': days, 'by_day': [], 'reasons': [], 'slow_list': []}
+    secs = sorted(r['total_ms'] for r in rows)
+    slow_rows = [r for r in rows if r['slow']]
+    by_day = {}
+    for r in rows:
+        d = r['created_at'][:10]
+        b = by_day.setdefault(d, {'day': d, 'n': 0, 'ms': 0, 'slow': 0, 'cache': 0})
+        b['n'] += 1
+        b['ms'] += r['total_ms']
+        b['slow'] += r['slow']
+        b['cache'] += r['cache_hit']
+    reasons = {}
+    for r in slow_rows:
+        reasons[r['reason'] or 'other'] = reasons.get(r['reason'] or 'other', 0) + 1
+    slow_list = q('SELECT created_at, user_id, engine, target_lang, text_len, seg_count, '
+                  'cache_hit, soften, compare, engine_ms, total_ms, reason, source_head '
+                  'FROM translate_perf WHERE slow = 1 ORDER BY id DESC LIMIT 50')
+    return {
+        'total': total,
+        'days': days,
+        'avg_ms': round(sum(secs) / total),
+        'p90_ms': secs[int(total * 0.9) - 1] if total >= 10 else secs[-1],
+        'max_ms': secs[-1],
+        'slow_n': len(slow_rows),
+        'slow_pct': round(100.0 * len(slow_rows) / total, 1),
+        'cache_hits': sum(r['cache_hit'] for r in rows),
+        'cache_pct': round(100.0 * sum(r['cache_hit'] for r in rows) / total, 1),
+        'mixed_n': sum(r['mixed'] for r in rows),
+        'by_day': sorted(by_day.values(), key=lambda b: b['day'], reverse=True),
+        'reasons': sorted([{'reason': k, 'n': v} for k, v in reasons.items()],
+                          key=lambda x: -x['n']),
+        'slow_list': slow_list,
+    }
+
+
+def perf_upsert_daily(day=None):
+    """每日汇总落 perf_daily（cron 调用；day 默认昨天）。"""
+    day = day or q("SELECT date('now','localtime','-1 day') d", one=True)['d']
+    rows = q('SELECT total_ms, slow, cache_hit, mixed, reason FROM translate_perf '
+             'WHERE created_at >= ? AND created_at < date(?, \'+1 day\')', (day, day))
+    if not rows:
+        return None
+    secs = sorted(r['total_ms'] for r in rows)
+    reasons = {}
+    for r in rows:
+        if r['slow']:
+            reasons[r['reason'] or 'other'] = reasons.get(r['reason'] or 'other', 0) + 1
+    summary = {'reasons': reasons}
+    execute(
+        'INSERT OR REPLACE INTO perf_daily(day, total, avg_ms, p90_ms, max_ms, slow_n, '
+        'cache_hits, mixed_n, summary_json) VALUES(?,?,?,?,?,?,?,?,?)',
+        (day, len(rows), round(sum(secs) / len(rows)),
+         secs[int(len(rows) * 0.9) - 1] if len(rows) >= 10 else secs[-1],
+         secs[-1], sum(r['slow'] for r in rows), sum(r['cache_hit'] for r in rows),
+         sum(r['mixed'] for r in rows), json.dumps(summary, ensure_ascii=False)))
+    return day
+
+
+def list_perf_daily(days=30):
+    return q('SELECT * FROM perf_daily ORDER BY day DESC LIMIT ?', (int(days),))
 
 
 def list_usage(days=14):

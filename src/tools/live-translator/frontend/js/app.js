@@ -1263,6 +1263,60 @@
       .catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
+  /* ---------- 性能监测（每次翻译埋点，慢请求归因） ---------- */
+
+  var perfDays = 7;
+  function loadAdminPerf() {
+    var box = $('admin-perf');
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    api('api/admin/perf?token=' + encodeURIComponent(state.adminToken) + '&days=' + perfDays)
+      .then(function (d) {
+        var p = d.perf;
+        if (!p.total) { box.innerHTML = '<div class="empty">暂无性能数据</div>'; return; }
+        var html = '<div class="usage-day-sum">' +
+          '<div class="usage-day-row"><b>总请求</b><span>' + p.total + ' 次</span></div>' +
+          '<div class="usage-day-row"><b>平均耗时</b><span>' + p.avg_ms + ' ms</span></div>' +
+          '<div class="usage-day-row"><b>P90 / 最大</b><span>' + p.p90_ms + ' / ' + p.max_ms + ' ms</span></div>' +
+          '<div class="usage-day-row"><b>慢请求(>3s)</b><span>' + p.slow_n + ' 次（' + p.slow_pct + '%）</span></div>' +
+          '<div class="usage-day-row"><b>缓存命中率</b><span>' + p.cache_pct + '%</span></div>' +
+          '<div class="usage-day-row"><b>混合句占比</b><span>' + Math.round(1000 * p.mixed_n / p.total) / 10 + '%</span></div>' +
+          '</div>';
+        if (p.reasons.length) {
+          html += '<p class="muted small-text" style="margin-top:10px">慢请求归因：</p><div class="usage-day-sum">' +
+            p.reasons.map(function (r) {
+              return '<div class="usage-day-row"><b>' + esc(r.reason) + '</b><span>' + r.n + ' 次</span></div>';
+            }).join('') + '</div>';
+        }
+        html += '<p class="muted small-text" style="margin-top:10px">按天趋势：</p>' +
+          '<table class="usage-table"><thead><tr><th>日期</th><th>请求</th><th>平均ms</th><th>慢</th><th>缓存%</th></tr></thead><tbody>' +
+          p.by_day.map(function (b) {
+            return '<tr><td>' + esc(b.day) + '</td><td>' + b.n + '</td><td>' +
+              Math.round(b.ms / b.n) + '</td><td>' + b.slow + '</td><td>' +
+              Math.round(1000 * b.cache / b.n) / 10 + '</td></tr>';
+          }).join('') + '</tbody></table>';
+        if (p.daily && p.daily.length) {
+          html += '<p class="muted small-text" style="margin-top:10px">每日汇总（长期，cron 生成）：</p>' +
+            '<table class="usage-table"><thead><tr><th>日期</th><th>请求</th><th>平均ms</th><th>P90</th><th>最大</th><th>慢</th><th>缓存%</th></tr></thead><tbody>' +
+            p.daily.map(function (r) {
+              return '<tr><td>' + esc(r.day) + '</td><td>' + r.total + '</td><td>' + r.avg_ms +
+                '</td><td>' + r.p90_ms + '</td><td>' + r.max_ms + '</td><td>' + r.slow_n +
+                '</td><td>' + (r.total ? Math.round(1000 * r.cache_hits / r.total) / 10 : 0) + '</td></tr>';
+            }).join('') + '</tbody></table>';
+        }
+        if (p.slow_list.length) {
+          html += '<p class="muted small-text" style="margin-top:10px">最近慢请求（TOP 50）：</p>' +
+            '<table class="usage-table"><thead><tr><th>时间</th><th>耗时ms</th><th>归因</th><th>段数</th><th>引擎ms</th><th>原文头</th></tr></thead><tbody>' +
+            p.slow_list.map(function (r) {
+              return '<tr><td>' + esc((r.created_at || '').slice(5, 19)) + '</td><td>' + r.total_ms +
+                '</td><td>' + esc(r.reason) + '</td><td>' + r.seg_count + '</td><td>' + r.engine_ms +
+                '</td><td class="small-text">' + esc(r.source_head || '') + '</td></tr>';
+            }).join('') + '</tbody></table>';
+        }
+        box.innerHTML = html;
+      })
+      .catch(function (e) { box.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+  }
+
   /* ---------- 房间翻译留痕（每次翻译都记录，含预览） ---------- */
 
   var atraceKind = '';
@@ -1348,6 +1402,16 @@
         x.classList.toggle('active', x === btn);
       });
       loadAdminTraces();
+    });
+  });
+
+  document.querySelectorAll('[data-pdays]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      perfDays = parseInt(btn.getAttribute('data-pdays'), 10) || 7;
+      document.querySelectorAll('[data-pdays]').forEach(function (x) {
+        x.classList.toggle('active', x === btn);
+      });
+      loadAdminPerf();
     });
   });
 
@@ -2449,10 +2513,12 @@
         $('admin-tab-usage').classList.toggle('hidden', tab.dataset.tab !== 'usage');
         $('admin-tab-users').classList.toggle('hidden', tab.dataset.tab !== 'users');
         $('admin-tab-traces').classList.toggle('hidden', tab.dataset.tab !== 'traces');
+        $('admin-tab-perf').classList.toggle('hidden', tab.dataset.tab !== 'perf');
         if (tab.dataset.tab === 'tones') loadToneEditor();
         if (tab.dataset.tab === 'usage') loadAdminUsage();
         if (tab.dataset.tab === 'users') loadAdminUsers();
         if (tab.dataset.tab === 'traces') loadAdminTraces();
+        if (tab.dataset.tab === 'perf') loadAdminPerf();
       });
     });
   }
