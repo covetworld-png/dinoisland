@@ -4,6 +4,7 @@
 启动：gunicorn -w 2 -b 127.0.0.1:8016 app:app
 本地调试：python app.py（FLASK 自带 5000 端口）
 """
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -1049,26 +1050,52 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False,
         _split_plain(text[pos:], runs)
     if not any(z for z, _ in runs) or not any(not z for z, _ in runs):
         return None   # 纯中文或纯外语，常规翻译
-    parts, backs, prof, reasons = [], [], False, []
+
+    # 预处理：剥边界标点/括号，中文段生成待译任务；非中文段原位占位
+    tasks = []   # (core, lead, trail, bopen, bclose)
+    plan = []    # ('raw', seg) 或 ('zh', task_idx)
     for is_zh, seg in runs:
         if not is_zh:
-            parts.append(seg)
+            plan.append(('raw', seg))
             continue
         lead, core, trail = _peel_boundary_punct(seg)
-        if lead:
-            parts.append(lead)   # 边界标点原位保留
-        # 括号组：剥掉外层括号送译（防模型自加括号导致重组装双括号），回来原样裹回
         bopen = bclose = ''
         m_br = re.match(r'^([【〔「『])(.*)([】〕」』])$', core, re.S)
         if m_br:
             bopen, bclose = m_br.group(1), m_br.group(3)
             core = m_br.group(2)
-        r, e = translate.translate(core, target_lang, tone,
-                                   tones=tones_for_prompt, soften=soften, uid=uid)
+        plan.append(('zh', len(tasks)))
+        tasks.append((core, lead, trail, bopen, bclose))
+
+    def _one(t):
+        core = t[0]
+        # 线程内只做 HTTP：不传 uid，usage 由主线程按成功段数统一计数
+        return translate.translate(core, target_lang, tone,
+                                   tones=tones_for_prompt, soften=soften, uid=None)
+
+    # 段间并行（上限 3：公司账号共享，避免打满 QPS）；总耗时 = 最慢段而非段数×单段
+    results = [None] * len(tasks)
+    if tasks:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            futs = {pool.submit(_one, t): i for i, t in enumerate(tasks)}
+            for fut in concurrent.futures.as_completed(futs):
+                results[futs[fut]] = fut.result()
+
+    parts, backs, prof, reasons = [], [], False, []
+    ok_segs = 0
+    for kind, payload in plan:
+        if kind == 'raw':
+            parts.append(payload)
+            continue
+        core, lead, trail, bopen, bclose = tasks[payload]
+        r, e = results[payload]
         if e or not r or not r.get('result'):
             return None   # 分段失败：回退整句翻译，由漏译检测再兜
+        ok_segs += 1
         out = r['result'].strip()
         out = re.sub(r'^[【〔「『]|[】〕」』]$', '', out)   # 剥模型自加的括号
+        if lead:
+            parts.append(lead)   # 边界标点原位保留
         # 模型已带句末标点时，不再追加剥出的原标点（防 ?？/！ 叠用）
         if trail and out and re.match(r'[' + _PUNCT_CLASS + r']$', out):
             trail = ''
@@ -1081,6 +1108,9 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False,
             prof = True
         if r.get('reason'):
             reasons.append(r['reason'])
+    # usage 统一计数（线程内不写库，避免并发写 SQLite）
+    if uid and ok_segs:
+        models.bump_engine_usage(uid, 'deepseek', n=ok_segs)
     return {'result': ''.join(parts), 'back': ' '.join(backs),
             'profanity': prof, 'reason': '; '.join(reasons) if reasons else None,
             'terms': []}
@@ -1118,11 +1148,11 @@ def do_translate():
     if not to_zh and tone not in tone_pool:
         return err('不支持的语气')
 
-    # 限流：每 token×引擎 2 秒 1 次
+    # 限流：每 token×引擎 1 秒 1 次（原 2s 窗口下 6% 请求被 429 排队）
     now = time.time()
     limit_key = user['token'] + ':' + engine
     last = _last_translate.get(limit_key, 0)
-    if now - last < 2:
+    if now - last < 1:
         return err('翻译太频繁，请稍候', 429)
     _last_translate[limit_key] = now
 
@@ -1139,24 +1169,43 @@ def do_translate():
     elif room_id and models.get_room(int(room_id)):
         tones_for_prompt = tone_pool
 
-    if engine == 'qwen':
-        result, error = translate.qwen_translate(text, target_lang, tone,
-                                                 tones=tones_for_prompt, to_zh=to_zh,
-                                                 soften=soften, uid=user['id'])
-    elif not to_zh:
-        # 中→外混合输入：中文段与非中文段切分翻译（模型对混合句偶发整段照抄，切分根除）
-        result = _translate_mixed_zh(text, target_lang, tone, tones_for_prompt,
-                                     soften=soften, uid=user['id'])
-        if result is None:
+    # 结果缓存：key=原文|语言|语气|引擎|方向|语气池签名；soften 不缓存（软化结果不可复用）
+    cache_key = None
+    if not soften:
+        tone_sig = ''
+        if tones_for_prompt:
+            tone_sig = hashlib.sha1(json.dumps(
+                tones_for_prompt, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+        cache_key = hashlib.sha1('|'.join([
+            text, target_lang, tone, engine,
+            'to_zh' if to_zh else 'zh2x', tone_sig]).encode()).hexdigest()
+        cached = models.get_translate_cache(cache_key)
+        if cached is not None:
+            result, error = cached, None
+        else:
+            result = error = None
+    else:
+        result = error = None
+
+    if result is None:
+        if engine == 'qwen':
+            result, error = translate.qwen_translate(text, target_lang, tone,
+                                                     tones=tones_for_prompt, to_zh=to_zh,
+                                                     soften=soften, uid=user['id'])
+        elif not to_zh:
+            # 中→外混合输入：中文段与非中文段切分翻译（模型对混合句偶发整段照抄，切分根除）
+            result = _translate_mixed_zh(text, target_lang, tone, tones_for_prompt,
+                                         soften=soften, uid=user['id'])
+            if result is None:
+                result, error = translate.translate(text, target_lang, tone,
+                                                    tones=tones_for_prompt, to_zh=to_zh,
+                                                    soften=soften, uid=user['id'])
+            else:
+                error = None
+        else:
             result, error = translate.translate(text, target_lang, tone,
                                                 tones=tones_for_prompt, to_zh=to_zh,
                                                 soften=soften, uid=user['id'])
-        else:
-            error = None
-    else:
-        result, error = translate.translate(text, target_lang, tone,
-                                            tones=tones_for_prompt, to_zh=to_zh,
-                                            soften=soften, uid=user['id'])
     if error:
         return err(error, 502)
 
@@ -1178,6 +1227,11 @@ def do_translate():
             if error:
                 break   # 重译失败保留上一轮结果，不回退整次请求
             result = retried
+
+    # 写缓存（引擎原始结果，不含 sensitive——敏感词表更新后命中仍能重扫）
+    if cache_key and not soften and result and result.get('result'):
+        models.set_translate_cache(cache_key,
+                                   {k: v for k, v in result.items() if k != 'sensitive'})
 
     # 敏感词表确定性扫描（原文+译文），与模型 profanity 判定互补
     result['sensitive'] = sensitive.scan_pair(text, result['result'])

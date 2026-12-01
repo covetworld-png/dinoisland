@@ -811,11 +811,11 @@
         renderResult(text, d, '已换委婉说法');
       }).catch(function (e) {
         if (seq !== translateSeq) return;
-        // 与主翻译一致的限流重试：间隔 ≥2.1s，最多 3 次
+        // 与主翻译一致的限流重试：间隔 ≥1.1s，最多 3 次
         if (e.message && e.message.indexOf('太频繁') >= 0 && tried < 3) {
           $('t-status').textContent = '软化排队中…';
           clearTimeout(retryTimer);
-          retryTimer = setTimeout(function () { attempt(tried + 1); }, 2100);
+          retryTimer = setTimeout(function () { attempt(tried + 1); }, 1100);
         } else {
           $('t-status').textContent = '软化重译失败：' + e.message;
           setResultState('empty');
@@ -838,23 +838,28 @@
     setResultState('loading');
     $('t-status').textContent = '翻译中…';
     var seq = ++translateSeq;   // 序号守卫：丢弃过期响应，保证界面是最新输入的完整译文
-    api('api/translate', {
+    var reqPromise = api('api/translate', {
       method: 'POST',
       body: { token: state.token, text: text, target_lang: state.lang, tone: state.tone, direction: state.dir, engine: state.engine, compare: state.cmp,
               room_id: state.room ? state.room.room_id : undefined }
-    }).then(function (d) {
+    });
+    // 记录进行中请求：回车发送时若同文本可直接复用，不重复翻译
+    state.inflight = { text: text, promise: reqPromise };
+    reqPromise.then(function (d) {
+      if (state.inflight && state.inflight.promise === reqPromise) state.inflight = null;
       if (seq !== translateSeq) return;  // 已有更新的请求
       renderResult(text, d, state.dir === 'to_zh' ? '实时预览 · 回车复制并存入房间' : '实时预览 · 回车复制并存入房间');
     }).catch(function (e) {
+      if (state.inflight && state.inflight.promise === reqPromise) state.inflight = null;
       if (seq !== translateSeq) return;  // 过期请求的错误不再处理
       if (e.message && e.message.indexOf('太频繁') >= 0) {
-        // 限流重试：间隔必须 ≥2.1s（限流窗口 2s），最多 3 次，避免无限 429 死循环
+        // 限流重试：间隔必须 ≥1.1s（限流窗口 1s），最多 3 次，避免无限 429 死循环
         clearTimeout(retryTimer);
         var tried = (opts._retry || 0) + 1;
         if (tried <= 3) {
           retryTimer = setTimeout(function () {
             translateNow({ silent: true, force: true, _retry: tried });
-          }, 2100);
+          }, 1100);
           $('t-status').textContent = '翻译排队中…';
         } else {
           $('t-status').textContent = '翻译繁忙，请稍候再输入';
@@ -869,7 +874,7 @@
 
   function scheduleAutoTranslate() {
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(function () { translateNow({ silent: true }); }, 1000);
+    debounceTimer = setTimeout(function () { translateNow({ silent: true }); }, 400);
   }
 
   /* ---------- 回车/复制按钮 = 发送：复制 + 存房间 + 清空 ---------- */
@@ -925,6 +930,10 @@
     };
     if (text === state.lastSource && state.pending) {
       commit(state.pending);   // 提交被「采用」的那栏（可能为右栏）
+    } else if (state.inflight && state.inflight.text === text) {
+      // 同文本预览请求进行中：直接复用其响应，不重复翻译（省一次完整请求）
+      $('t-status').textContent = '翻译中…完成后自动复制并存入房间';
+      state.inflight.promise.then(commit).catch(function (e) { toast(e.message, true); });
     } else {
       $('t-status').textContent = '翻译中…完成后自动复制并存入房间';
       api('api/translate', {

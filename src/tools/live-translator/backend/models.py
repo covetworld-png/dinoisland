@@ -129,6 +129,11 @@ CREATE TABLE IF NOT EXISTS usage_daily (
     calls        INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (day, user_id, engine)
 );
+CREATE TABLE IF NOT EXISTS translate_cache (
+    ckey        TEXT PRIMARY KEY,
+    result_json TEXT NOT NULL,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
 CREATE INDEX IF NOT EXISTS idx_presets_room ON room_presets(room_id);
 CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_applications_reviewer ON applications(reviewer_ref, status);
@@ -514,15 +519,42 @@ def list_room_tones(rid):
 
 # ---------- usage_daily（翻译用量统计） ----------
 
-def bump_engine_usage(uid, engine):
-    """翻译引擎调用计数：按 天×用户×引擎 累加（混合切分段/软化复检/对比引擎各自计一次）。"""
+def bump_engine_usage(uid, engine, n=1):
+    """翻译引擎调用计数：按 天×用户×引擎 累加（混合切分段/软化复检/对比引擎各自计一次）。
+    n=一次请求内的调用次数（混合切分并行段统一计数用）。"""
     row = get_user_by_id(uid) if uid else None
     nick = row['nickname'] if row else '管理员'
     execute(
         'INSERT INTO usage_daily(day, user_id, user_nickname, engine, calls) '
-        "VALUES(date('now','localtime'), ?, ?, ?, 1) "
-        'ON CONFLICT(day, user_id, engine) DO UPDATE SET calls = calls + 1',
-        (uid or 0, nick, engine))
+        "VALUES(date('now','localtime'), ?, ?, ?, ?) "
+        'ON CONFLICT(day, user_id, engine) DO UPDATE SET calls = calls + ?',
+        (uid or 0, nick, engine, n, n))
+
+
+# ---------- 翻译结果缓存 ----------
+
+CACHE_TTL_MINUTES = 10
+
+
+def get_translate_cache(ckey):
+    """命中返回缓存的 result dict，未命中/过期返回 None。"""
+    row = q("SELECT result_json FROM translate_cache WHERE ckey = ? "
+            "AND created_at >= datetime('now','localtime','-%d minutes')"
+            % CACHE_TTL_MINUTES, (ckey,), one=True)
+    if not row:
+        return None
+    try:
+        return json.loads(row['result_json'])
+    except Exception:
+        return None
+
+
+def set_translate_cache(ckey, result):
+    """写入缓存并顺带清理过期项（写入时懒清理，表量小开销可忽略）。"""
+    execute('INSERT OR REPLACE INTO translate_cache(ckey, result_json) VALUES(?,?)',
+            (ckey, json.dumps(result, ensure_ascii=False)))
+    execute("DELETE FROM translate_cache WHERE created_at < "
+            "datetime('now','localtime','-%d minutes')" % CACHE_TTL_MINUTES)
 
 
 def list_usage(days=14):
