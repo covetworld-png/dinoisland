@@ -1109,7 +1109,7 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False,
         if r.get('reason'):
             reasons.append(r['reason'])
     # usage 统一计数（线程内不写库，避免并发写 SQLite）
-    if uid and ok_segs:
+    if uid is not None and ok_segs:
         models.bump_engine_usage(uid, 'deepseek', n=ok_segs)
     return {'result': ''.join(parts), 'back': ' '.join(backs),
             'profanity': prof, 'reason': '; '.join(reasons) if reasons else None,
@@ -1149,12 +1149,12 @@ def do_translate():
         return err('不支持的语气')
 
     # 限流：每 token×引擎 1 秒 1 次（原 2s 窗口下 6% 请求被 429 排队）
+    # 注意：只限制真实引擎调用，缓存命中不计（见下方缓存检查后更新限流时间戳）
     now = time.time()
     limit_key = user['token'] + ':' + engine
     last = _last_translate.get(limit_key, 0)
     if now - last < 1:
         return err('翻译太频繁，请稍候', 429)
-    _last_translate[limit_key] = now
 
     # 个人语气预设（管理员的全局 tones 为默认/回退；房间语气已并入 tone_pool）
     user_tones = models.get_user_tones(user['id'])
@@ -1188,6 +1188,7 @@ def do_translate():
         result = error = None
 
     if result is None:
+        _last_translate[limit_key] = time.time()   # 仅真实引擎调用计入限流
         if engine == 'qwen':
             result, error = translate.qwen_translate(text, target_lang, tone,
                                                      tones=tones_for_prompt, to_zh=to_zh,
