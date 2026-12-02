@@ -885,6 +885,7 @@ def _msg_payload(r):
         'result_text': r['result_text'],
         'back_text': r['back_text'] if 'back_text' in r.keys() else None,
         'profanity': bool(r['profanity']) if 'profanity' in r.keys() else False,
+        'prof_category': r['prof_category'] if 'prof_category' in r.keys() else None,
         'created_at': r['created_at'],
     }
     if 'sensitive' in r.keys() and r['sensitive']:
@@ -968,6 +969,7 @@ def room_add_message(rid):
     result_text = (data.get('result_text') or '').strip()
     back_text = (data.get('back_text') or '').strip() or None
     profanity = 1 if data.get('profanity') else 0
+    prof_category = (data.get('prof_category') or '').strip()[:20] or None
     tone = data.get('tone') or 'friendly'
     target_lang = data.get('target_lang') or ''
     if not source_text or not result_text:
@@ -984,6 +986,7 @@ def room_add_message(rid):
         return err('该房间未开启此语言的翻译')
     mid = models.add_message(rid, user['id'], user['nickname'], source_text,
                              tone, target_lang, result_text, back_text, profanity,
+                             prof_category=prof_category,
                              sensitive=json.dumps(
                                  sensitive.scan_pair(source_text, result_text),
                                  ensure_ascii=False))
@@ -1096,7 +1099,7 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False,
             for fut in concurrent.futures.as_completed(futs):
                 results[futs[fut]] = fut.result()
 
-    parts, backs, prof, reasons = [], [], False, []
+    parts, backs, prof, reasons, cats = [], [], False, [], []
     ok_segs = 0
     for kind, payload in plan:
         if kind == 'raw':
@@ -1121,13 +1124,24 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False,
             backs.append(r['back'])
         if r.get('profanity'):
             prof = True
+        if r.get('prof_category'):
+            cats.append(r['prof_category'])
         if r.get('reason'):
             reasons.append(r['reason'])
+    # 类别取最严重：群体蔑称 > 敏感 > 其他
+    cat = None
+    for c in ('群体蔑称', '敏感'):
+        if c in cats:
+            cat = c
+            break
+    if cat is None and cats:
+        cat = cats[0]
     # usage 统一计数（线程内不写库，避免并发写 SQLite）
     if uid is not None and ok_segs:
         models.bump_engine_usage(uid, 'deepseek', n=ok_segs)
     return {'result': ''.join(parts), 'back': ' '.join(backs),
-            'profanity': prof, 'reason': '; '.join(reasons) if reasons else None,
+            'profanity': prof, 'prof_category': cat,
+            'reason': '; '.join(reasons) if reasons else None,
             'terms': [], '_segs': ok_segs}
 
 @app.route('/api/translate', methods=['POST'])
@@ -1312,7 +1326,8 @@ def do_translate():
         pass   # 埋点失败不影响翻译主流程
 
     return ok(result=result['result'], back=result['back'],
-              profanity=result['profanity'], terms=result.get('terms', []),
+              profanity=result['profanity'], prof_category=result.get('prof_category'),
+              terms=result.get('terms', []),
               reason=result.get('reason'), sensitive=result.get('sensitive', []),
               cmp=cmp_result,
               target_lang=target_lang, tone=tone)

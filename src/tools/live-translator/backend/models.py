@@ -208,6 +208,8 @@ def init_db():
         conn.execute('ALTER TABLE messages ADD COLUMN profanity INTEGER NOT NULL DEFAULT 0')
     if 'sensitive' not in cols:
         conn.execute("ALTER TABLE messages ADD COLUMN sensitive TEXT NOT NULL DEFAULT ''")
+    if 'prof_category' not in cols:
+        conn.execute('ALTER TABLE messages ADD COLUMN prof_category TEXT')
     # 存量库迁移：translate_logs 增 kind 列（preview=预览留痕/copy=复制留痕）
     tcols = [r['name'] for r in conn.execute('PRAGMA table_info(translate_logs)').fetchall()]
     if tcols and 'kind' not in tcols:
@@ -423,12 +425,12 @@ def list_room_users(rid):
 # ---------- messages ----------
 
 def add_message(room_id, user_id, user_nickname, source_text, tone, target_lang,
-                result_text, back_text=None, profanity=0, sensitive=''):
+                result_text, back_text=None, profanity=0, sensitive='', prof_category=None):
     return execute(
         'INSERT INTO messages(room_id, user_id, user_nickname, source_text, tone, target_lang, '
-        'result_text, back_text, profanity, sensitive) VALUES(?,?,?,?,?,?,?,?,?,?)',
+        'result_text, back_text, profanity, sensitive, prof_category) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
         (room_id, user_id, user_nickname, source_text, tone, target_lang,
-         result_text, back_text, 1 if profanity else 0, sensitive or ''))
+         result_text, back_text, 1 if profanity else 0, sensitive or '', prof_category))
 
 
 def list_messages_since(room_id, since=None, limit=500):

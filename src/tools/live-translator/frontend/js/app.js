@@ -316,6 +316,14 @@
   window.addEventListener('scroll', hideTip, true);
   document.addEventListener('click', hideTip);
 
+  /* 模型判定标签：群体蔑称/敏感=红「侮辱」（严厉打击）；个体贬损/羞辱/威胁/脏话=黄「敏感」 */
+  function profTagOf(m) {
+    if (!m.profanity) return '';
+    var red = (m.prof_category === '群体蔑称' || m.prof_category === '敏感');
+    return '<span class="msg-tag sev-tag' + (red ? ' hot' : '') + '">' +
+      (red ? '模型判定侮辱' : '模型判定敏感') + '</span>';
+  }
+
   function esc(s) {
     var d = document.createElement('div');
     d.textContent = s == null ? '' : String(s);
@@ -561,7 +569,7 @@
       sevTags.map(function (tag) {
         return '<span class="msg-tag sev-tag' + (tag.indexOf('别发') === 0 ? ' hot' : '') + '">' + esc(tag) + '</span>';
       }).join('') +
-      (m.profanity && !sevTags.length ? '<span class="msg-tag sev-tag hot">模型判定侮辱</span>' : '') +
+      (m.profanity && !sevTags.length ? profTagOf(m) : '') +
       (m.target_lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +
@@ -660,6 +668,7 @@
     state.lastTerms = d.terms || [];
     state.lastSensitive = d.sensitive || [];
     state.lastMain = { result: d.result, back: d.back, profanity: d.profanity,
+                       prof_category: d.prof_category || null,
                        terms: d.terms, sensitive: d.sensitive || [] };
     $('main-title').textContent = engineName(state.engine) + ' · 主译文';
     $('t-status').textContent = statusMsg;
@@ -695,7 +704,11 @@
     resHits.forEach(function (m) {
       if (m.tier === '别发') worst = 2;
     });
-    if (d.profanity) worst = 2;   // 模型判侮辱（蔑称/羞辱/贬损/脏话/敏感）升红
+    if (d.profanity) {
+      // 模型判侮辱：群体蔑称/敏感升红（严厉打击）；个体贬损/羞辱/威胁/脏话为黄（特定场景可接受）
+      var pcat = d.prof_category || '';
+      worst = Math.max(worst, (pcat === '群体蔑称' || pcat === '敏感') ? 2 : 1);
+    }
     var canSoften = false, hardBlock = false;
     (resHits.length ? resHits : srcHits).forEach(function (m) {
       if (m.nature !== '敏感词') canSoften = true;
@@ -725,7 +738,8 @@
     var d = col === 'cmp' ? state.lastCmp : state.lastMain;
     if (!d || d.error || !d.result) return;
     state.pendingCol = col;
-    state.pending = { result: d.result, back: d.back, profanity: d.profanity, terms: d.terms };
+    state.pending = { result: d.result, back: d.back, profanity: d.profanity,
+                      prof_category: d.prof_category || null, terms: d.terms };
     $('main-col').classList.toggle('adopted', col === 'main');
     $('cmp-col').classList.toggle('adopted', col === 'cmp');
     $('main-adopt').textContent = col === 'main' ? '✓ 将提交' : '点击译文采用';
@@ -920,6 +934,7 @@
           token: state.token,
           source_text: text, result_text: d.result,
           back_text: d.back || undefined, profanity: d.profanity,
+          prof_category: d.prof_category || undefined,
           tone: state.tone, target_lang: recLang()
         }
       }).then(function (r) {
@@ -1201,7 +1216,7 @@
       sevTags.map(function (tag) {
         return '<span class="msg-tag sev-tag' + (tag.indexOf('别发') === 0 ? ' hot' : '') + '">' + esc(tag) + '</span>';
       }).join('') +
-      (m.profanity && !sevTags.length ? '<span class="msg-tag sev-tag hot">模型判定侮辱</span>' : '') +
+      (m.profanity && !sevTags.length ? profTagOf(m) : '') +
       '<span>' + esc(m.created_at) + '</span></div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>' +
       '<div class="msg-sub"><span class="lbl">原文</span> ' + esc(m.source_text) +
@@ -1377,7 +1392,7 @@
           kindTag +
           '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
           (m.col === 'cmp' ? '<span class="msg-tag">对比栏</span>' : '') +
-          (m.profanity ? '<span class="msg-tag sev-tag hot">模型判定侮辱</span>' : '') +
+          (m.profanity ? profTagOf(m) : '') +
           sensTags +
           '<span>' + esc(m.created_at) + '</span></div>' +
           '<div class="msg-result">' + esc(m.result_text) + '</div>' +
@@ -2271,7 +2286,7 @@
       div.innerHTML =
         '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
         '<span class="msg-tag">' + esc(tonesMap[item.tone] || item.tone) + '</span>' +
-        (item.profanity ? '<span class="msg-tag sev-tag hot">模型判定侮辱</span>' : '') +
+        (item.profanity ? profTagOf(item) : '') +
         (item.lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
         (item.user ? '<span class="msg-tag">' + esc(item.user) + '</span>' : '') +
         (item.room ? '<span class="msg-tag">' + esc(item.room) + '</span>' : '') +
