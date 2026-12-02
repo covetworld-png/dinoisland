@@ -561,7 +561,7 @@
       sevTags.map(function (tag) {
         return '<span class="msg-tag sev-tag' + (tag.indexOf('别发') === 0 ? ' hot' : '') + '">' + esc(tag) + '</span>';
       }).join('') +
-      (m.profanity && !sevTags.length ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
+      (m.profanity && !sevTags.length ? '<span class="msg-tag sev-tag hot">模型判定侮辱</span>' : '') +
       (m.target_lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
       '<span>' + esc(m.created_at) + '</span>' +
       '<button class="msg-copy">' + ICONS.copy + ' 复制译文</button></div>' +
@@ -689,16 +689,19 @@
         ? '原文「' + m.word + '」(' + m.nature + ')，已带入译文'
         : '原文含「' + m.word + '」(' + m.nature + ')，当前译文未带入，可发');
     });
-    if (!resHits.length && !srcHits.length && d.profanity) warnLines.push('模型判定译文含粗俗/敏感表达');
-    var worst = resHits.length || d.profanity ? 1 : 0;   // 0 = 译文干净，仅原文参考
-    var canSoften = false, hardBlock = false;
+    if (!resHits.length && !srcHits.length && d.profanity) warnLines.push('模型判定译文含侮辱/敏感表达');
+    var worst = 0;   // 0 = 译文干净，仅原文参考
+    if (resHits.length) worst = 1;
     resHits.forEach(function (m) {
       if (m.tier === '别发') worst = 2;
     });
+    if (d.profanity) worst = 2;   // 模型判侮辱（蔑称/羞辱/贬损/脏话/敏感）升红
+    var canSoften = false, hardBlock = false;
     (resHits.length ? resHits : srcHits).forEach(function (m) {
       if (m.nature !== '敏感词') canSoften = true;
       else hardBlock = true;
     });
+    if (d.profanity) canSoften = true;   // 模型判侮辱也允许软化重译
     if (hardBlock && resHits.length) warnLines.push('敏感词内容软化无效，请删除或整句重写');
     var sevNames = { 0: '可发', 1: '软化后发', 2: '别发' };
     $('t-warn-text').textContent = (warnLines.length ? sevNames[worst] + '：' : '') + warnLines.join('；');
@@ -1198,7 +1201,7 @@
       sevTags.map(function (tag) {
         return '<span class="msg-tag sev-tag' + (tag.indexOf('别发') === 0 ? ' hot' : '') + '">' + esc(tag) + '</span>';
       }).join('') +
-      (m.profanity && !sevTags.length ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
+      (m.profanity && !sevTags.length ? '<span class="msg-tag sev-tag hot">模型判定侮辱</span>' : '') +
       '<span>' + esc(m.created_at) + '</span></div>' +
       '<div class="msg-result">' + esc(m.result_text) + '</div>' +
       '<div class="msg-sub"><span class="lbl">原文</span> ' + esc(m.source_text) +
@@ -1374,7 +1377,7 @@
           kindTag +
           '<span class="msg-tag">' + esc(LANG_NAMES[m.target_lang] || m.target_lang) + '</span>' +
           (m.col === 'cmp' ? '<span class="msg-tag">对比栏</span>' : '') +
-          (m.profanity ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
+          (m.profanity ? '<span class="msg-tag sev-tag hot">模型判定侮辱</span>' : '') +
           sensTags +
           '<span>' + esc(m.created_at) + '</span></div>' +
           '<div class="msg-result">' + esc(m.result_text) + '</div>' +
@@ -2268,7 +2271,7 @@
       div.innerHTML =
         '<div class="msg-head"><span class="msg-tag">' + esc(LANG_NAMES[item.lang] || item.lang) + '</span>' +
         '<span class="msg-tag">' + esc(tonesMap[item.tone] || item.tone) + '</span>' +
-        (item.profanity ? '<span class="msg-tag sev-tag">模型判定敏感</span>' : '') +
+        (item.profanity ? '<span class="msg-tag sev-tag hot">模型判定侮辱</span>' : '') +
         (item.lang === 'zh' ? '<span class="msg-tag dir-tag">译回中文</span>' : '') +
         (item.user ? '<span class="msg-tag">' + esc(item.user) + '</span>' : '') +
         (item.room ? '<span class="msg-tag">' + esc(item.room) + '</span>' : '') +
