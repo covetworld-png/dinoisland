@@ -434,13 +434,13 @@ def add_message(room_id, user_id, user_nickname, source_text, tone, target_lang,
 
 
 def list_messages_since(room_id, since=None, limit=500):
-    """增量拉取：since 为 ISO 时间字符串；空则返回最近 limit 条。"""
+    """增量拉取：since 为 ISO 时间字符串；空（首次进房）返回最近 limit 条；
+    有 since 但无新消息返回空列表——不得兜底全量（2s 轮询下全量兜底=每客户端 1.3Mbps，
+    2026-12-03 曾因此打满出口带宽致全站丢包卡死）。"""
     if since:
-        rows = q(
+        return q(
             'SELECT * FROM messages WHERE room_id = ? AND created_at > ? ORDER BY created_at ASC, id ASC LIMIT ?',
             (room_id, since, limit))
-        if rows:
-            return rows
     return q('SELECT * FROM messages WHERE room_id = ? ORDER BY created_at DESC, id DESC LIMIT ?',
              (room_id, limit))[::-1]
 
