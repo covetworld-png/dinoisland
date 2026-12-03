@@ -668,7 +668,7 @@ def perf_summary(days=7):
         'by_day': sorted(by_day.values(), key=lambda b: b['day'], reverse=True),
         'reasons': sorted([{'reason': k, 'n': v} for k, v in reasons.items()],
                           key=lambda x: -x['n']),
-        'slow_list': slow_list,
+        'slow_list': [dict(r) for r in slow_list],   # Row→dict，否则 jsonify 500
     }
 
 
@@ -696,7 +696,7 @@ def perf_upsert_daily(day=None):
 
 
 def list_perf_daily(days=30):
-    return q('SELECT * FROM perf_daily ORDER BY day DESC LIMIT ?', (int(days),))
+    return [dict(r) for r in q('SELECT * FROM perf_daily ORDER BY day DESC LIMIT ?', (int(days),))]
 
 
 def list_usage(days=14):
