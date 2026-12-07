@@ -47,8 +47,9 @@ _TOKEN = {"token": "", "ts": 0}
 TOKEN_TTL = 3600
 _PUB = {"key": "", "ts": 0}
 
-# 封禁状态枚举（GM 前端：0=正常 / 1=永久封禁 / 2=全局限时封禁 / 3=单服限时封禁）
-BAN_STATUS_LABELS = {0: "正常", 1: "永久封禁", 2: "全局限时封禁", 3: "单服限时封禁"}
+# 封禁状态枚举（GM 前端逆向 index-D9XbgHiR.js：1=正常 / 2=封禁 / 0=旧数据封禁 / null=未设置）
+# 全局限时/单服限时封禁不在 status 字段，由 globalTempBanActive/serverTempBans 独立表示
+BAN_STATUS_LABELS = {1: "正常", 2: "永久封禁", 0: "旧数据封禁"}
 
 
 class GmError(Exception):
@@ -138,13 +139,33 @@ def gm_post(path, payload, retry=True):
 
 
 def query_status(player_uid):
-    """查询账号封禁状态（只读）。返回 (status_int|None, found_bool)"""
+    """查询账号封禁状态（只读）。返回 (status_int|None, found_bool, extra_dict)
+    extra = {"global_temp_active": bool, "global_temp_until": str|None,
+             "server_temp_bans": [{serverId, banUntilIso}]}
+    status 语义：1=正常 / 2=封禁 / 0=旧数据封禁 / None=未设置"""
     j = gm_post("/api/customBase/QueryDinouserStatusByUid",
                 {"playerUid": str(player_uid)})
     d = j.get("result") or {}
     found = bool(d.get("found"))
     status = d.get("status")
-    return (int(status) if status is not None else None), found
+    extra = {
+        "global_temp_active": bool(d.get("globalTempBanActive")),
+        "global_temp_until": d.get("globalTempBanUntilIso") or None,
+        "server_temp_bans": [{"serverId": x.get("serverId"), "banUntilIso": x.get("banUntilIso")}
+                              for x in (d.get("serverTempBans") or [])],
+    }
+    return (int(status) if status is not None else None), found, extra
+
+
+def _is_banned(status, extra):
+    """判定当前是否处于封禁中（永久/旧数据/全局临时/单服临时任一）"""
+    if status in (0, 2):
+        return True
+    if extra.get("global_temp_active"):
+        return True
+    if extra.get("server_temp_bans"):
+        return True
+    return False
 
 
 def update_status(player_uid, ban_action, server_id=0, ban_days=0, ban_hours=0):

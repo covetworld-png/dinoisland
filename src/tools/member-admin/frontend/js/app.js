@@ -8711,7 +8711,8 @@ async function gbLoadAccounts() {
           const d = await api('gameban/check-state', { method: 'POST', json: { account_id: id } });
           const cell = tr.querySelector('.gb-gm-state');
           cell.textContent = (d.gm_status === null ? 'GM 未查到' : d.gm_status_label);
-          cell.style.color = (d.gm_status === null || d.gm_status === 0) ? '#16a34a' : '#dc2626';
+          // GM status 语义：1=正常(绿) / 2=永久封禁·0=旧数据封禁(红) / null=未查到(蓝)
+          cell.style.color = (d.banned) ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
           if (d.differs) {
             showToast('GM 状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考，不自动改）', 'error');
           } else {
@@ -8797,7 +8798,7 @@ async function gbConfirm(id) {
   if (!confirm('确认执行该申请？执行前会重查 GM 最新状态；若账号状态已变化（如已封禁）将自动拒绝。')) return;
   try {
     const r = await api('gameban/requests/' + id + '/confirm', { method: 'POST', json: {} });
-    showToast('已执行：' + r.req_no + '（GM 状态 ' + r.gm_status + '）', 'success');
+    showToast('已执行：' + r.req_no + '（GM 状态 ' + (r.gm_status_label || r.gm_status) + '）', 'success');
     gbLoadRequests();
     gbLoadAccounts();
   } catch (e) {
