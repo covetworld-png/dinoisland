@@ -270,7 +270,6 @@ ENTITY_TYPE_MAP = {
     "commission_snapshots": "commission_snapshot",
     "live_employees": "live_employee",
     "player_mapping": "player_mapping",
-    "game_ban_requests": "game_ban_request",
 }
 
 
@@ -4160,21 +4159,25 @@ def employee_panorama():
 
 
 
-# ==================== 军团长账号封禁/解封（20261208）====================
-# 流程：查询(GM 实时状态，只读) → 发起申请(pending，不直接执行) → 飞书通知 + 后台待确认
-#       → 人工确认 → 调 GM UpdateDinouserStatusByUid 执行（永久封禁 banAction=1 / 解封 banAction=0）
-# GM status 语义（逆向 GM 前端）：1=正常 / 2=永久封禁 / 0=旧数据封禁 / null=未设置
+# ==================== 账号封禁/解封（GM 实时，20261208 简化版）====================
+# 入口：账号管理列表行内「查状态 / 封禁 / 解封」
+# 权限：查询 super/admin/operator；执行仅 super（执行成功后飞书群通知）
+# GM status 语义（逆向 GM 前端 index-D9XbgHiR.js）：1=正常 / 2=永久封禁 / 0=旧数据封禁 / null=未设置
 # 全局限时/单服限时由 globalTempBanActive/serverTempBans 独立表示（见 gm_client.query_status）
 BAN_STATUS_LABELS = {1: "正常", 2: "永久封禁", 0: "旧数据封禁"}
 # GM 状态 → 本地 game_accounts.status 建议值（仅提示，不自动改库）
 GM_STATUS_TO_LOCAL = {1: "正常", 2: "封禁", 0: "封禁"}
+
+GM_SERVER_ID_MAP = {"Q服": "750748016054341", "K服": "768538488131653"}
+DEFAULT_GM_SERVER_ID = "750748016054341"
 
 
 def _ban_temp_text(extra):
     """临时封禁附加文本（全局限时/单服限时）"""
     parts = []
     if extra and extra.get("global_temp_active"):
-        parts.append("全局限时封禁" + (("至%s" % extra.get("global_temp_until")) if extra.get("global_temp_until") else ""))
+        parts.append("全局限时封禁" + (("至%s" % extra.get("global_temp_until"))
+                                      if extra.get("global_temp_until") else ""))
     for sb in (extra or {}).get("server_temp_bans") or []:
         parts.append("单服(%s)限时封禁" % (sb.get("serverId") or "?"))
     return "、".join(parts)
@@ -4187,75 +4190,26 @@ def _ban_state_text(status, extra):
     return "%s + %s" % (base, tmp) if tmp else base
 
 
-def _ban_next_req_no(conn):
-    from datetime import datetime as _dt
-    prefix = "FB-" + _dt.now().strftime("%Y%m%d")
-    row = conn.execute(
-        "SELECT req_no FROM game_ban_requests WHERE req_no LIKE ? ORDER BY req_no DESC LIMIT 1",
-        (prefix + "-%",)).fetchone()
-    n = (int(row["req_no"].rsplit("-", 1)[1]) + 1) if row else 1
-    return "%s-%03d" % (prefix, n)
-
-
-GM_SERVER_ID_MAP = {"Q服": "750748016054341", "K服": "768538488131653"}
-DEFAULT_GM_SERVER_ID = "750748016054341"
-
-
 def _resolve_server_id(g_server_text):
     """guilds.server（Q服/K服 文本）→ GM 数字 serverId；空/未知默认 Q 服（GM 主服）"""
     key = (g_server_text or "").strip()
     return GM_SERVER_ID_MAP.get(key, DEFAULT_GM_SERVER_ID)
 
 
-@app.get("/api/gameban/accounts")
-@admin_required
-def gameban_accounts():
-    """军团长账号列表（game_accounts JOIN guilds），支持军团/关键字/状态筛选"""
-    guild_id = (request.args.get("guild_id") or "").strip()
-    keyword = (request.args.get("keyword") or "").strip()
-    status = (request.args.get("status") or "").strip()
-    page = max(int(request.args.get("page", 1) or 1), 1)
-    page_size = min(max(int(request.args.get("page_size", 50) or 50), 1), 200)
-    where, args = [], []
-    if guild_id:
-        where.append("a.guild_id = ?")
-        args.append(guild_id)
-    if status:
-        where.append("a.status = ?")
-        args.append(status)
-    if keyword:
-        like = "%" + keyword + "%"
-        where.append("(a.game_uid LIKE ? OR a.nickname LIKE ? OR g.name LIKE ?)")
-        args += [like, like, like]
-    w = ("WHERE " + " AND ".join(where)) if where else ""
-    conn = get_db()
-    total = conn.execute(
-        "SELECT COUNT(*) c FROM game_accounts a LEFT JOIN guilds g ON a.guild_id=g.id " + w,
-        args).fetchone()["c"]
-    rows = conn.execute(
-        "SELECT a.id, a.game_uid, a.nickname, a.guild_id, a.status, a.employee_id, a.remark, "
-        "g.name guild_name, g.game_guild_id, g.server server_id "
-        "FROM game_accounts a LEFT JOIN guilds g ON a.guild_id=g.id " + w +
-        " ORDER BY a.id DESC LIMIT ? OFFSET ?",
-        args + [page_size, (page - 1) * page_size]).fetchall()
-    conn.close()
-    return jsonify({"ok": True, "data": {
-        "total": total, "items": [dict(r) for r in rows],
-        "page": page, "page_size": page_size}})
-
-
-@app.post("/api/gameban/check-state")
-@admin_required
-def gameban_check_state():
-    """调 GM 查询账号真实封禁状态（只读，不写库）"""
-    data = request.get_json(force=True, silent=True) or {}
-    account_id = data.get("account_id")
-    if not account_id:
-        return jsonify({"ok": False, "error": "缺少 account_id"}), 400
-    conn = get_db()
-    acc = conn.execute(
+def _gameban_account(conn, acc_id):
+    return conn.execute(
         "SELECT a.*, g.name guild_name, g.server server_id FROM game_accounts a "
-        "LEFT JOIN guilds g ON a.guild_id=g.id WHERE a.id=?", (account_id,)).fetchone()
+        "LEFT JOIN guilds g ON a.guild_id=g.id WHERE a.id=?", (acc_id,)).fetchone()
+
+
+@app.post("/api/accounts/<int:acc_id>/gm-status")
+@login_required
+def account_gm_status(acc_id):
+    """查询账号 GM 真实封禁状态（只读，不写库）。权限：super/admin/operator"""
+    if session.get("role") not in ("super", "admin", "operator"):
+        return jsonify({"ok": False, "error": "无查询权限"}), 403
+    conn = get_db()
+    acc = _gameban_account(conn, acc_id)
     conn.close()
     if not acc:
         return jsonify({"ok": False, "error": "账号不存在"}), 404
@@ -4264,39 +4218,28 @@ def gameban_check_state():
     except gm_client.GmError as e:
         return jsonify({"ok": False, "error": str(e)}), 502
     local = acc["status"] or ""
-    gm_label = BAN_STATUS_LABELS.get(status, "未设置" if status is None else "未知(%s)" % status)
-    temp_text = _ban_temp_text(extra)
-    if temp_text:
-        gm_label = "%s + %s" % (gm_label, temp_text)
     suggests = GM_STATUS_TO_LOCAL.get(status) if status is not None else None
-    audit.log_change(session["user"], "query", "game_ban_request", account_id,
-                     entity_label="check-state uid=%s" % acc["game_uid"],
-                     before=None, after={"gm_status": status, "found": found,
-                                         "local_status": local}, ip=client_ip())
     return jsonify({"ok": True, "data": {
-        "account": dict(acc), "gm_status": status, "gm_status_label": gm_label,
-        "gm_status_text": "账号存在" if found else "GM 未查到该 UID",
+        "account_id": acc_id, "game_uid": acc["game_uid"],
+        "nickname": acc["nickname"] or "", "guild_name": acc["guild_name"] or "",
+        "gm_status": status,
+        "gm_status_label": _ban_state_text(status, extra),
         "found": found, "local_status": local,
+        "banned": gm_client._is_banned(status, extra),
         "differs": bool(suggests) and suggests != local,
-        "suggest_local": suggests, "ban_extra": extra, "banned": gm_client._is_banned(status, extra)}})
+        "ban_extra": extra}})
 
 
-@app.post("/api/gameban/request")
-@write_required
-def gameban_request():
-    """发起封禁/解封申请（写入 pending，不直接执行；飞书通知）"""
+@app.post("/api/accounts/<int:acc_id>/gm-ban")
+@super_required
+def account_gm_ban(acc_id):
+    """执行永久封禁/解封（仅超级管理员）。执行前重查 GM 状态防误操作，成功后飞书通知"""
     data = request.get_json(force=True, silent=True) or {}
-    account_id = data.get("account_id")
     action = data.get("action")
-    reason = (data.get("reason") or "").strip()
     if action not in ("ban", "unban"):
         return jsonify({"ok": False, "error": "action 必须为 ban 或 unban"}), 400
-    if not reason:
-        return jsonify({"ok": False, "error": "请填写原因"}), 400
     conn = get_db()
-    acc = conn.execute(
-        "SELECT a.*, g.name guild_name, g.server server_id FROM game_accounts a "
-        "LEFT JOIN guilds g ON a.guild_id=g.id WHERE a.id=?", (account_id,)).fetchone()
+    acc = _gameban_account(conn, acc_id)
     if not acc:
         conn.close()
         return jsonify({"ok": False, "error": "账号不存在"}), 404
@@ -4304,7 +4247,7 @@ def gameban_request():
         status, found, extra = gm_client.query_status(acc["game_uid"])
     except gm_client.GmError as e:
         conn.close()
-        return jsonify({"ok": False, "error": "GM 查询失败：%s（请确认 .env 已配置 GM 凭据）" % e}), 502
+        return jsonify({"ok": False, "error": "GM 查询失败：%s" % e}), 502
     banned = gm_client._is_banned(status, extra)
     if action == "ban" and banned:
         conn.close()
@@ -4313,158 +4256,37 @@ def gameban_request():
     if action == "unban" and not banned:
         conn.close()
         return jsonify({"ok": False, "error": "该账号当前状态正常，无需解封"}), 400
-    req_no = _ban_next_req_no(conn)
-    now = models.now()
     server_id = _resolve_server_id(acc["server_id"])
-    conn.execute(
-        "INSERT INTO game_ban_requests (req_no, action, account_id, game_uid, server_id,"
-        " nickname_snapshot, guild_name_snapshot, gm_status_before, reason, status,"
-        " requested_by, requested_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (req_no, action, account_id, acc["game_uid"], server_id,
-         acc["nickname"] or "", acc["guild_name"] or "", status, reason,
-         "pending", session["user"], now, now))
-    conn.commit()
-    audit.log_change(session["user"], "create", "game_ban_request", req_no,
-                     entity_label=req_no,
-                     before=None,
-                     after={"account_id": account_id, "action": action,
-                            "reason": reason, "gm_status_before": status},
-                     ip=client_ip())
-    conn.close()
-    op_label = "封禁（永久）" if action == "ban" else "解封"
-    text = ("【账号封禁/解封】%s\n单号：%s\nUID：%s（%s）\n军团：%s\n操作：%s\n原因：%s\n"
-            "申请人：%s\n请在后台确认：http://139.196.23.48/ma/ 游戏管理→账号封禁") % (
-        op_label, req_no, acc["game_uid"], acc["nickname"] or "",
-        acc["guild_name"] or "", op_label, reason, session["user"])
-    ok, err = notifier.push_text(text)
-    return jsonify({"ok": True, "data": {"req_no": req_no,
-                                         "push_ok": ok, "push_err": err if not ok else ""}})
-
-
-@app.get("/api/gameban/requests")
-@admin_required
-def gameban_requests_list():
-    """申请记录列表（status/action 筛选；默认全部，按时间倒序）"""
-    status = (request.args.get("status") or "").strip()
-    action = (request.args.get("action") or "").strip()
-    page = max(int(request.args.get("page", 1) or 1), 1)
-    page_size = min(max(int(request.args.get("page_size", 50) or 50), 1), 200)
-    where, args = [], []
-    if status and status != "all":
-        where.append("r.status = ?")
-        args.append(status)
-    if action and action != "all":
-        where.append("r.action = ?")
-        args.append(action)
-    w = ("WHERE " + " AND ".join(where)) if where else ""
-    conn = get_db()
-    total = conn.execute(
-        "SELECT COUNT(*) c FROM game_ban_requests r " + w, args).fetchone()["c"]
-    rows = conn.execute(
-        "SELECT r.*, a.nickname nickname FROM game_ban_requests r "
-        "LEFT JOIN game_accounts a ON r.account_id=a.id " + w +
-        " ORDER BY r.id DESC LIMIT ? OFFSET ?",
-        args + [page_size, (page - 1) * page_size]).fetchall()
-    conn.close()
-    out = []
-    for r in rows:
-        d = dict(r)
-        d["gm_status_label"] = BAN_STATUS_LABELS.get(d.get("gm_status_before"),
-                                                     "未知(%s)" % d.get("gm_status_before")) \
-            if d.get("gm_status_before") is not None else ""
-        d["action_label"] = "封禁（永久）" if d.get("action") == "ban" else "解封"
-        out.append(d)
-    return jsonify({"ok": True, "data": {"total": total, "items": out,
-                                         "page": page, "page_size": page_size}})
-
-
-@app.post("/api/gameban/requests/<int:req_id>/confirm")
-@write_required
-def gameban_confirm(req_id):
-    """人工确认后执行：重查 GM 最新状态 → 调 GM 封禁/解封 → 写结果 + 审计"""
-    conn = get_db()
-    row = conn.execute("SELECT * FROM game_ban_requests WHERE id=?", (req_id,)).fetchone()
-    if not row:
-        conn.close()
-        return jsonify({"ok": False, "error": "记录不存在"}), 404
-    if row["status"] != "pending":
-        conn.close()
-        return jsonify({"ok": False, "error": "该记录已处理（当前 %s）" % row["status"]}), 400
     try:
-        status, found, extra = gm_client.query_status(row["game_uid"])
+        result = gm_client.update_status(acc["game_uid"], 1 if action == "ban" else 0,
+                                        server_id=server_id)
     except gm_client.GmError as e:
         conn.close()
-        return jsonify({"ok": False, "error": "确认前重查 GM 失败：%s" % e}), 502
-    action = row["action"]
-    banned = gm_client._is_banned(status, extra)
-    if action == "ban" and banned:
-        conn.execute("UPDATE game_ban_requests SET status='failed', verify_note=?,"
-                     " confirmed_by=?, confirmed_at=? WHERE id=?",
-                     ("确认时已是「%s」，取消执行" % _ban_state_text(status, extra),
-                      session["user"], models.now(), req_id))
-        conn.commit()
-        conn.close()
-        return jsonify({"ok": False, "error": "账号已是封禁状态，已拒绝执行"}), 400
-    if action == "unban" and not banned:
-        conn.execute("UPDATE game_ban_requests SET status='failed', verify_note=?,"
-                     " confirmed_by=?, confirmed_at=? WHERE id=?",
-                     ("确认时状态已正常，取消执行", session["user"], models.now(), req_id))
-        conn.commit()
-        conn.close()
-        return jsonify({"ok": False, "error": "账号已正常，已拒绝执行"}), 400
-    try:
-        result = gm_client.update_status(
-            row["game_uid"], 1 if action == "ban" else 0,
-            server_id=row["server_id"] or DEFAULT_GM_SERVER_ID)
-    except gm_client.GmError as e:
-        conn.execute("UPDATE game_ban_requests SET status='failed', gm_result=?,"
-                     " confirmed_by=?, confirmed_at=?, verify_note=? WHERE id=?",
-                     ("GM 执行失败: %s" % e, session["user"], models.now(),
-                      "可重试或人工处理", req_id))
-        conn.commit()
-        conn.close()
+        audit.log_change(session["user"], "update", "game_account", acc_id,
+                         entity_label="uid=%s %s 失败" % (acc["game_uid"], action),
+                         before={"gm_status": status},
+                         after={"error": str(e)}, ip=client_ip())
         return jsonify({"ok": False, "error": "GM 执行失败：%s" % e}), 502
-    gm_result_str = json.dumps(result, ensure_ascii=False)[:2000]
-    conn.execute("UPDATE game_ban_requests SET status='executed', gm_result=?,"
-                 " confirmed_by=?, confirmed_at=?, verify_note='GM 已受理' WHERE id=?",
-                 (gm_result_str, session["user"], models.now(), req_id))
-    conn.commit()
-    audit.log_change(session["user"], "update", "game_ban_request", row["req_no"],
-                     entity_label=row["req_no"],
-                     before={"status": "pending"},
-                     after={"status": "executed", "gm_status_before": status,
-                            "gm_result": gm_result_str}, ip=client_ip())
     conn.close()
-    return jsonify({"ok": True, "data": {"req_no": row["req_no"],
-                                         "gm_status": status,
-                                         "gm_status_label": _ban_state_text(status, extra),
-                                         "gm_result": gm_result_str}})
+    audit.log_change(session["user"], "update", "game_account", acc_id,
+                     entity_label="uid=%s %s" % (acc["game_uid"], action),
+                     before={"gm_status": status, "banned": banned},
+                     after={"gm_status_label": _ban_state_text(status, extra),
+                            "action": action, "server_id": server_id,
+                            "gm_result": json.dumps(result, ensure_ascii=False)[:500]},
+                     ip=client_ip())
+    # 飞书通知（仅执行时，失败不影响主流程）
+    op_label = "永久封禁" if action == "ban" else "解封"
+    text = ("【账号%s】UID %s（%s）\n军团：%s\n执行人：%s\n原 GM 状态：%s" % (
+        op_label, acc["game_uid"], acc["nickname"] or "-", acc["guild_name"] or "-",
+        session["user"], _ban_state_text(status, extra)))
+    ok, err = notifier.push_text(text)
+    return jsonify({"ok": True, "data": {
+        "game_uid": acc["game_uid"], "action": action, "action_label": op_label,
+        "gm_status_before": status,
+        "gm_status_label": _ban_state_text(status, extra),
+        "push_ok": ok, "push_err": "" if ok else (err or "飞书推送失败")}})
 
-
-@app.post("/api/gameban/requests/<int:req_id>/reject")
-@write_required
-def gameban_reject(req_id):
-    """拒绝执行（留痕）"""
-    data = request.get_json(force=True, silent=True) or {}
-    remark = (data.get("remark") or "").strip()[:200]
-    conn = get_db()
-    row = conn.execute("SELECT * FROM game_ban_requests WHERE id=?", (req_id,)).fetchone()
-    if not row:
-        conn.close()
-        return jsonify({"ok": False, "error": "记录不存在"}), 404
-    if row["status"] != "pending":
-        conn.close()
-        return jsonify({"ok": False, "error": "该记录已处理"}), 400
-    conn.execute("UPDATE game_ban_requests SET status='rejected', verify_note=?,"
-                 " confirmed_by=?, confirmed_at=? WHERE id=?",
-                 (remark or "拒绝执行", session["user"], models.now(), req_id))
-    conn.commit()
-    audit.log_change(session["user"], "update", "game_ban_request", row["req_no"],
-                     entity_label=row["req_no"],
-                     before={"status": "pending"},
-                     after={"status": "rejected", "remark": remark}, ip=client_ip())
-    conn.close()
-    return jsonify({"ok": True})
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)

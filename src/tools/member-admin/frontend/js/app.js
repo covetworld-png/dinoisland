@@ -558,6 +558,7 @@ const MODULES = {
       { key: 'position', label: '岗位' },
       { key: 'employment_type', label: '聘用类型' },
       { key: 'status', label: '状态' },
+      { key: 'game_uid', label: 'GM 封禁状态', render: (v, item) => '<span class="gb-gm-state" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>' },
       { key: 'entry_date', label: '入职日期' },
       { key: 'regular_date', label: '转正日期', opt: true },
       { key: 'bank', label: '银行', opt: true },
@@ -887,13 +888,11 @@ async function switchModule(moduleKey) {
   }
   state.module = moduleKey;
   $$('.sidebar-nav .side-btn').forEach(b => b.classList.toggle('active', b.dataset.module === moduleKey));
-  const titles = { employees: '员工', guilds: '军团', accounts: '账号', payments: '收款账户', query: '数据查询', commission: '月度分成', logs: '操作日志', users: '用户管理', live_employees: '员工', player_mapping: '陪玩映射表', checkin: '直播场次签到', inbox: '消息中心', schedule: '排班表', pids: 'PID 全景', paycode: '工资代发收款码', self_forms: '员工表单', pano: '员工全景', salary: '月度工资表', gameban: '账号封禁' };
+  const titles = { employees: '员工', guilds: '军团', accounts: '账号', payments: '收款账户', query: '数据查询', commission: '月度分成', logs: '操作日志', users: '用户管理', live_employees: '员工', player_mapping: '陪玩映射表', checkin: '直播场次签到', inbox: '消息中心', schedule: '排班表', pids: 'PID 全景', paycode: '工资代发收款码', self_forms: '员工表单', pano: '员工全景', salary: '月度工资表' };
   $('#adminModuleTitle').textContent = t(titles[moduleKey] || '');
   if (moduleKey === 'users') {
     if (state.role !== 'super') return; // 用户管理仅 super
     renderUsersPage();
-  } else if (moduleKey === 'gameban') {
-    renderGameBanPage();
   } else if (moduleKey === 'paycode') {
     renderPayCodePage();
   } else if (moduleKey === 'self_forms') {
@@ -1183,6 +1182,30 @@ async function loadList(moduleKey) {
       }
     });
     actions.appendChild(delBtn);
+
+    // 账号页：GM 封禁状态查询 / 执行（执行仅 super）
+    if (moduleKey === 'accounts') {
+      const gmBtn = document.createElement('button');
+      gmBtn.className = 'btn btn-sm';
+      gmBtn.textContent = '查状态';
+      gmBtn.title = '调 GM 查询真实封禁状态（只读）';
+      gmBtn.addEventListener('click', () => gbCheckRow(gmBtn, item));
+      actions.appendChild(gmBtn);
+      if (state.role === 'super') {
+        const banBtn = document.createElement('button');
+        banBtn.className = 'btn btn-sm btn-danger';
+        banBtn.textContent = '封禁';
+        banBtn.title = '永久封禁（仅超级管理员，执行后飞书通知）';
+        banBtn.addEventListener('click', () => gbExecRow(item, 'ban'));
+        actions.appendChild(banBtn);
+        const unbanBtn = document.createElement('button');
+        unbanBtn.className = 'btn btn-sm';
+        unbanBtn.textContent = '解封';
+        unbanBtn.title = '解除封禁（仅超级管理员，执行后飞书通知）';
+        unbanBtn.addEventListener('click', () => gbExecRow(item, 'unban'));
+        actions.appendChild(unbanBtn);
+      }
+    }
 
     tdOp.appendChild(actions);
     tr.appendChild(tdOp);
@@ -8610,209 +8633,40 @@ async function syncSalaryDayOff() {
 
 // ==================== 账号封禁/解封（20261208）====================
 // 流程：账号列表(本地) → 查状态(GM 实时，只读) → 发起申请(pending，不直接执行)
-//      → 飞书通知 + 后台待确认 → 人工确认 → GM 执行（永久封禁/解封）
-async function renderGameBanPage() {
-  const main = $('#adminMain');
-  main.innerHTML = `
-    <div style="padding:0 0 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <select id="gbGuildSel" style="max-width:220px"></select>
-      <input id="gbKeyword" placeholder="昵称 / UID / 军团名" style="width:220px">
-      <select id="gbStatusSel">
-        <option value="">全部状态</option><option>正常</option><option>封禁</option><option>下野</option>
-      </select>
-      <button class="btn" id="gbSearchBtn">查询</button>
-      <button class="btn btn-ghost" id="gbResetBtn">重置</button>
-      <span style="font-size:12px;color:#9ca3af">本地状态仅供参考，封禁/解封以 GM 实时状态为准（发起与确认时均自动重查）。</span>
-    </div>
-    <div style="margin-bottom:14px;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
-      <div style="background:#f9fafb;padding:8px 12px;font-weight:600">已维护账号（game_accounts）</div>
-      <div class="table-wrap" style="max-height:380px"><table class="data-table" id="gbAccountTable">
-        <thead><tr><th>UID</th><th>昵称</th><th>军团</th><th>服务器</th><th>本地状态</th><th>GM 状态</th><th>操作</th></tr></thead>
-        <tbody id="gbAccountBody"></tbody></table></div>
-    </div>
-    <div style="margin-bottom:14px;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
-      <div style="background:#f9fafb;padding:8px 12px;font-weight:600">待确认申请 <span id="gbPendingCount" style="color:#dc2626"></span></div>
-      <div class="table-wrap" style="max-height:300px"><table class="data-table" id="gbPendingTable">
-        <thead><tr><th>单号</th><th>UID/昵称</th><th>操作</th><th>原因</th><th>申请人</th><th>申请时间</th><th>操作</th></tr></thead>
-        <tbody id="gbPendingBody"></tbody></table></div>
-    </div>
-    <div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
-      <div style="background:#f9fafb;padding:8px 12px;font-weight:600">历史记录</div>
-      <div class="table-wrap" style="max-height:300px"><table class="data-table" id="gbHistoryTable">
-        <thead><tr><th>单号</th><th>UID/昵称</th><th>操作</th><th>状态</th><th>原因</th><th>申请人</th><th>确认人</th><th>GM 返回</th><th>备注</th><th>时间</th></tr></thead>
-        <tbody id="gbHistoryBody"></tbody></table></div>
-    </div>`;
-  await gbLoadGuilds();
-  $('#gbSearchBtn').addEventListener('click', () => gbLoadAccounts());
-  $('#gbResetBtn').addEventListener('click', () => {
-    $('#gbGuildSel').value = '';
-    $('#gbKeyword').value = '';
-    $('#gbStatusSel').value = '';
-    gbLoadAccounts();
-  });
-  $('#gbKeyword').addEventListener('keydown', e => { if (e.key === 'Enter') gbLoadAccounts(); });
-  gbLoadAccounts();
-  gbLoadRequests();
-}
-
-async function gbLoadGuilds() {
-  const sel = $('#gbGuildSel');
-  sel.innerHTML = '<option value="">全部军团</option>';
+// ==================== 账号封禁/解封（GM 实时，20261208 简化版）====================
+// 入口：账号管理列表行内「查状态 / 封禁 / 解封」；执行仅 super；执行后飞书通知（无需理由）
+async function gbCheckRow(btn, item) {
+  const tr = btn.closest('tr');
+  const cell = tr.querySelector('.gb-gm-state');
+  const old = cell ? cell.textContent : '';
   try {
-    const res = await api('guilds?page=1&page_size=200');
-    const items = (res && res.items) || [];
-    items.forEach(g => {
-      const opt = document.createElement('option');
-      opt.value = g.id;
-      opt.textContent = g.name + (g.server ? '（' + g.server + '）' : '');
-      sel.appendChild(opt);
-    });
-  } catch (e) { /* 军团下拉失败不阻塞 */ }
-}
-
-async function gbLoadAccounts() {
-  const qs = [];
-  const g = $('#gbGuildSel').value;
-  const k = $('#gbKeyword').value.trim();
-  const s = $('#gbStatusSel').value;
-  if (g) qs.push('guild_id=' + encodeURIComponent(g));
-  if (k) qs.push('keyword=' + encodeURIComponent(k));
-  if (s) qs.push('status=' + encodeURIComponent(s));
-  const body = $('#gbAccountBody');
-  body.innerHTML = '<tr><td colspan="7" style="color:#9ca3af">加载中…</td></tr>';
-  try {
-    const res = await api('gameban/accounts?' + qs.join('&'));
-    const items = (res && res.items) || [];
-    if (!items.length) {
-      body.innerHTML = '<tr><td colspan="7" style="color:#9ca3af">无账号（请先在「账号」模块维护）</td></tr>';
-      return;
+    if (cell) { cell.textContent = '查询中…'; cell.style.color = '#94a3b8'; }
+    const d = await api('accounts/' + item.id + '/gm-status', { method: 'POST', json: {} });
+    if (cell) {
+      cell.textContent = d.gm_status_label;
+      cell.style.color = d.banned ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
     }
-    body.innerHTML = items.map(a => `
-      <tr data-uid="${esc(a.game_uid)}" data-id="${a.id}">
-        <td>${esc(a.game_uid)}</td>
-        <td>${esc(a.nickname || '')}</td>
-        <td>${esc(a.guild_name || '')}</td>
-        <td>${esc(a.server_id || '')}</td>
-        <td><span class="tag" style="${a.status === '封禁' ? 'background:#fee2e2;color:#dc2626' : 'background:#eef2f7'}">${esc(a.status || '')}</span></td>
-        <td><span class="gb-gm-state" style="color:#9ca3af">—</span></td>
-        <td>
-          <button class="btn btn-sm" data-act="check">查状态</button>
-          <button class="btn btn-sm btn-danger" data-act="ban">封禁</button>
-          <button class="btn btn-sm btn-write" data-act="unban">解封</button>
-        </td>
-      </tr>`).join('');
-    body.querySelectorAll('button[data-act]').forEach(b => b.addEventListener('click', async () => {
-      const tr = b.closest('tr');
-      const id = +tr.dataset.id;
-      const uid = tr.dataset.uid;
-      const act = b.dataset.act;
-      if (act === 'check') {
-        try {
-          const d = await api('gameban/check-state', { method: 'POST', json: { account_id: id } });
-          const cell = tr.querySelector('.gb-gm-state');
-          cell.textContent = (d.gm_status === null ? 'GM 未查到' : d.gm_status_label);
-          // GM status 语义：1=正常(绿) / 2=永久封禁·0=旧数据封禁(红) / null=未查到(蓝)
-          cell.style.color = (d.banned) ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
-          if (d.differs) {
-            showToast('GM 状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考，不自动改）', 'error');
-          } else {
-            showToast('GM 状态：' + (d.gm_status === null ? '未查到该 UID' : d.gm_status_label), 'success');
-          }
-        } catch (e) { showToast(e.message, 'error'); }
-      } else {
-        gbAskRequest(id, uid, act);
-      }
-    }));
-  } catch (e) {
-    body.innerHTML = '<tr><td colspan="7" style="color:#dc2626">' + esc(e.message) + '</td></tr>';
-  }
-}
-
-function gbAskRequest(accountId, uid, action) {
-  const reason = prompt(action === 'ban' ? '封禁（永久）原因：' : '解封原因：', '');
-  if (reason === null) return;
-  if (!reason.trim()) { showToast('原因不能为空', 'error'); return; }
-  gbSendRequest(accountId, action, reason.trim());
-}
-
-async function gbSendRequest(accountId, action, reason) {
-  try {
-    const r = await api('gameban/request', { method: 'POST', json: { account_id: accountId, action, reason } });
-    showToast('已发起「' + (action === 'ban' ? '封禁' : '解封') + '」单号 ' + r.req_no +
-      (r.push_ok ? '，已推送飞书' : '，飞书未推送：' + (r.push_err || '')), r.push_ok ? 'success' : 'error');
-    gbLoadRequests();
-  } catch (e) { showToast(e.message, 'error'); }
-}
-
-async function gbLoadRequests() {
-  try {
-    const res = await api('gameban/requests?status=all&page=1&page_size=100');
-    const items = (res && res.items) || [];
-    const pending = items.filter(x => x.status === 'pending');
-    $('#gbPendingCount').textContent = pending.length ? ('（' + pending.length + ' 条待确认）') : '';
-    const pb = $('#gbPendingBody');
-    if (!pending.length) {
-      pb.innerHTML = '<tr><td colspan="7" style="color:#9ca3af">暂无待确认申请</td></tr>';
+    if (d.differs) {
+      showToast('GM 状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考）', 'error');
     } else {
-      pb.innerHTML = pending.map(x => `
-        <tr data-id="${x.id}">
-          <td>${esc(x.req_no)}</td>
-          <td>${esc(x.game_uid)}（${esc(x.nickname || x.nickname_snapshot || '')}）</td>
-          <td>${x.action === 'ban' ? '<span style="color:#dc2626">封禁（永久）</span>' : '<span style="color:#16a34a">解封</span>'}</td>
-          <td>${esc(x.reason || '')}</td>
-          <td>${esc(x.requested_by || '')}</td>
-          <td>${esc(x.requested_at || '')}</td>
-          <td>
-            <button class="btn btn-sm btn-write" data-confirm="${x.id}">确认执行</button>
-            <button class="btn btn-sm btn-danger" data-reject="${x.id}">拒绝</button>
-          </td>
-        </tr>`).join('');
-      pb.querySelectorAll('[data-confirm]').forEach(b => b.addEventListener('click', () => gbConfirm(+b.dataset.confirm)));
-      pb.querySelectorAll('[data-reject]').forEach(b => b.addEventListener('click', () => gbReject(+b.dataset.reject)));
-    }
-    const hb = $('#gbHistoryBody');
-    const done = items.filter(x => x.status !== 'pending');
-    if (!done.length) {
-      hb.innerHTML = '<tr><td colspan="10" style="color:#9ca3af">暂无记录</td></tr>';
-    } else {
-      hb.innerHTML = done.map(x => `
-        <tr>
-          <td>${esc(x.req_no)}</td>
-          <td>${esc(x.game_uid)}（${esc(x.nickname || x.nickname_snapshot || '')}）</td>
-          <td>${x.action === 'ban' ? '封禁' : '解封'}</td>
-          <td>${esc(x.status)}</td>
-          <td>${esc(x.reason || '')}</td>
-          <td>${esc(x.requested_by || '')}</td>
-          <td>${esc(x.confirmed_by || '')}</td>
-          <td title="${esc(x.gm_result || '')}" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((x.gm_result || '').slice(0, 60))}</td>
-          <td>${esc(x.verify_note || '')}</td>
-          <td>${esc(x.confirmed_at || x.requested_at || '')}</td>
-        </tr>`).join('');
+      showToast('GM 状态：' + d.gm_status_label, 'success');
     }
   } catch (e) {
+    if (cell) { cell.textContent = old || '查询失败'; }
     showToast(e.message, 'error');
   }
 }
 
-async function gbConfirm(id) {
-  if (!confirm('确认执行该申请？执行前会重查 GM 最新状态；若账号状态已变化（如已封禁）将自动拒绝。')) return;
+async function gbExecRow(item, action) {
+  const label = action === 'ban' ? '永久封禁' : '解封';
+  const name = item.nickname || item.game_uid;
+  if (!confirm('确认对「' + name + '」(UID ' + item.game_uid + ') 执行「' + label + '」？\n\n执行后立即调用 GM 接口生效（封禁会踢线），并发送飞书通知。')) return;
   try {
-    const r = await api('gameban/requests/' + id + '/confirm', { method: 'POST', json: {} });
-    showToast('已执行：' + r.req_no + '（GM 状态 ' + (r.gm_status_label || r.gm_status) + '）', 'success');
-    gbLoadRequests();
-    gbLoadAccounts();
+    const r = await api('accounts/' + item.id + '/gm-ban', { method: 'POST', json: { action: action } });
+    showToast('已' + r.action_label + '（UID ' + r.game_uid + '，原状态 ' + r.gm_status_label + '）' +
+      (r.push_ok ? '，飞书已通知' : '，飞书通知失败：' + (r.push_err || '')), 'success');
+    loadList('accounts');
   } catch (e) {
     showToast(e.message, 'error');
-    gbLoadRequests();
   }
-}
-
-async function gbReject(id) {
-  const remark = prompt('拒绝原因（可空）：', '');
-  if (remark === null) return;
-  try {
-    await api('gameban/requests/' + id + '/reject', { method: 'POST', json: { remark: remark || '' } });
-    showToast('已拒绝', 'success');
-    gbLoadRequests();
-  } catch (e) { showToast(e.message, 'error'); }
 }

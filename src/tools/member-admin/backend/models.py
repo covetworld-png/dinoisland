@@ -317,29 +317,6 @@ CREATE TABLE IF NOT EXISTS salary_snapshots (
 );
 CREATE INDEX IF NOT EXISTS idx_sal_snap_month ON salary_snapshots(month);
 
--- 军团长账号封禁/解封申请（20261208）：查询结果不直接执行，先待确认再调 GM
-CREATE TABLE IF NOT EXISTS game_ban_requests (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    req_no TEXT UNIQUE,               -- FB-YYYYMMDD-NNN
-    action TEXT NOT NULL,             -- ban=永久封禁 / unban=解封
-    account_id INTEGER,               -- game_accounts.id（已维护账号）
-    game_uid TEXT NOT NULL,
-    server_id INTEGER DEFAULT 0,      -- 0=全局，否则取军团服务器
-    nickname_snapshot TEXT DEFAULT '',
-    guild_name_snapshot TEXT DEFAULT '',
-    gm_status_before INTEGER,         -- 发起时 GM 实时状态（0正常/1永久/2全局限时/3单服限时）
-    reason TEXT DEFAULT '',
-    status TEXT DEFAULT 'pending',    -- pending/confirmed/rejected/executed/failed
-    requested_by TEXT DEFAULT '',
-    requested_at TEXT DEFAULT '',
-    confirmed_by TEXT DEFAULT '',
-    confirmed_at TEXT DEFAULT '',
-    gm_result TEXT DEFAULT '',        -- GM 返回原文（截断）
-    verify_note TEXT DEFAULT '',
-    created_at TEXT
-);
-CREATE INDEX IF NOT EXISTS idx_ban_req_status ON game_ban_requests(status);
-CREATE INDEX IF NOT EXISTS idx_ban_req_uid ON game_ban_requests(game_uid);
 """
 
 # 各表允许写入的字段（API 入参白名单）
@@ -374,12 +351,6 @@ TABLE_FIELDS = {
                        "birth_date", "email", "address", "id_card",
                        "emergency_contact", "emergency_relation", "emergency_phone", "remark"],
     "player_mapping": ["player_name", "emp_no", "discord", "discord_id", "remark"],
-    "game_ban_requests": ["action", "account_id", "game_uid", "server_id",
-                           "nickname_snapshot", "guild_name_snapshot",
-                           "gm_status_before", "reason", "status",
-                           "requested_by", "requested_at",
-                           "confirmed_by", "confirmed_at",
-                           "gm_result", "verify_note"],
 }
 
 ENTITY_LABEL_FIELD = {
@@ -391,7 +362,6 @@ ENTITY_LABEL_FIELD = {
     "commission_snapshots": "month",
     "live_employees": "nickname",
     "player_mapping": "player_name",
-    "game_ban_requests": "req_no",
 }
 
 
