@@ -1128,9 +1128,9 @@ def _translate_mixed_zh(text, target_lang, tone, tones_for_prompt, soften=False,
             cats.append(r['prof_category'])
         if r.get('reason'):
             reasons.append(r['reason'])
-    # 类别取最严重：群体蔑称 > 敏感 > 其他
+    # 类别取最严重：群体蔑称 > 敏感 > 性脏话 > 其他
     cat = None
-    for c in ('群体蔑称', '敏感'):
+    for c in ('群体蔑称', '敏感', '性脏话'):
         if c in cats:
             cat = c
             break

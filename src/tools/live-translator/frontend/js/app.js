@@ -316,10 +316,10 @@
   window.addEventListener('scroll', hideTip, true);
   document.addEventListener('click', hideTip);
 
-  /* 模型判定标签：群体蔑称/敏感=红「侮辱」（严厉打击）；个体贬损/羞辱/威胁/脏话=黄「敏感」 */
+  /* 模型判定标签：群体蔑称/敏感/性脏话=红「侮辱」（严厉打击）；个体贬损/羞辱/威胁/粗俗=黄「敏感」 */
   function profTagOf(m) {
     if (!m.profanity) return '';
-    var red = (m.prof_category === '群体蔑称' || m.prof_category === '敏感');
+    var red = (m.prof_category === '群体蔑称' || m.prof_category === '敏感' || m.prof_category === '性脏话');
     return '<span class="msg-tag sev-tag' + (red ? ' hot' : '') + '">' +
       (red ? '模型判定侮辱' : '模型判定敏感') + '</span>';
   }
@@ -705,9 +705,9 @@
       if (m.tier === '别发') worst = 2;
     });
     if (d.profanity) {
-      // 模型判侮辱：群体蔑称/敏感升红（严厉打击）；个体贬损/羞辱/威胁/脏话为黄（特定场景可接受）
+      // 模型判侮辱：群体蔑称/敏感/性脏话升红（严厉打击）；个体贬损/羞辱/威胁/粗俗为黄（特定场景可接受）
       var pcat = d.prof_category || '';
-      worst = Math.max(worst, (pcat === '群体蔑称' || pcat === '敏感') ? 2 : 1);
+      worst = Math.max(worst, (pcat === '群体蔑称' || pcat === '敏感' || pcat === '性脏话') ? 2 : 1);
     }
     var canSoften = false, hardBlock = false;
     (resHits.length ? resHits : srcHits).forEach(function (m) {
