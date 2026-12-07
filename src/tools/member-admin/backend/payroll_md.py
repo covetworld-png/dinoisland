@@ -130,8 +130,9 @@ def generate_employee_md(emp_summary, items, snapshot):
     md.append(f"| Ngày lập / 制表日期 | {_today()} |")
     guilds = _guild_labels(emp_items)
     md.append(f"| Quân Đoàn / 所属军团 | {guilds} |")
+    # 20261104 日均在线时长统计异常临时留空；活跃天数正常输出（恢复时改回取 avg_online_hours）
     md.append(f"| Số ngày hoạt động / 活跃天数 | {emp_summary.get('active_days', 0)} |")
-    md.append(f"| Thờigian online TB / 日均在线时长 | {emp_summary.get('avg_online_hours', 0.0)} giờ / 小时 |")
+    md.append("| Thờigian online TB / 日均在线时长 |  |")
     md.append("")
 
     # 军团充值（GM 不展示）
@@ -190,6 +191,11 @@ def generate_employee_md(emp_summary, items, snapshot):
         remarks = [str(d.get("remark") or "").strip() for d in breakdown if d.get("remark")]
         deduction_remark = "；".join(remarks) if remarks else ""
         md.append(f"| Khấu trừ / 扣除 | {deduction_remark} | -{_money(emp_summary['deduction'])} |")
+    if emp_summary.get("addition"):
+        breakdown = emp_summary.get("addition_breakdown") or []
+        remarks = [str(d.get("remark") or "").strip() for d in breakdown if d.get("remark")]
+        addition_remark = "；".join(remarks) if remarks else ""
+        md.append(f"| Thưởng bổ sung / 加项 | {addition_remark} | +{_money(emp_summary['addition'])} |")
     md.append(f"| **Tổng thu nhập / 应发合计** | | **{_money(emp_summary.get('total', 0))}** |")
     md.append("")
 

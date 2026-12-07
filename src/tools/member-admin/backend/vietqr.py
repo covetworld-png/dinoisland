@@ -10,6 +10,7 @@ BIN 表来源：NAPAS / MoMo 官方 bankcodes（2026-09 抓取）。
 # ---- 银行名归一化 -> NAPAS BIN（权威值）----
 BANK_BIN_ALIASES = {
     'vcb': '970436', 'vietcombank': '970436',
+    'abc': '970416',
     'mb': '970422', 'mbbank': '970422', 'mbank': '970422', 'mbankbank': '970422',
     'bidv': '970418',
     'acb': '970416',

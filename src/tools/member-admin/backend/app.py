@@ -31,6 +31,10 @@ from models import (init_db, get_db, get_by_id, insert_row, update_row, delete_r
                     list_rows, TABLE_FIELDS, ENTITY_LABEL_FIELD, now)
 import vietqr
 from audit import log_change, list_logs
+import audit
+import salary_engine
+import gm_client
+import notifier
 from game_data import get_game_data
 from query_engine import run_query, run_commission, list_leaders
 from payroll_md import generate_payroll_pdf, generate_payroll_zip
@@ -129,7 +133,7 @@ def login():
     username = (data.get("username") or "").strip()
     password = data.get("password") or ""
     conn = get_db()
-    # 登录锁定：失败 3 次锁 2 小时
+    # 登录锁定：失败 3 次锁 10 分钟
     lock = conn.execute("SELECT * FROM login_security WHERE username = ?", (username,)).fetchone()
     if lock and lock["locked_until"] and lock["locked_until"] > now():
         conn.close()
@@ -141,7 +145,7 @@ def login():
         locked_until = None
         if fails >= 3:
             from datetime import datetime, timedelta
-            locked_until = (datetime.now() + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S")
+            locked_until = (datetime.now() + timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S")
             fails = 0
         conn.execute(
             "INSERT INTO login_security (username, fail_count, locked_until) VALUES (?, ?, ?)"
@@ -266,6 +270,7 @@ ENTITY_TYPE_MAP = {
     "commission_snapshots": "commission_snapshot",
     "live_employees": "live_employee",
     "player_mapping": "player_mapping",
+    "game_ban_requests": "game_ban_request",
 }
 
 
@@ -397,9 +402,66 @@ def source_staff_detail(staff_no):
         cur = conn.cursor()
         cur.execute("SELECT * FROM staff_info WHERE emp_domain='L' AND staff_no=%s", (staff_no,))
         row = cur.fetchone()
-        conn.close()
         if not row:
+            conn.close()
             return jsonify({"ok": False, "error": "源库无此员工"}), 404
+        # 银行账户：源 staff_account 专用账户表（优先本人 is_self=1，有效 status=0，最新更新）
+        cur.execute("SELECT bank_name, account_no, account_name, account_mobile FROM staff_account "
+                    "WHERE staff_id=%s AND account_status=0 "
+                    "ORDER BY is_self DESC, update_time DESC, id DESC LIMIT 1", (row["id"],))
+        acct = cur.fetchone()
+        row["bank"] = (acct["bank_name"] or "").strip() if acct else ""
+        row["account"] = (acct["account_no"] or "").strip() if acct else ""
+        row["account_holder"] = (acct["account_name"] or "").strip() if acct else ""
+        row["payee_phone"] = (acct["account_mobile"] or "").strip() if acct else ""
+        conn.close()
+        # 与 MA live_employees 实时比对（同 staff_watch 对账口径：源空不提示、占位过滤、格式归一）
+        ma = None
+        try:
+            mdb = get_db()
+            ma = mdb.execute("SELECT * FROM live_employees WHERE trim(emp_no)=?", (staff_no,)).fetchone()
+            mdb.close()
+        except Exception:
+            ma = None
+        diffs = []
+        if ma:
+            import re as _re, unicodedata as _ud
+            def _fold(s):
+                if not s:
+                    return ""
+                x = _ud.normalize("NFKC", str(s).strip().lower())
+                x = "".join(c for c in _ud.normalize("NFD", x) if _ud.category(c) != "Mn")
+                return _re.sub(r"\s+", " ", x).strip()
+            _pairs = [
+                ('name_vn', 'real_name', '真实姓名', None),
+                ('name_cn', 'cn_name', '中文名', None),
+                ('nick_name', 'nickname', '昵称', None),
+                ('discord_name', 'discord', 'Discord', 'discord'),
+                ('staff_mobile', 'phone_zalo', '电话', None),
+                ('id_card', 'id_card', '身份证', 'idcard'),
+                ('staff_gender', 'gender', '性别', 'str'),
+                ('emp_type', 'emp_type', '雇佣类型', 'emp_type'),
+                ('staff_birthday', 'birth_date', '生日', 'str'),
+                ('staff_email', 'email', '邮箱', None),
+            ]
+            for sk, mk, label, conv in _pairs:
+                sv = row.get(sk)
+                if sv is None or str(sv).strip() == '':
+                    continue  # 源空不比对
+                sv = str(sv).strip()
+                if conv == 'str':
+                    sv = sv[:10]
+                elif conv == 'emp_type':
+                    sv = {'1': '全职', '2': '兼职'}.get(sv, sv)
+                elif conv == 'discord':
+                    sv = sv.split('(')[0].strip()
+                elif conv == 'idcard' and len(sv) < 6:
+                    continue  # 源占位脏数据
+                mv = str(ma[mk] or '').strip()
+                if sv != mv:
+                    diffs.append({'field': mk, 'label': label, 'ma': mv, 'src': sv})
+        row["field_diff"] = diffs
+        row["ma_id"] = ma["id"] if ma else None
         # 日期/Decimal 序列化
         import datetime
         for k, v in list(row.items()):
@@ -447,6 +509,13 @@ def _register_crud(table):
 
     def create_view():
         data = request.get_json(force=True, silent=True) or {}
+        if table in ("employees", "live_employees"):
+            ld = str(data.get("leave_date") or "").strip()
+            st = str(data.get("status") or "").strip()
+            if ld and st != "离职":
+                return jsonify({"ok": False, "error": "已填写离职日期，状态必须为「离职」"}), 400
+            if st == "离职" and not ld:
+                return jsonify({"ok": False, "error": "状态为「离职」时必须填写离职日期"}), 400
         if table == "live_employees":
             _derive_live_codes(data)
         row_id = insert_row(table, data)
@@ -460,6 +529,15 @@ def _register_crud(table):
         if not before:
             return jsonify({"ok": False, "error": "记录不存在"}), 404
         data = request.get_json(force=True, silent=True) or {}
+        if table in ("employees", "live_employees"):
+            ld = str(data.get("leave_date") or "").strip()
+            st = str(data.get("status") or "").strip()
+            if ld and st != "离职":
+                return jsonify({"ok": False, "error": "已填写离职日期，状态必须为「离职」"}), 400
+            if st == "离职" and not ld:
+                return jsonify({"ok": False, "error": "状态为「离职」时必须填写离职日期"}), 400
+        if table == "live_employees" and str(data.get("domain") or "") == "游戏":
+            return jsonify({"ok": False, "error": "直播表不支持改为游戏域（两表架构，改字段不会跨表）。游戏域人员请在「游戏管理」直接建档；转岗请先标离职再同号建档"}), 400
         if table == "live_employees":
             _derive_live_codes(data, before)
         update_row(table, row_id, data)
@@ -827,10 +905,12 @@ def commission_run():
     if leader_ids is not None:
         leader_ids = [int(x) for x in leader_ids if str(x).isdigit()]
     deductions = data.get("deductions")
+    additions = data.get("additions")
     result = run_commission(data.get("month", ""), DATABASE_PATH,
                             employee_ids=emp_ids, guild_ids=guild_ids,
                             basis=data.get("basis", "paid"), gm_ids=gm_ids,
-                            leader_ids=leader_ids, deductions=deductions)
+                            leader_ids=leader_ids, deductions=deductions,
+                            additions=additions)
     log_change(session["user"], "query", "commission", 0, data.get("month", ""),
                ip=client_ip())
     return jsonify(result)
@@ -855,12 +935,29 @@ def commission_save():
     if leader_ids is not None:
         leader_ids = [int(x) for x in leader_ids if str(x).isdigit()]
     deductions = data.get("deductions")
+    additions = data.get("additions")
     result = run_commission(month, DATABASE_PATH, employee_ids=emp_ids,
                             guild_ids=guild_ids, basis=data.get("basis", "paid"),
                             gm_ids=gm_ids, leader_ids=leader_ids,
-                            deductions=deductions)
+                            deductions=deductions, additions=additions)
     if not result.get("ok"):
         return jsonify(result)
+    # 结算防漏检查（20261026）：当月离职员工必须纳入结算；未纳入则要求显式确认
+    if not data.get("confirm_skip"):
+        conn = get_db()
+        left_rows = conn.execute(
+            "SELECT id, nickname, leave_date FROM employees"
+            " WHERE status = '离职' AND leave_date LIKE ?",
+            (month[:7] + "-%",)).fetchall()
+        conn.close()
+        included = {it.get("employee_id") for it in result["data"]["items"]}
+        missing = [{"id": r["id"], "nickname": r["nickname"],
+                    "leave_date": r["leave_date"]}
+                   for r in left_rows if r["id"] not in included]
+        if missing:
+            return jsonify({"ok": False, "need_confirm": True,
+                            "error": "本月有 %d 名离职员工未纳入本次结算" % len(missing),
+                            "missing": missing})
     emp_expectations = data.get("employee_expectations") or {}
     if not isinstance(emp_expectations, dict):
         emp_expectations = {}
@@ -952,12 +1049,259 @@ def commission_payroll_zip(snapshot_id):
     )
 
 
+# ---------- 月度工资表（底薪折算，20261207） ----------
+
+def _default_salary_month():
+    """默认月份：上月（工资一般在次月核算）"""
+    from datetime import date as _date
+    today = _date.today()
+    y, m = (today.year, today.month - 1) if today.month > 1 else (today.year - 1, 12)
+    return "%04d-%02d" % (y, m)
+
+
+@app.get("/api/salary/monthly")
+@admin_required
+def salary_monthly():
+    """月度工资表：按月份+模式算全员底薪（含公式串与异常标记）"""
+    month = (request.args.get("month") or _default_salary_month()).strip()
+    mode = request.args.get("mode") or "simple"
+    return jsonify(salary_engine.compute_monthly(month, mode, DATABASE_PATH))
+
+
+@app.post("/api/salary/adjust")
+@admin_required
+def salary_adjust_save():
+    """批量保存请假天数（每人每月一条，UPSERT）"""
+    data = request.get_json(force=True, silent=True) or {}
+    month = (data.get("month") or "").strip()
+    if not re.match(r"^\d{4}-\d{2}$", month):
+        return jsonify({"ok": False, "error": "月份格式应为 YYYY-MM"}), 400
+    rows = data.get("rows") or []
+    conn = get_db()
+    saved = 0
+    for r in rows:
+        emp_no = str(r.get("emp_no") or "").strip()
+        if not emp_no:
+            continue
+        try:
+            leave = max(0.0, float(r.get("leave_days") or 0))
+        except (TypeError, ValueError):
+            leave = 0.0
+        ov = r.get("override_days")
+        if ov in (None, ""):
+            ov_val = None
+        else:
+            try:
+                ov_val = max(0.0, float(ov))
+            except (TypeError, ValueError):
+                ov_val = None
+        conn.execute(
+            "INSERT INTO salary_month_adjustments"
+            " (emp_no, month, leave_days, override_days, note, updated_by, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(emp_no, month) DO UPDATE SET"
+            " leave_days = excluded.leave_days, override_days = excluded.override_days,"
+            " note = excluded.note,"
+            " updated_by = excluded.updated_by, updated_at = excluded.updated_at",
+            (emp_no, month, leave, ov_val, str(r.get("note") or "").strip(),
+             session["user"], now()))
+        saved += 1
+    conn.commit()
+    conn.close()
+    log_change(session["user"], "update", "salary_adjustment", 0, month,
+               after={"month": month, "rows": saved}, ip=client_ip())
+    return jsonify({"ok": True, "data": {"saved": saved}})
+
+
+@app.post("/api/salary/snapshot")
+@admin_required
+def salary_snapshot_save():
+    """按当前月份/模式重算并落快照（同月可多版本）"""
+    data = request.get_json(force=True, silent=True) or {}
+    month = (data.get("month") or "").strip()
+    mode = data.get("mode") or "simple"
+    remark = (data.get("remark") or "").strip()
+    result = salary_engine.compute_monthly(month, mode, DATABASE_PATH)
+    if not result.get("ok"):
+        return jsonify(result), 400
+    d = result["data"]
+    conn = get_db()
+    cur = conn.execute(
+        "INSERT INTO salary_snapshots"
+        " (month, mode, items_json, summary_json, remark, created_by, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (month, d["mode"], json.dumps(d["items"], ensure_ascii=False),
+         json.dumps(d["summary"], ensure_ascii=False), remark,
+         session["user"], now()))
+    conn.commit()
+    sid = cur.lastrowid
+    conn.close()
+    log_change(session["user"], "create", "salary_snapshot", sid, month,
+               after={"month": month, "mode": d["mode"],
+                      "count": d["summary"]["count"],
+                      "total_pay": d["summary"]["total_pay"]}, ip=client_ip())
+    return jsonify({"ok": True, "data": {"id": sid, "summary": d["summary"]}})
+
+
+@app.get("/api/salary/snapshots")
+@admin_required
+def salary_snapshots():
+    """快照列表（按月份过滤，可空取全部）"""
+    month = (request.args.get("month") or "").strip()
+    conn = get_db()
+    if month:
+        rows = conn.execute(
+            "SELECT id, month, mode, summary_json, remark, created_by, created_at"
+            " FROM salary_snapshots WHERE month = ? ORDER BY id DESC", (month,)).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id, month, mode, summary_json, remark, created_by, created_at"
+            " FROM salary_snapshots ORDER BY id DESC LIMIT 50").fetchall()
+    conn.close()
+    out = []
+    for r in rows:
+        d = dict(r)
+        try:
+            d["summary"] = json.loads(d.pop("summary_json") or "{}")
+        except ValueError:
+            d["summary"] = {}
+            d.pop("summary_json", None)
+        out.append(d)
+    return jsonify({"ok": True, "data": out})
+
+
+@app.delete("/api/salary/snapshot/<int:snapshot_id>")
+@admin_required
+def salary_snapshot_delete(snapshot_id):
+    row = get_by_id("salary_snapshots", snapshot_id)
+    if not row:
+        return jsonify({"ok": False, "error": "快照不存在"}), 404
+    delete_row("salary_snapshots", snapshot_id)
+    log_change(session["user"], "delete", "salary_snapshot", snapshot_id,
+               row.get("month", ""), before=row, ip=client_ip())
+    return jsonify({"ok": True})
+
+
+@app.get("/api/salary/monthly.xlsx")
+@admin_required
+def salary_monthly_xlsx():
+    month = (request.args.get("month") or _default_salary_month()).strip()
+    mode = request.args.get("mode") or "simple"
+    result = salary_engine.compute_monthly(month, mode, DATABASE_PATH)
+    if not result.get("ok"):
+        return jsonify(result), 400
+    d = result["data"]
+    xlsx = salary_engine.export_xlsx(d["items"], month, d["mode"], d["summary"])
+    return send_file(
+        BytesIO(xlsx),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name="salary-%s-%s.xlsx" % (month, d["mode"]))
+
+
+@app.get("/api/salary/snapshot/<int:snapshot_id>.xlsx")
+@admin_required
+def salary_snapshot_xlsx(snapshot_id):
+    row = get_by_id("salary_snapshots", snapshot_id)
+    if not row:
+        return jsonify({"ok": False, "error": "快照不存在"}), 404
+    try:
+        items = json.loads(row.get("items_json") or "[]")
+        summary = json.loads(row.get("summary_json") or "{}")
+    except ValueError:
+        return jsonify({"ok": False, "error": "快照数据损坏"}), 500
+    xlsx = salary_engine.export_xlsx(items, row.get("month", ""), row.get("mode", "simple"), summary)
+    # 文件名以快照备注作为后缀（非法字符过滤；备注为空则回退 snap<id>）
+    remark = re.sub(r'[\\/:*?"<>|\r\n\t]', '_', (row.get("remark") or "").strip())[:40].strip()
+    suffix = remark or ("snap%d" % snapshot_id)
+    return send_file(
+        BytesIO(xlsx),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name="salary-%s-%s.xlsx" % (row.get("month", ""), suffix))
+
+
+@app.post("/api/salary/sync-dayoff")
+@admin_required
+def salary_sync_dayoff():
+    """从主播源表副本 streamer_users 同步休息日到 live_employees（只补空不覆盖）"""
+    conn = get_db()
+    src = conn.execute(
+        "SELECT streamer_name, nick_name, day_off FROM streamer_users"
+        " WHERE day_off IS NOT NULL").fetchall()
+    by_name, by_nick = {}, {}
+    for r in src:
+        nm = (r["streamer_name"] or "").strip().casefold()
+        nk = (r["nick_name"] or "").strip().casefold()
+        if nm:
+            by_name[nm] = r["day_off"]
+        if nk:
+            by_nick[nk] = r["day_off"]
+    emps = conn.execute(
+        "SELECT id, emp_no, nickname, real_name, cn_name, day_off"
+        " FROM live_employees WHERE COALESCE(domain,'直播') = '直播'").fetchall()
+    matched, skipped, unmatched = [], [], []
+    for e in emps:
+        if e["day_off"]:
+            skipped.append(e["emp_no"])
+            continue
+        day = by_name.get((e["real_name"] or "").strip().casefold())
+        if not day:
+            day = by_nick.get((e["cn_name"] or "").strip().casefold())
+        if not day:
+            day = by_nick.get((e["nickname"] or "").strip().casefold())
+        if day:
+            conn.execute("UPDATE live_employees SET day_off = ?, updated_at = ? WHERE id = ?",
+                         (day, now(), e["id"]))
+            matched.append({"emp_no": e["emp_no"], "nickname": e["nickname"], "day_off": day})
+        else:
+            unmatched.append({"emp_no": e["emp_no"], "nickname": e["nickname"]})
+    conn.commit()
+    conn.close()
+    log_change(session["user"], "update", "live_employee", 0, "sync_dayoff",
+               after={"matched": len(matched), "unmatched": len(unmatched),
+                      "skipped": len(skipped)}, ip=client_ip())
+    return jsonify({"ok": True, "data": {"matched": matched, "unmatched": unmatched,
+                                         "skipped_existing": skipped}})
+
+
 # ---------- 场次签到（discord-checkin 数据库） ----------
 
 def _checkin_conn():
     conn = sqlite3.connect(CHECKIN_DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def _session_effective_end(conn, session, end_dt):
+    """占比分母裁尾（2026-09-27 用户确认口径）：
+    主播下播后挂语音的尾巴不计入总时长——取 min(end, 主播最后离场时刻)，
+    与 004-11 backend/db.py get_session_effective_end 同口径（对齐 live_play_detail 120/130min 排班）。
+    分子（个人时长）不改动。"""
+    from datetime import datetime as _dt
+    creator_id = session.get("creator_id")
+    channel_id = session.get("voice_channel_id")
+    start_time = session.get("start_time")
+    if not creator_id or not channel_id or not start_time:
+        return end_dt
+    until = session.get("end_time") or end_dt.isoformat(sep=" ", timespec="seconds")
+    row = conn.execute(
+        """SELECT MAX(leave_time) AS last_leave FROM voice_sessions
+           WHERE channel_id = ? AND user_id = ?
+             AND join_time < ? AND leave_time IS NOT NULL""",
+        (str(channel_id), str(creator_id), until),
+    ).fetchone()
+    last_leave = row["last_leave"] if row and row["last_leave"] else None
+    if not last_leave:
+        return end_dt
+    try:
+        ll_dt = _dt.fromisoformat(str(last_leave))
+        st_dt = _dt.fromisoformat(str(start_time))
+    except (ValueError, TypeError):
+        return end_dt
+    if ll_dt <= st_dt or ll_dt >= end_dt:
+        return end_dt
+    return ll_dt
 
 @app.route("/api/checkin/sessions")
 @login_required
@@ -1002,31 +1346,59 @@ def get_checkin_sessions():
             params + [page_size, offset],
         ).fetchall()
 
+        # ===== 批量预取（20261102）：消除 per-session N+1，场次多时接口从 16s 降到 ~1s =====
+        sess_ids = [r["id"] for r in rows]
+        chan_ids = list({r["voice_channel_id"] for r in rows if r["voice_channel_id"]})
+        all_checkins = {}  # session_id -> [dict]
+        if sess_ids:
+            _ph = ",".join("?" * len(sess_ids))
+            for cr in conn.execute(
+                    f"SELECT * FROM checkins WHERE session_id IN ({_ph}) ORDER BY checkin_time ASC",
+                    sess_ids):
+                all_checkins.setdefault(cr["session_id"], []).append(dict(cr))
+        all_voice = {}  # channel_id -> [dict]（时间窗在 Python 侧按场过滤）
+        if chan_ids:
+            _phc = ",".join("?" * len(chan_ids))
+            for vr in conn.execute(
+                    f"""SELECT vs.channel_id, vs.user_id, vs.duration_minutes, vs.join_time, vs.leave_time,
+                               COALESCE(un.nickname,
+                                   (SELECT c2.nickname FROM checkins c2 WHERE c2.user_id = vs.user_id
+                                    ORDER BY c2.checkin_time DESC LIMIT 1)) as nickname
+                        FROM voice_sessions vs LEFT JOIN user_nicknames un ON vs.user_id = un.user_id
+                        WHERE vs.channel_id IN ({_phc}) ORDER BY vs.user_id""",
+                    chan_ids):
+                all_voice.setdefault(vr["channel_id"], []).append(dict(vr))
+        cache_map = {r["alias"]: r["user_id"]
+                     for r in conn.execute("SELECT alias, user_id FROM streamer_cache")}
+        nick2uid = {}
+        for r in conn.execute("SELECT user_id, nickname FROM user_nicknames"):
+            if r["nickname"] not in nick2uid:
+                nick2uid[r["nickname"]] = r["user_id"]
+        emp_map = {}  # lower(昵称/别名) -> discord_nick（在职主播）
+        try:
+            member_db = os.environ.get("MEMBER_ADMIN_DB", "/opt/member-admin-prod/backend/members.db")
+            emp_conn = sqlite3.connect(member_db)
+            for e in emp_conn.execute(
+                    "SELECT nickname, alias, discord FROM live_employees WHERE status='在职'"):
+                d = e["discord"] or e["nickname"]
+                for k in (e["nickname"], e["alias"]):
+                    if k and k.lower() not in emp_map:
+                        emp_map[k.lower()] = d
+            emp_conn.close()
+        except Exception:
+            emp_map = {}
+
         items = []
         for r in rows:
             s = dict(r)
-            # Fetch voice session participants for this channel
+            # 该场次的语音在场（从预取集合按时间窗过滤）
             voice_users = {}  # user_id -> {nickname, duration}
             if s.get("voice_channel_id") and s.get("start_time"):
                 vs_until = s["end_time"] if s.get("end_time") else datetime.now().isoformat(sep=" ", timespec="seconds")
                 vs_since = s["start_time"]
-                voice_rows = conn.execute(
-                    """SELECT vs.user_id, vs.duration_minutes,
-                              COALESCE(
-                                  un.nickname,
-                                  (SELECT c2.nickname FROM checkins c2
-                                   WHERE c2.user_id = vs.user_id
-                                   ORDER BY c2.checkin_time DESC LIMIT 1)
-                              ) as nickname
-                       FROM voice_sessions vs
-                       LEFT JOIN user_nicknames un ON vs.user_id = un.user_id
-                       WHERE vs.channel_id = ?
-                           AND vs.join_time < ?
-                           AND (vs.leave_time IS NULL OR vs.leave_time > ?)
-                       ORDER BY vs.user_id""",
-                    (s["voice_channel_id"], vs_until, vs_since),
-                ).fetchall()
-                for vr in voice_rows:
+                for vr in all_voice.get(s["voice_channel_id"], []):
+                    if not (vr["join_time"] < vs_until and (vr["leave_time"] is None or vr["leave_time"] > vs_since)):
+                        continue
                     uid = vr["user_id"]
                     dur = vr["duration_minutes"] or 0
                     nick = vr["nickname"] if vr["nickname"] else uid
@@ -1035,11 +1407,7 @@ def get_checkin_sessions():
                     else:
                         voice_users[uid]["duration"] += dur
 
-            checkin_rows = conn.execute(
-                """SELECT c.* FROM checkins c WHERE c.session_id = ?
-                   ORDER BY c.checkin_time ASC""",
-                (s["id"],),
-            ).fetchall()
+            checkin_rows = all_checkins.get(s["id"], [])
             creator_id = s.get("creator_id", "")
             streamer_name = s.get("streamer_name", "")
 
@@ -1074,49 +1442,33 @@ def get_checkin_sessions():
                         c["is_streamer"] = True
                         break
 
-            # Priority 2: check streamer_cache table
+            # Priority 2: check streamer_cache table（批量预取）
             if streamer_name and not any(c.get("is_streamer") for c in checkins):
-                cached = conn.execute(
-                    "SELECT user_id FROM streamer_cache WHERE alias = ?",
-                    (streamer_name,),
-                ).fetchone()
-                if cached:
+                cached_uid = cache_map.get(streamer_name)
+                if cached_uid:
                     for c in checkins:
-                        if c["user_id"] == cached["user_id"]:
+                        if c["user_id"] == cached_uid:
                             c["is_streamer"] = True
                             break
 
-            # Priority 3: query employee database, save to cache
+            # Priority 3: query employee database, save to cache（批量预取映射）
             if streamer_name and not any(c.get("is_streamer") for c in checkins):
                 try:
-                    member_db = os.environ.get("MEMBER_ADMIN_DB", "/opt/member-admin-prod/backend/members.db")
-                    emp_conn = sqlite3.connect(member_db)
-                    emp_conn.row_factory = sqlite3.Row
-                    emp = emp_conn.execute(
-                        "SELECT nickname, alias, discord FROM live_employees"
-                        " WHERE (LOWER(nickname) = LOWER(?) OR LOWER(alias) = LOWER(?))"
-                        " AND status = '在职'",
-                        (streamer_name, streamer_name),
-                    ).fetchone()
-                    if emp:
-                        discord_nick = emp["discord"] or emp["nickname"]
-                        nick_row = conn.execute(
-                            "SELECT user_id FROM user_nicknames WHERE nickname = ?",
-                            (discord_nick,),
-                        ).fetchone()
-                        if nick_row:
-                            target_uid = nick_row["user_id"]
+                    discord_nick = emp_map.get(streamer_name.lower())
+                    if discord_nick:
+                        target_uid = nick2uid.get(discord_nick)
+                        if target_uid:
                             # Save to cache
                             conn.execute(
                                 "INSERT OR REPLACE INTO streamer_cache (alias, user_id, updated_at) VALUES (?, ?, datetime('now'))",
                                 (streamer_name, target_uid),
                             )
                             conn.commit()
+                            cache_map[streamer_name] = target_uid
                             for c in checkins:
                                 if c["user_id"] == target_uid:
                                     c["is_streamer"] = True
                                     break
-                    emp_conn.close()
                 except Exception:
                     pass
 
@@ -1138,6 +1490,8 @@ def get_checkin_sessions():
                 else:
                     from datetime import datetime as dt_now
                     end = dt_now.now()
+                # 占比分母裁尾：主播最后离场早于结束时刻时，挂语音尾巴不计入总时长
+                end = _session_effective_end(conn, s, end)
                 s["duration_minutes"] = int((end - start).total_seconds() / 60)
             else:
                 s["duration_minutes"] = 0
@@ -2087,7 +2441,7 @@ def _pids_panorama_rows():
         pm = [dict(r) for r in db.execute(
             "SELECT id, player_name, emp_no, discord, pd_id, remark, updated_at FROM player_mapping")]
         le = [dict(r) for r in db.execute(
-            "SELECT emp_no, nickname, cn_name, discord, discord_user_id, discord_id FROM live_employees")]
+            "SELECT emp_no, nickname, cn_name, discord, discord_user_id, discord_id, status FROM live_employees")]
     finally:
         db.close()
     # 陪玩明细最后出现时间（数据依据：MAX(live_date)）；源库连接复用，失败不阻塞全景
@@ -2113,7 +2467,7 @@ def _pids_panorama_rows():
         mapping = by_pd.get(pid)
         emp_no = (mapping or {}).get("emp_no") or ""
         emp_label = ""
-        emp_discord = ""
+        emp_disc = ""
         emp_uid = ""
         if emp_no and emp_no in le_map:
             e = le_map[emp_no]
@@ -2123,14 +2477,26 @@ def _pids_panorama_rows():
             emp_uid = e.get("discord_user_id") or e.get("discord_id") or ""
         # 状态判定：只由数据事实决定（名字后缀≠身份）
         # ok=已映射且员工有效 / no_emp=已映射但员工空 / unmapped=无映射行 / left=已离职历史遗留
+        # 状态判定：LEFT（历史字面量）或员工档案已离职 → 均视为 left（20261117 修复：离职员工映射此前仍显示 ok）
         if mapping:
-            if emp_no == "LEFT":
+            _emp_status = ""
+            if emp_no and emp_no in le_map:
+                _emp_status = le_map[emp_no].get("status") or ""
+            if emp_no == "LEFT" or _emp_status == "离职":
                 status = "left"
-                emp_label = "已离职（历史遗留）"
+                emp_label = "已离职（历史遗留）" if emp_no == "LEFT" else ((emp_label + "（已离职）") if emp_label else "已离职")
             else:
                 status = "ok" if emp_no and emp_label else "no_emp"
         else:
             status = "unmapped"
+            # 源库重复记录：同名已有映射行（如 Nguyễn Việt Đức #73/#74）→ 标记重复，不再提示缺映射（20261121）
+            name_fold = _fold_name(name)
+            dup_from = None
+            for r2 in pm:
+                if r2.get("pd_id") and _fold_name(r2.get("player_name")) == name_fold:
+                    status = "duplicate"
+                    dup_from = r2.get("pd_id")
+                    break
         rows.append({
             "pid": pid,
             "player_name": name,
@@ -2144,7 +2510,8 @@ def _pids_panorama_rows():
             "emp_uid": emp_uid,
             # 展示优先员工表联动值，映射表 discord 仅作兜底（员工空/LEFT 时仍可见旧快照）
             "discord": emp_disc or (mapping or {}).get("discord") or "",
-            "remark": (mapping or {}).get("remark") or "",
+            "remark": (("源库重复记录，已由 PID #%s 映射（残留数据，无需处理）" % dup_from)
+                       if status == "duplicate" else ((mapping or {}).get("remark") or "")),
             "updated_at": (mapping or {}).get("updated_at") or "",
             "last_seen": last_seen_map.get(pid, ""),
         })
@@ -2248,6 +2615,9 @@ def pids_sync_fill():
             pm_rows = [dict(r) for r in db.execute(
                 "SELECT id, player_name, pd_id, emp_no, discord_id FROM player_mapping")]
             by_pd = {r["pd_id"]: r for r in pm_rows if r.get("pd_id")}
+            # 原名集合：live_player 存在同一人多条重复记录（如 Nguyễn Việt Đức #73/#74），
+            # 已挂过映射的同名记录须跳过，否则 INSERT 撞 player_name 唯一索引导致整体同步失败（20261102）
+            names_in_pm = {r["player_name"] for r in pm_rows}
             cand_map = {_fold_name(r["player_name"]): r for r in pm_rows if not r.get("pd_id")}
             for p in players:
                 pid = p["id"]
@@ -2266,10 +2636,14 @@ def pids_sync_fill():
                     logs.append(("update", cand["id"], before, after, f"PID同步补缺 #{pid} ({name})"))
                     updated += 1
                 else:
+                    if name in names_in_pm:  # 同名重复记录已挂过映射 → 跳过（20261102）
+                        skipped += 1
+                        continue
                     cur = db.execute(
                         "INSERT INTO player_mapping (player_name, emp_no, discord, discord_id, remark, created_at, updated_at, pd_id)"
                         " VALUES (?,?,?,?,?,?,?,?)",
                         (name, "", "", "", "自动补缺：未关联员工", now(), now(), pid))
+                    names_in_pm.add(name)  # 同轮循环内防重复 INSERT
                     logs.append(("create", cur.lastrowid, None, dict(
                         db.execute("SELECT * FROM player_mapping WHERE id=?", (cur.lastrowid,)).fetchone()),
                         f"PID同步补缺 #{pid} ({name})"))
@@ -2295,6 +2669,241 @@ def pids_sync_fill():
         except Exception as e:
             print(f"[MA] pids sync audit fail: {e}", flush=True)
     return jsonify({"ok": True, "data": {"created": created, "updated": updated, "skipped": skipped}})
+
+
+# ---------- 排班数据同步与考勤对照（源库 live_schema，20261103） ----------
+
+def _fmt_td(td):
+    """timedelta/'HH:MM:SS'/None → 'HH:MM'"""
+    if td is None:
+        return ""
+    if hasattr(td, "total_seconds"):
+        sec = int(td.total_seconds()) % 86400
+    else:
+        parts = str(td).split(":")
+        sec = int(parts[0]) * 3600 + int(parts[1]) * 60 if len(parts) >= 2 else 0
+    return f"{sec//3600:02d}:{(sec%3600)//60:02d}"
+
+
+def sync_schedule_data():
+    """从 live_schema 同步排班模板（live_session）+ 主播（streamer_user）到本地库。
+    返回 {schedules, streamers}；源库连接失败抛异常（调用方处理）。cron/接口共用。"""
+    conn = _source_staff_conn()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT id, live_title, start_time, end_time, streamer_ids, live_status"
+                    " FROM live_session ORDER BY id")
+        sessions = [dict(r) for r in cur.fetchall()]
+        cur.execute(
+            "SELECT su.id, su.streamer_name, su.tt_name, su.day_off, su.tt_pct,"
+            " su.order_pct, su.game_pct, su.streamer_status, si.nick_name"
+            " FROM streamer_user su LEFT JOIN staff_info si ON si.id = su.staff_id ORDER BY su.id")
+        users = [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+    umap = {u["id"]: u for u in users}
+    now_s = now()
+    db = get_db()
+    try:
+        db.execute("DELETE FROM live_schedules")
+        db.execute("DELETE FROM streamer_users")
+        for s in sessions:
+            ids = []
+            try:
+                ids = json.loads(s.get("streamer_ids") or "[]")
+            except Exception:
+                pass
+            uid = ids[0] if ids else None
+            u = umap.get(uid) or {}
+            db.execute(
+                "INSERT INTO live_schedules (source_id, title, start_time, end_time, streamer_id,"
+                " streamer_name, nick_name, live_status, synced_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                (s["id"], s.get("live_title"), _fmt_td(s.get("start_time")), _fmt_td(s.get("end_time")),
+                 uid, u.get("streamer_name"), u.get("nick_name"), s.get("live_status"), now_s))
+        for u in users:
+            db.execute(
+                "INSERT INTO streamer_users (source_id, streamer_name, tt_name, nick_name, day_off,"
+                " tt_pct, order_pct, game_pct, streamer_status, synced_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (u["id"], u.get("streamer_name"), u.get("tt_name"), u.get("nick_name"), u.get("day_off"),
+                 u.get("tt_pct"), u.get("order_pct"), u.get("game_pct"), u.get("streamer_status"), now_s))
+        db.commit()
+    finally:
+        db.close()
+    return {"schedules": len(sessions), "streamers": len(users)}
+
+
+@app.post("/api/schedule/sync")
+@write_required
+def schedule_sync():
+    try:
+        result = sync_schedule_data()
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": f"同步失败: {e}"}), 500
+    log_change(session["user"], "query", "schedule_sync", 0,
+               f"排班同步 schedules={result['schedules']} streamers={result['streamers']}", ip=client_ip())
+    return jsonify({"ok": True, "data": result})
+
+
+WD_LABELS = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+
+# 主播(streamer_user.id) → 考勤场次名（Discord 语音频道名）
+# 与场次 bot 的 streamer_user_map / EMP_NO_TO_CHANNEL 同源；新主播接入时补一行（20261103）
+STREAMER_ACT_NAME = {
+    1: "Ricon",       # 志青
+    2: "Heni",        # 阿贤
+    3: "MIU",         # 阿美（暂无考勤记录）
+    4: "Sữa Chua",    # 阿园
+    5: "Hồng Miner",  # pink
+    7: "Vanie",
+    10: "Pé Lùn",     # 矮妹
+    11: "Yuuri",      # 芳儿
+    12: "Maku",
+    14: "Mia",        # 明书
+}
+
+
+@app.get("/api/checkin/monthly-stats")
+@login_required
+def checkin_monthly_stats():
+    """按月统计主播直播场次（排除 cancelled），多月并排便于对比。
+    参数 months=YYYY-MM,YYYY-MM（1~6 个月，自动排序去重）。"""
+    raw = (request.args.get("months") or "").strip()
+    months = []
+    for m in raw.split(","):
+        m = m.strip()
+        if re.match(r"^\d{4}-\d{2}$", m) and m not in months:
+            months.append(m)
+    months = sorted(months)[:6]
+    if not months:
+        return jsonify({"ok": False, "error": "请提供月份参数 months=YYYY-MM（可多个，逗号分隔）"}), 400
+    import calendar as _cal
+    start_d = months[0] + "-01"
+    y, m = int(months[-1][:4]), int(months[-1][5:7])
+    end_d = f"{months[-1]}-{_cal.monthrange(y, m)[1]:02d}"
+    ck = sqlite3.connect(CHECKIN_DB_PATH)
+    ck.row_factory = sqlite3.Row
+    try:
+        rows = ck.execute(
+            "SELECT streamer_name, substr(date(start_time),1,7) m, COUNT(*) c"
+            " FROM sessions WHERE date(start_time) >= ? AND date(start_time) <= ?"
+            " AND status != 'cancelled' GROUP BY streamer_name, m",
+            (start_d, end_d)).fetchall()
+    finally:
+        ck.close()
+    by_name = {}
+    for r in rows:
+        name = r["streamer_name"] or "未知"
+        by_name.setdefault(name, {})[r["m"]] = r["c"]
+    result = [{"name": n, "by_month": v, "total": sum(v.values())}
+              for n, v in by_name.items()]
+    result.sort(key=lambda x: -x["total"])
+    return jsonify({"ok": True, "data": {"months": months, "streamers": result}})
+
+
+@app.get("/api/schedule/attendance-compare")
+@login_required
+def schedule_attendance_compare():
+    """排班 × 考勤对照：排班(live_schedules+day_off) vs 场次签到(sessions)。
+    按主播逐日比对：应播未播=缺勤、休息日有场=加班。"""
+    month = (request.args.get("month") or "").strip()
+    if not re.match(r"^\d{4}-\d{2}$", month):
+        return jsonify({"ok": False, "error": "月份格式应为 YYYY-MM"}), 400
+    from datetime import date as _date
+    import calendar as _cal
+    ndays = _cal.monthrange(int(month[:4]), int(month[5:7]))[1]
+
+    db = get_db()
+    db.row_factory = sqlite3.Row
+    try:
+        streamers = [dict(r) for r in db.execute(
+            "SELECT * FROM streamer_users ORDER BY source_id").fetchall()]
+        scheds = [dict(r) for r in db.execute(
+            "SELECT * FROM live_schedules ORDER BY start_time").fetchall()]
+        synced_at = (streamers[0]["synced_at"] if streamers else "")
+    finally:
+        db.close()
+
+    # 班次按主播分组（streamer_id -> [班次]）；考勤名走显式映射 STREAMER_ACT_NAME
+    shifts_by_sid = {}
+    for s in scheds:
+        sid = s["streamer_id"]
+        if sid is None:
+            continue
+        shifts_by_sid.setdefault(sid, []).append(s)
+
+    # 考勤：该月所有非 cancelled 场次，按 (fold(streamer_name), date) 计数
+    ck = sqlite3.connect(CHECKIN_DB_PATH)
+    ck.row_factory = sqlite3.Row
+    try:
+        rows = ck.execute(
+            "SELECT streamer_name, date(start_time) d, COUNT(*) c FROM sessions"
+            " WHERE date(start_time) >= ? AND date(start_time) <= ? AND status != 'cancelled'"
+            " GROUP BY streamer_name, date(start_time)",
+            (month + "-01", month + "-%02d" % ndays)).fetchall()
+    finally:
+        ck.close()
+    act = {}
+    act_names = set()
+    for r in rows:
+        key = _fold_name(r["streamer_name"])
+        act[(key, r["d"])] = r["c"]
+        act_names.add(key)
+
+    result_streamers = []
+    for st in streamers:
+        sid = st["source_id"]
+        shifts = shifts_by_sid.get(sid)
+        if not shifts:
+            continue  # 无排班主播不纳入对照
+        if st.get("streamer_status") not in (0, None):
+            continue  # 源库已停用/离职主播不纳入（如阿美班次残留，20261121）
+        day_off = st.get("day_off")
+        mapped = STREAMER_ACT_NAME.get(sid, "")
+        act_key = _fold_name(mapped) if mapped else ""
+        planned = attended = absent_n = extra_n = 0
+        absents, extras = [], []
+        for dnum in range(1, ndays + 1):
+            ds = f"{month}-{dnum:02d}"
+            wd = _date(int(month[:4]), int(month[5:7]), dnum).isoweekday()  # 1=周一
+            is_rest = (day_off is not None and wd == day_off)
+            n_act = act.get((act_key, ds), 0) if act_key else 0
+            if not is_rest:
+                planned += 1
+                if n_act:
+                    attended += 1
+                else:
+                    absent_n += 1
+                    absents.append({"date": ds, "weekday": WD_LABELS[wd - 1],
+                                    "planned_shifts": len(shifts)})
+            elif n_act:
+                extra_n += 1
+                extras.append({"date": ds, "weekday": WD_LABELS[wd - 1], "sessions": n_act})
+        result_streamers.append({
+            "streamer_id": sid,
+            "nick_name": st.get("nick_name") or st.get("streamer_name") or str(sid),
+            "streamer_name": st.get("streamer_name") or "",
+            "day_off": day_off,
+            "day_off_label": WD_LABELS[day_off - 1] if day_off else "",
+            "planned_days": planned, "attended_days": attended,
+            "absent_days": absent_n, "extra_days": extra_n,
+            "absents": absents, "extras": extras,
+        })
+
+    # 有考勤但无排班映射的主播（如已撤排班的 Maku）
+    planned_act_keys = {_fold_name(v) for v in STREAMER_ACT_NAME.values() if v}
+    unplanned = []
+    for n in act_names:
+        if n in planned_act_keys:
+            continue
+        days = sum(1 for (k, _), c in act.items() if k == n and c)
+        sess = sum(c for (k, _), c in act.items() if k == n)
+        unplanned.append({"streamer_name": n, "days": days, "sessions": sess})
+    return jsonify({"ok": True, "data": {
+        "month": month,
+        "synced_at": synced_at,
+        "streamers": result_streamers,
+        "unplanned": unplanned,
+    }})
 
 
 # ---------- Discord 绑定管理（方案 A 独立模块：全量视图 + 解绑，审计留痕） ----------
@@ -2816,38 +3425,55 @@ def paycode_generate():
                 "VALUES(?,?,?,?,?,'')", (now_ts, session["user"], len(rows), 0, 0))
             batch_id = cur.lastrowid
             results, ok_n, err_n, total_amt = [], 0, 0, 0
+
+            def _fail(emp_no, amount, error, name=""):
+                """失败行入库（status='failed'），批次历史持久可见失败原因。"""
+                nonlocal err_n
+                err_n += 1
+                rec = {"emp_no": emp_no, "ok": False, "error": error}
+                if name:
+                    rec["name"] = name
+                if amount is not None and amount != "":
+                    rec["amount"] = amount
+                results.append(rec)
+                try:
+                    amt_val = int(float(str(amount).replace(",", "").strip() or 0))
+                except (ValueError, TypeError):
+                    amt_val = 0
+                curf = db.execute(
+                    "INSERT INTO pay_records(batch_id, emp_no, amount, status, paid_at, paid_by, remark, payload, updated_at) "
+                    "VALUES(?,?,?,'failed','','',?,'',?)",
+                    (batch_id, emp_no or "", amt_val, error, now_ts))
+                rec["id"] = curf.lastrowid
             for emp_no, amount in rows:
+                amt_raw = amount  # K 盾原始值（报错展示用）
                 emp_no = str(emp_no or "").strip()
                 if not emp_no:
-                    err_n += 1
-                    results.append({"emp_no": emp_no, "ok": False, "error": "员工编号为空"})
+                    _fail(emp_no, "", "员工编号为空")
                     continue
+                # 兼容 Excel 数值单元格丢失前导零：纯数字工号左补零到 5 位（57 → 00057）
+                if emp_no.isdigit() and len(emp_no) < 5:
+                    emp_no = emp_no.zfill(5)
                 try:
-                    amount = int(float(str(amount).replace(",", "").strip() or 0))
+                    # 原始文档金额单位为 K 盾（1 K 盾 = 1,000 VND），导入自动换算
+                    amount = int(float(str(amount).replace(",", "").strip() or 0) * 1000)
                 except (ValueError, TypeError):
-                    err_n += 1
-                    results.append({"emp_no": emp_no, "ok": False, "error": f"金额非法: {amount}"})
+                    _fail(emp_no, amt_raw, f"金额非法: {amt_raw}")
                     continue
                 if amount <= 0:
-                    err_n += 1
-                    results.append({"emp_no": emp_no, "ok": False, "error": f"金额须大于0: {amount}"})
+                    _fail(emp_no, amt_raw, f"金额须大于0(K盾): {amt_raw}")
                     continue
-                emp = db.execute("SELECT emp_no, nickname, cn_name, real_name, account, bank FROM live_employees WHERE trim(emp_no)=?", (emp_no,)).fetchone()
+                emp, account, bank = _pay_resolve_emp(db, emp_no)
                 if not emp:
-                    err_n += 1
-                    results.append({"emp_no": emp_no, "ok": False, "error": "未找到该员工编号", "amount": amount})
+                    _fail(emp_no, amount, "未找到该员工编号")
                     continue
-                account = str(emp["account"] or "").strip()
-                bank = str(emp["bank"] or "").strip()
                 name = _pay_name(emp, emp_no)
                 if not account:
-                    err_n += 1
-                    results.append({"emp_no": emp_no, "name": name, "ok": False, "error": "该员工未填收款账号", "amount": amount})
+                    _fail(emp_no, amount, "该员工未填收款账号", name=name)
                     continue
                 bin_code = vietqr.normalize_bank(bank)
                 if not bin_code:
-                    err_n += 1
-                    results.append({"emp_no": emp_no, "name": name, "ok": False, "error": f"未识别收款银行: {bank}", "amount": amount})
+                    _fail(emp_no, amount, f"未识别收款银行: {bank}", name=name)
                     continue
                 # 超单笔限额拆成多片，每片一张收款码
                 parts = _split_pay_amount(amount)
@@ -2925,11 +3551,14 @@ def paycode_batch_detail(batch_id):
                           "WHERE batch_id=? ORDER BY id ASC", (batch_id,)).fetchall()
         items = []
         for r in rows:
-            emp = db.execute("SELECT nickname, cn_name, real_name, bank FROM live_employees WHERE trim(emp_no)=?", (r["emp_no"],)).fetchone()
+            emp, _acct, _bank = _pay_resolve_emp(db, r["emp_no"])
             items.append(dict(r))
             items[-1]["name"] = _pay_name(emp, r["emp_no"])
             items[-1]["bank"] = emp["bank"] if emp else ""
             items[-1]["has_emp"] = bool(emp)
+            if r["status"] == "failed":
+                items[-1]["error"] = r["remark"] or "失败"
+                items[-1]["ok"] = False
             if r["split_total"] and r["split_total"] > 1:
                 items[-1]["split"] = {"idx": r["split_idx"] or 0, "total": r["split_total"]}
         return jsonify({"ok": True, "data": {"batch": dict(batch), "items": items}})
@@ -2954,6 +3583,31 @@ def paycode_batch_remark(batch_id):
         db.close()
 
 
+@app.delete("/api/paycode/batches/<int:batch_id>")
+@write_required
+def paycode_batch_delete(batch_id):
+    """删除批次：含已发（paid）记录的批次不允许删除（留痕），其余连记录一并删除。"""
+    db = get_db()
+    try:
+        batch = db.execute("SELECT * FROM pay_batches WHERE id=?", (batch_id,)).fetchone()
+        if not batch:
+            return jsonify({"ok": False, "error": "批次不存在"}), 404
+        paid = db.execute("SELECT COUNT(*) c FROM pay_records WHERE batch_id=? AND status='paid'",
+                          (batch_id,)).fetchone()["c"]
+        if paid > 0:
+            return jsonify({"ok": False, "error": f"该批次含 {paid} 笔已发记录，不可删除（发放留痕需保留）"}), 400
+        n_rec = db.execute("SELECT COUNT(*) c FROM pay_records WHERE batch_id=?", (batch_id,)).fetchone()["c"]
+        db.execute("DELETE FROM pay_records WHERE batch_id=?", (batch_id,))
+        db.execute("DELETE FROM pay_batches WHERE id=?", (batch_id,))
+        db.commit()
+    finally:
+        db.close()
+    log_change(session["user"], "delete", "pay_batch", batch_id,
+               f"批次#{batch_id}（{batch['created_at']}，{batch['ok_rows']}行，"
+               f"{batch['total_amount']} VND，含{n_rec}笔未发记录）", ip=client_ip())
+    return jsonify({"ok": True, "data": {"batch_id": batch_id, "removed_records": n_rec}})
+
+
 @app.post("/api/paycode/records")
 @write_required
 def paycode_records_update():
@@ -2972,6 +3626,11 @@ def paycode_records_update():
     paid_by = session["user"] if status == "paid" else ""
     db = get_db()
     try:
+        row = db.execute("SELECT payload, status FROM pay_records WHERE id=?", (rec_id,)).fetchone()
+        if not row:
+            return jsonify({"ok": False, "error": "记录不存在"}), 404
+        if status == "paid" and (not row["payload"] or row["status"] == "failed"):
+            return jsonify({"ok": False, "error": "失败行不能标记已发"}), 400
         cur = db.execute("UPDATE pay_records SET status=?, paid_at=?, paid_by=?, updated_at=? WHERE id=?",
                          (status, paid_at, paid_by, now_ts, rec_id))
         db.commit()
@@ -2980,6 +3639,33 @@ def paycode_records_update():
         return jsonify({"ok": True, "data": {"id": rec_id, "status": status, "paid_at": paid_at, "paid_by": paid_by}})
     finally:
         db.close()
+
+
+def _pay_resolve_emp(db, emp_no):
+    """三级匹配员工与收款信息：直播档案 → 游戏侧档案 → 收款账户表。
+    返回 (emp, account, bank)；emp 为 None 表示两表都无此工号。"""
+    emp = db.execute("SELECT emp_no, nickname, cn_name, real_name, account, bank FROM live_employees WHERE trim(emp_no)=?", (emp_no,)).fetchone()
+    account = str(emp["account"] or "").strip() if emp else ""
+    bank = str(emp["bank"] or "").strip() if emp else ""
+    if not emp or not account:
+        g = db.execute("SELECT id, emp_no, nickname, cn_name, real_name, account, bank FROM employees WHERE trim(emp_no)=?", (emp_no,)).fetchone()
+        if g:
+            if not emp:
+                emp = g
+            if not account:
+                ga = str(g["account"] or "").strip()
+                gb = str(g["bank"] or "").strip()
+                if ga:
+                    account, bank = ga, gb
+                else:
+                    pa = db.execute("SELECT bank_name, account_no FROM payment_accounts WHERE employee_id=? AND COALESCE(account_no,'')!='' ORDER BY id LIMIT 1", (g["id"],)).fetchone()
+                    if pa:
+                        account = str(pa["account_no"] or "").strip()
+                        bank = str(pa["bank_name"] or "").strip()
+                        emp = dict(emp)
+                        emp["account"] = account
+                        emp["bank"] = bank
+    return emp, account, bank
 
 
 def _paycode_read_rows():
@@ -3034,7 +3720,7 @@ SELF_FORM_FIELDS = [
     # 家庭信息
     "address", "emergency_contact", "emergency_relation", "emergency_phone",
 ]
-SELF_FORM_REQUIRED = ["real_name", "gender", "birth_date", "phone_zalo", "id_card", "bank", "account"]
+SELF_FORM_REQUIRED = ["real_name", "gender", "birth_date", "phone_zalo", "id_card", "bank", "account", "account_holder"]
 # 必填字段中越名称（员工侧错误提示用）
 SELF_FORM_REQUIRED_LABELS = {
     "real_name": ("Họ và tên", "姓名"),
@@ -3472,6 +4158,288 @@ def employee_panorama():
     items.sort(key=lambda x: (order.get(x["align"], 9), x["emp_no"] or "zzzz"))
     return jsonify({"ok": True, "data": {"items": items, "total": len(items)}})
 
+
+
+# ==================== 军团长账号封禁/解封（20261208）====================
+# 流程：查询(GM 实时状态，只读) → 发起申请(pending，不直接执行) → 飞书通知 + 后台待确认
+#       → 人工确认 → 调 GM UpdateDinouserStatusByUid 执行（永久封禁 banAction=1 / 解封 banAction=0）
+BAN_STATUS_LABELS = {0: "正常", 1: "永久封禁", 2: "全局限时封禁", 3: "单服限时封禁"}
+# GM 状态(0正常/1永久/2全局限时/3单服限时) → 本地 game_accounts.status 建议值
+GM_STATUS_TO_LOCAL = {0: "正常", 1: "封禁", 2: "封禁", 3: "封禁"}
+
+
+def _ban_next_req_no(conn):
+    from datetime import datetime as _dt
+    prefix = "FB-" + _dt.now().strftime("%Y%m%d")
+    row = conn.execute(
+        "SELECT req_no FROM game_ban_requests WHERE req_no LIKE ? ORDER BY req_no DESC LIMIT 1",
+        (prefix + "-%",)).fetchone()
+    n = (int(row["req_no"].rsplit("-", 1)[1]) + 1) if row else 1
+    return "%s-%03d" % (prefix, n)
+
+
+GM_SERVER_ID_MAP = {"Q服": "750748016054341", "K服": "768538488131653"}
+DEFAULT_GM_SERVER_ID = "750748016054341"
+
+
+def _resolve_server_id(g_server_text):
+    """guilds.server（Q服/K服 文本）→ GM 数字 serverId；空/未知默认 Q 服（GM 主服）"""
+    key = (g_server_text or "").strip()
+    return GM_SERVER_ID_MAP.get(key, DEFAULT_GM_SERVER_ID)
+
+
+@app.get("/api/gameban/accounts")
+@admin_required
+def gameban_accounts():
+    """军团长账号列表（game_accounts JOIN guilds），支持军团/关键字/状态筛选"""
+    guild_id = (request.args.get("guild_id") or "").strip()
+    keyword = (request.args.get("keyword") or "").strip()
+    status = (request.args.get("status") or "").strip()
+    page = max(int(request.args.get("page", 1) or 1), 1)
+    page_size = min(max(int(request.args.get("page_size", 50) or 50), 1), 200)
+    where, args = [], []
+    if guild_id:
+        where.append("a.guild_id = ?")
+        args.append(guild_id)
+    if status:
+        where.append("a.status = ?")
+        args.append(status)
+    if keyword:
+        like = "%" + keyword + "%"
+        where.append("(a.game_uid LIKE ? OR a.nickname LIKE ? OR g.name LIKE ?)")
+        args += [like, like, like]
+    w = ("WHERE " + " AND ".join(where)) if where else ""
+    conn = get_db()
+    total = conn.execute(
+        "SELECT COUNT(*) c FROM game_accounts a LEFT JOIN guilds g ON a.guild_id=g.id " + w,
+        args).fetchone()["c"]
+    rows = conn.execute(
+        "SELECT a.id, a.game_uid, a.nickname, a.guild_id, a.status, a.employee_id, a.remark, "
+        "g.name guild_name, g.game_guild_id, g.server server_id "
+        "FROM game_accounts a LEFT JOIN guilds g ON a.guild_id=g.id " + w +
+        " ORDER BY a.id DESC LIMIT ? OFFSET ?",
+        args + [page_size, (page - 1) * page_size]).fetchall()
+    conn.close()
+    return jsonify({"ok": True, "data": {
+        "total": total, "items": [dict(r) for r in rows],
+        "page": page, "page_size": page_size}})
+
+
+@app.post("/api/gameban/check-state")
+@admin_required
+def gameban_check_state():
+    """调 GM 查询账号真实封禁状态（只读，不写库）"""
+    data = request.get_json(force=True, silent=True) or {}
+    account_id = data.get("account_id")
+    if not account_id:
+        return jsonify({"ok": False, "error": "缺少 account_id"}), 400
+    conn = get_db()
+    acc = conn.execute(
+        "SELECT a.*, g.name guild_name, g.server server_id FROM game_accounts a "
+        "LEFT JOIN guilds g ON a.guild_id=g.id WHERE a.id=?", (account_id,)).fetchone()
+    conn.close()
+    if not acc:
+        return jsonify({"ok": False, "error": "账号不存在"}), 404
+    try:
+        status, found = gm_client.query_status(acc["game_uid"])
+    except gm_client.GmError as e:
+        return jsonify({"ok": False, "error": str(e)}), 502
+    local = acc["status"] or ""
+    gm_label = BAN_STATUS_LABELS.get(status, "未知(%s)" % status) if status is not None else "未查到"
+    suggests = GM_STATUS_TO_LOCAL.get(status) if status is not None else None
+    audit.log_change(session["user"], "query", "game_ban_request", account_id,
+                     entity_label="check-state uid=%s" % acc["game_uid"],
+                     before=None, after={"gm_status": status, "found": found,
+                                         "local_status": local}, ip=client_ip())
+    return jsonify({"ok": True, "data": {
+        "account": dict(acc), "gm_status": status, "gm_status_label": gm_label,
+        "gm_status_text": "账号存在" if found else "GM 未查到该 UID",
+        "found": found, "local_status": local,
+        "differs": bool(suggests) and suggests != local,
+        "suggest_local": suggests}})
+
+
+@app.post("/api/gameban/request")
+@write_required
+def gameban_request():
+    """发起封禁/解封申请（写入 pending，不直接执行；飞书通知）"""
+    data = request.get_json(force=True, silent=True) or {}
+    account_id = data.get("account_id")
+    action = data.get("action")
+    reason = (data.get("reason") or "").strip()
+    if action not in ("ban", "unban"):
+        return jsonify({"ok": False, "error": "action 必须为 ban 或 unban"}), 400
+    if not reason:
+        return jsonify({"ok": False, "error": "请填写原因"}), 400
+    conn = get_db()
+    acc = conn.execute(
+        "SELECT a.*, g.name guild_name, g.server server_id FROM game_accounts a "
+        "LEFT JOIN guilds g ON a.guild_id=g.id WHERE a.id=?", (account_id,)).fetchone()
+    if not acc:
+        conn.close()
+        return jsonify({"ok": False, "error": "账号不存在"}), 404
+    try:
+        status, found = gm_client.query_status(acc["game_uid"])
+    except gm_client.GmError as e:
+        conn.close()
+        return jsonify({"ok": False, "error": "GM 查询失败：%s（请确认 .env 已配置 GM 凭据）" % e}), 502
+    if action == "ban" and status in (1, 2, 3):
+        conn.close()
+        return jsonify({"ok": False, "error": "该账号当前已是「%s」，无需重复封禁" %
+                        BAN_STATUS_LABELS.get(status, status)}), 400
+    if action == "unban" and status == 0:
+        conn.close()
+        return jsonify({"ok": False, "error": "该账号当前状态正常，无需解封"}), 400
+    req_no = _ban_next_req_no(conn)
+    now = models.now()
+    server_id = _resolve_server_id(acc["server_id"])
+    conn.execute(
+        "INSERT INTO game_ban_requests (req_no, action, account_id, game_uid, server_id,"
+        " nickname_snapshot, guild_name_snapshot, gm_status_before, reason, status,"
+        " requested_by, requested_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (req_no, action, account_id, acc["game_uid"], server_id,
+         acc["nickname"] or "", acc["guild_name"] or "", status, reason,
+         "pending", session["user"], now, now))
+    conn.commit()
+    audit.log_change(session["user"], "create", "game_ban_request", req_no,
+                     entity_label=req_no,
+                     before=None,
+                     after={"account_id": account_id, "action": action,
+                            "reason": reason, "gm_status_before": status},
+                     ip=client_ip())
+    conn.close()
+    op_label = "封禁（永久）" if action == "ban" else "解封"
+    text = ("【账号封禁/解封】%s\n单号：%s\nUID：%s（%s）\n军团：%s\n操作：%s\n原因：%s\n"
+            "申请人：%s\n请在后台确认：http://139.196.23.48/ma/ 游戏管理→账号封禁") % (
+        op_label, req_no, acc["game_uid"], acc["nickname"] or "",
+        acc["guild_name"] or "", op_label, reason, session["user"])
+    ok, err = notifier.push_text(text)
+    return jsonify({"ok": True, "data": {"req_no": req_no,
+                                         "push_ok": ok, "push_err": err if not ok else ""}})
+
+
+@app.get("/api/gameban/requests")
+@admin_required
+def gameban_requests_list():
+    """申请记录列表（status/action 筛选；默认全部，按时间倒序）"""
+    status = (request.args.get("status") or "").strip()
+    action = (request.args.get("action") or "").strip()
+    page = max(int(request.args.get("page", 1) or 1), 1)
+    page_size = min(max(int(request.args.get("page_size", 50) or 50), 1), 200)
+    where, args = [], []
+    if status and status != "all":
+        where.append("r.status = ?")
+        args.append(status)
+    if action and action != "all":
+        where.append("r.action = ?")
+        args.append(action)
+    w = ("WHERE " + " AND ".join(where)) if where else ""
+    conn = get_db()
+    total = conn.execute(
+        "SELECT COUNT(*) c FROM game_ban_requests r " + w, args).fetchone()["c"]
+    rows = conn.execute(
+        "SELECT r.*, a.nickname nickname FROM game_ban_requests r "
+        "LEFT JOIN game_accounts a ON r.account_id=a.id " + w +
+        " ORDER BY r.id DESC LIMIT ? OFFSET ?",
+        args + [page_size, (page - 1) * page_size]).fetchall()
+    conn.close()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["gm_status_label"] = BAN_STATUS_LABELS.get(d.get("gm_status_before"),
+                                                     "未知(%s)" % d.get("gm_status_before")) \
+            if d.get("gm_status_before") is not None else ""
+        d["action_label"] = "封禁（永久）" if d.get("action") == "ban" else "解封"
+        out.append(d)
+    return jsonify({"ok": True, "data": {"total": total, "items": out,
+                                         "page": page, "page_size": page_size}})
+
+
+@app.post("/api/gameban/requests/<int:req_id>/confirm")
+@write_required
+def gameban_confirm(req_id):
+    """人工确认后执行：重查 GM 最新状态 → 调 GM 封禁/解封 → 写结果 + 审计"""
+    conn = get_db()
+    row = conn.execute("SELECT * FROM game_ban_requests WHERE id=?", (req_id,)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"ok": False, "error": "记录不存在"}), 404
+    if row["status"] != "pending":
+        conn.close()
+        return jsonify({"ok": False, "error": "该记录已处理（当前 %s）" % row["status"]}), 400
+    try:
+        status, found = gm_client.query_status(row["game_uid"])
+    except gm_client.GmError as e:
+        conn.close()
+        return jsonify({"ok": False, "error": "确认前重查 GM 失败：%s" % e}), 502
+    action = row["action"]
+    if action == "ban" and status in (1, 2, 3):
+        conn.execute("UPDATE game_ban_requests SET status='failed', verify_note=?,"
+                     " confirmed_by=?, confirmed_at=? WHERE id=?",
+                     ("确认时已是「%s」，取消执行" % BAN_STATUS_LABELS.get(status, status),
+                      session["user"], models.now(), req_id))
+        conn.commit()
+        conn.close()
+        return jsonify({"ok": False, "error": "账号已是封禁状态，已拒绝执行"}), 400
+    if action == "unban" and status == 0:
+        conn.execute("UPDATE game_ban_requests SET status='failed', verify_note=?,"
+                     " confirmed_by=?, confirmed_at=? WHERE id=?",
+                     ("确认时状态已正常，取消执行", session["user"], models.now(), req_id))
+        conn.commit()
+        conn.close()
+        return jsonify({"ok": False, "error": "账号已正常，已拒绝执行"}), 400
+    try:
+        result = gm_client.update_status(
+            row["game_uid"], 1 if action == "ban" else 0,
+            server_id=row["server_id"] or DEFAULT_GM_SERVER_ID)
+    except gm_client.GmError as e:
+        conn.execute("UPDATE game_ban_requests SET status='failed', gm_result=?,"
+                     " confirmed_by=?, confirmed_at=?, verify_note=? WHERE id=?",
+                     ("GM 执行失败: %s" % e, session["user"], models.now(),
+                      "可重试或人工处理", req_id))
+        conn.commit()
+        conn.close()
+        return jsonify({"ok": False, "error": "GM 执行失败：%s" % e}), 502
+    gm_result_str = json.dumps(result, ensure_ascii=False)[:2000]
+    conn.execute("UPDATE game_ban_requests SET status='executed', gm_result=?,"
+                 " confirmed_by=?, confirmed_at=?, verify_note='GM 已受理' WHERE id=?",
+                 (gm_result_str, session["user"], models.now(), req_id))
+    conn.commit()
+    audit.log_change(session["user"], "update", "game_ban_request", row["req_no"],
+                     entity_label=row["req_no"],
+                     before={"status": "pending"},
+                     after={"status": "executed", "gm_status_before": status,
+                            "gm_result": gm_result_str}, ip=client_ip())
+    conn.close()
+    return jsonify({"ok": True, "data": {"req_no": row["req_no"],
+                                         "gm_status": status,
+                                         "gm_result": gm_result_str}})
+
+
+@app.post("/api/gameban/requests/<int:req_id>/reject")
+@write_required
+def gameban_reject(req_id):
+    """拒绝执行（留痕）"""
+    data = request.get_json(force=True, silent=True) or {}
+    remark = (data.get("remark") or "").strip()[:200]
+    conn = get_db()
+    row = conn.execute("SELECT * FROM game_ban_requests WHERE id=?", (req_id,)).fetchone()
+    if not row:
+        conn.close()
+        return jsonify({"ok": False, "error": "记录不存在"}), 404
+    if row["status"] != "pending":
+        conn.close()
+        return jsonify({"ok": False, "error": "该记录已处理"}), 400
+    conn.execute("UPDATE game_ban_requests SET status='rejected', verify_note=?,"
+                 " confirmed_by=?, confirmed_at=? WHERE id=?",
+                 (remark or "拒绝执行", session["user"], models.now(), req_id))
+    conn.commit()
+    audit.log_change(session["user"], "update", "game_ban_request", row["req_no"],
+                     entity_label=row["req_no"],
+                     before={"status": "pending"},
+                     after={"status": "rejected", "remark": remark}, ip=client_ip())
+    conn.close()
+    return jsonify({"ok": True})
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
-

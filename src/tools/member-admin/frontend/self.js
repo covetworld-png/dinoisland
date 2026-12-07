@@ -164,6 +164,7 @@
     ['id_card', 'f_id_card', 'Số CCCD / CMND', '身份证号'],
     ['bank', 'f_bank', 'Ngân hàng', '开户银行'],
     ['account', 'f_account', 'Số tài khoản', '银行账号'],
+    ['account_holder', 'f_account_holder', 'Ngườ thụ hưởng', '收款人户名'],
   ];
 
   async function submit() {

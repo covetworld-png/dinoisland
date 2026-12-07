@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS employees (
     gm_allowance REAL DEFAULT 0,       -- GM津贴
     commission_rate TEXT DEFAULT '',   -- 分成比例
     entry_date TEXT DEFAULT '',        -- 入职日期 YYYY-MM-DD
-    leave_date TEXT DEFAULT '',        -- 离职日期 YYYY-MM-DD（月中离职折算底薪用）
+    leave_date TEXT DEFAULT '',        -- 离职日期
+    day_off INTEGER DEFAULT NULL,      -- 休息日：1=周一 … 7=周日，NULL=未设置（月度工资表用）
+    salary_included INTEGER DEFAULT 0, -- 月度工资表计薪标记：1=强制计入（兼职陪玩例外，如主播转兼职陪玩） YYYY-MM-DD（月中离职折算底薪用）
     regular_date TEXT DEFAULT '',      -- 转正日期 YYYY-MM-DD（月中转正分段计薪：此前按试用期底薪、此后按正式底薪；空=不按转正日分段）
     -- 人事信息（2026-09-24 新增：与 live_employees 同名同义，使游戏域员工人事资料在本表内自足，
     -- 无需再往 live_employees 写空壳记录；字段名与 live_employees 对齐以便员工全景按编号聚合）
@@ -245,6 +247,34 @@ CREATE TABLE IF NOT EXISTS self_form_tokens (
 );
 CREATE INDEX IF NOT EXISTS idx_self_tokens_emp ON self_form_tokens(emp_no);
 
+-- 排班模板（源库 live_schema.live_session 同步副本，20261103）
+CREATE TABLE IF NOT EXISTS live_schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER,             -- live_session.id
+    title TEXT,                    -- live_title，如 RICON CA 2
+    start_time TEXT,               -- 'HH:MM'
+    end_time TEXT,
+    streamer_id INTEGER,           -- streamer_user.id（主归属，streamer_ids 首个）
+    streamer_name TEXT,            -- 冗余：越南真名
+    nick_name TEXT,                -- 中文花名（staff_info.nick_name）
+    live_status INTEGER,
+    synced_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_lsched_streamer ON live_schedules(streamer_id);
+
+-- 主播主数据（源库 streamer_user + staff_info 关联同步副本，20261103）
+CREATE TABLE IF NOT EXISTS streamer_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER,             -- streamer_user.id
+    streamer_name TEXT,            -- 越南真名
+    tt_name TEXT,
+    nick_name TEXT,                -- 中文花名
+    day_off INTEGER,               -- 休息日：1=周一 … 7=周日
+    tt_pct INTEGER, order_pct INTEGER, game_pct INTEGER,
+    streamer_status INTEGER,
+    synced_at TEXT
+);
+
 -- 员工自助表单：提交队列（审核通过后写入 live_employees，未提交字段不动）
 CREATE TABLE IF NOT EXISTS self_form_submissions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -260,6 +290,56 @@ CREATE TABLE IF NOT EXISTS self_form_submissions (
 );
 CREATE INDEX IF NOT EXISTS idx_self_sub_emp ON self_form_submissions(emp_no);
 CREATE INDEX IF NOT EXISTS idx_self_sub_status ON self_form_submissions(status);
+
+-- 月度工资表：请假天数手工维护（每人每月一条，20261207）
+CREATE TABLE IF NOT EXISTS salary_month_adjustments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    emp_no TEXT NOT NULL,
+    month TEXT NOT NULL,              -- YYYY-MM
+    leave_days REAL DEFAULT 0,        -- 请假天数（支持 0.5）
+    override_days REAL DEFAULT NULL,  -- 核定出勤天数（非空时优先于自动计算，不算请假）
+    note TEXT DEFAULT '',
+    updated_by TEXT DEFAULT '',
+    updated_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sal_adj_emp_month ON salary_month_adjustments(emp_no, month);
+
+-- 月度工资表：快照（同月可多版本，20261207）
+CREATE TABLE IF NOT EXISTS salary_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    month TEXT NOT NULL,              -- YYYY-MM
+    mode TEXT DEFAULT 'simple',       -- simple=天数-5 / precise=按休息日精算
+    items_json TEXT DEFAULT '[]',     -- 全员明细（含公式串）
+    summary_json TEXT DEFAULT '{}',   -- 人数/合计/参数
+    remark TEXT DEFAULT '',
+    created_by TEXT DEFAULT '',
+    created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sal_snap_month ON salary_snapshots(month);
+
+-- 军团长账号封禁/解封申请（20261208）：查询结果不直接执行，先待确认再调 GM
+CREATE TABLE IF NOT EXISTS game_ban_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    req_no TEXT UNIQUE,               -- FB-YYYYMMDD-NNN
+    action TEXT NOT NULL,             -- ban=永久封禁 / unban=解封
+    account_id INTEGER,               -- game_accounts.id（已维护账号）
+    game_uid TEXT NOT NULL,
+    server_id INTEGER DEFAULT 0,      -- 0=全局，否则取军团服务器
+    nickname_snapshot TEXT DEFAULT '',
+    guild_name_snapshot TEXT DEFAULT '',
+    gm_status_before INTEGER,         -- 发起时 GM 实时状态（0正常/1永久/2全局限时/3单服限时）
+    reason TEXT DEFAULT '',
+    status TEXT DEFAULT 'pending',    -- pending/confirmed/rejected/executed/failed
+    requested_by TEXT DEFAULT '',
+    requested_at TEXT DEFAULT '',
+    confirmed_by TEXT DEFAULT '',
+    confirmed_at TEXT DEFAULT '',
+    gm_result TEXT DEFAULT '',        -- GM 返回原文（截断）
+    verify_note TEXT DEFAULT '',
+    created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ban_req_status ON game_ban_requests(status);
+CREATE INDEX IF NOT EXISTS idx_ban_req_uid ON game_ban_requests(game_uid);
 """
 
 # 各表允许写入的字段（API 入参白名单）
@@ -287,13 +367,19 @@ TABLE_FIELDS = {
                        "attendance_allowance",
                        "salary_mode", "commission_rate", "commission_tiers", "biz_commission_rate",
                        "director_level", "youtube_commission_rate",
-                       "entry_date", "leave_date", "sys_id", "sys_role",
+                       "entry_date", "leave_date", "day_off", "salary_included", "sys_id", "sys_role",
                        "account_holder", "bank", "account", "payee_phone",
                        "phone_zalo", "discord", "discord_user_id",
                        "tiktok_live", "tiktok_clip", "tiktok_personal",
                        "birth_date", "email", "address", "id_card",
                        "emergency_contact", "emergency_relation", "emergency_phone", "remark"],
     "player_mapping": ["player_name", "emp_no", "discord", "discord_id", "remark"],
+    "game_ban_requests": ["action", "account_id", "game_uid", "server_id",
+                           "nickname_snapshot", "guild_name_snapshot",
+                           "gm_status_before", "reason", "status",
+                           "requested_by", "requested_at",
+                           "confirmed_by", "confirmed_at",
+                           "gm_result", "verify_note"],
 }
 
 ENTITY_LABEL_FIELD = {
@@ -305,6 +391,7 @@ ENTITY_LABEL_FIELD = {
     "commission_snapshots": "month",
     "live_employees": "nickname",
     "player_mapping": "player_name",
+    "game_ban_requests": "req_no",
 }
 
 
@@ -332,6 +419,16 @@ def init_db():
         conn.execute("ALTER TABLE live_employees ADD COLUMN attendance_allowance REAL DEFAULT 0")
     if "discord_id" not in le_cols:  # 绑定模块（/api/binding/*）读取该列，缺列会导致新库 500
         conn.execute("ALTER TABLE live_employees ADD COLUMN discord_id TEXT DEFAULT ''")
+    # 迁移：live_employees 增加 day_off（休息日，1=周一…7=周日，月度工资表口径）
+    if "day_off" not in le_cols:
+        conn.execute("ALTER TABLE live_employees ADD COLUMN day_off INTEGER DEFAULT NULL")
+    # 迁移：live_employees 增加 salary_included（月度工资表计薪标记，1=强制计入）
+    if "salary_included" not in le_cols:
+        conn.execute("ALTER TABLE live_employees ADD COLUMN salary_included INTEGER DEFAULT 0")
+    # 迁移：月度工资表请假表增加 override_days（核定出勤天数，非空时优先于自动计算）
+    sa_cols = [r["name"] for r in conn.execute("PRAGMA table_info(salary_month_adjustments)")]
+    if sa_cols and "override_days" not in sa_cols:
+        conn.execute("ALTER TABLE salary_month_adjustments ADD COLUMN override_days REAL DEFAULT NULL")
     # 迁移：employees 增加人事信息列（游戏域员工自助表单/全景聚合用，存量库补列）
     emp_cols = [r["name"] for r in conn.execute("PRAGMA table_info(employees)")]
     for _col in ("gender", "birth_date", "phone_zalo", "id_card", "email", "address",

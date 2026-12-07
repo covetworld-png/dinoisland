@@ -38,6 +38,10 @@ META = {
     "live_positions": ["主播", "陪玩", "HR", "剪辑", "直播间管理员"],
     "live_emp_types": ["全职", "兼职"],
     "live_statuses": ["在职", "离职"],
+    # 银行标准名下拉（对齐 vietqr 可识别范围；统一写法，防手工复制错误）
+    "banks": ["Vietcombank", "MB Bank", "BIDV", "ACB", "Vietinbank", "VIB", "Sacombank",
+              "Techcombank", "VPBank", "TPBank", "Shinhan Bank", "OCB", "SCB", "Nam A Bank",
+              "LPBank", "MSB", "HDBank", "Agribank", "VietABank", "VietCapital Bank", "SeABank", "其他"],
     # 薪资结构：MA 存储与源 staff_info.salary_mode 一致的数字编码（2026-09-12 用户裁定）
     # 1=纯底薪 2=纯分成-固定 3=底薪+分成 4=底薪+阶梯分成 5=计件；无「纯分成-阶梯」（源头无对应）
     "salary_modes": [{"value": "1", "label": "纯底薪"}, {"value": "2", "label": "纯分成-固定"},

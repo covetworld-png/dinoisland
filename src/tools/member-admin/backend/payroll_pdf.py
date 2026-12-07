@@ -138,7 +138,7 @@ class PayrollPDF(FPDF):
         emp_id = emp_summary.get("employee_id")
         fields = [
             ("Tên nhân viên / 员工姓名", _employee_real_name(emp_id)),
-            ("Tháng thanh toán / 结算月份", month_label),
+            ("Tháng thanh toán / 结算月份", month_cn),
             ("Ngày lập / 制表日期", _today()),
             ("Quân Đoàn / 所属军团", _guild_labels(emp_items)),
             ("Ngày hoạt động / 活跃天数", str(emp_summary.get("active_days", 0))),
@@ -232,6 +232,11 @@ class PayrollPDF(FPDF):
             remarks = [str(d.get("remark") or "").strip() for d in breakdown if d.get("remark")]
             deduction_remark = "；".join(remarks)
             rows.append(("Khấu trừ / 扣除", deduction_remark, -abs(float(emp_summary["deduction"]))))
+        if emp_summary.get("addition"):
+            breakdown = emp_summary.get("addition_breakdown") or []
+            remarks = [str(d.get("remark") or "").strip() for d in breakdown if d.get("remark")]
+            addition_remark = "；".join(remarks)
+            rows.append(("Thưởng bổ sung / 加项", addition_remark, abs(float(emp_summary["addition"]))))
         total = emp_summary.get("total", 0) or 0
         for label, formula, amount in rows:
             self.cell(max_w * 0.38, 4.8, label, border=1)

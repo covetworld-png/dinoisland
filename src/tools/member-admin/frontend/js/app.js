@@ -98,7 +98,9 @@ async function api(path, options) {
   let data;
   try { data = await res.json(); } catch (e) { throw new Error('响应格式错误（HTTP ' + res.status + '）'); }
   if (!res.ok || data.ok === false) {
-    throw new Error(data.error || ('请求失败（HTTP ' + res.status + '）'));
+    const err = new Error(data.error || ('请求失败（HTTP ' + res.status + '）'));
+    err.data = data;  // 保留完整响应（如 need_confirm 结算防漏确认）
+    throw err;
   }
   return data.data;
 }
@@ -287,6 +289,7 @@ const VI_MAP = {
   '排班表': 'Lịch phân ca',
   '工资代发收款码': 'Mã QR trả lương',
   '员工全景': 'Toàn cảnh nhân sự',
+  '月度工资表': 'Bảng lương tháng',
   '员工中心': 'Trung tâm nhân sự',
   '← 返回入口': '← Quay lại',
   '当前用户：': 'Người dùng: ',
@@ -322,7 +325,7 @@ const ROLE_HINTS = {
 };
 // 角色可见模块白名单：viewer=全部（仅隐藏用户管理/操作日志），hr/operator 限定范围，admin/super 返回 null（全部可见）
 const OPERATOR_MODULES = ['pids', 'binding', 'checkin', 'schedule'];
-const HR_MODULES = ['live_employees', 'pids', 'checkin', 'inbox', 'binding', 'self_forms', 'pano'];
+const HR_MODULES = ['live_employees', 'pids', 'checkin', 'inbox', 'binding', 'self_forms', 'pano', 'salary'];
 function roleModules(role) {
   if (role === 'operator') return OPERATOR_MODULES;
   if (role === 'hr') return HR_MODULES;
@@ -594,7 +597,7 @@ const MODULES = {
       { key: 'emergency_relation', label: '联系人关系', type: 'select', options: ['父母', '配偶', '兄弟', '其他'] },
       { key: 'emergency_phone', label: '紧急联系电话', type: 'text' },
       { key: 'account_holder', label: '账户人', type: 'text' },
-      { key: 'bank', label: '银行', type: 'text' },
+      { key: 'bank', label: '银行', type: 'select', metaKey: 'banks' },
       { key: 'account', label: '银行账号', type: 'text' },
       { key: 'payee_phone', label: '收款人手机号', type: 'text' },
       { key: 'remark', label: '备注', type: 'textarea', full: true },
@@ -710,6 +713,7 @@ const MODULES = {
       { key: 'discord', label: 'Discord', opt: true },
       { key: 'salary_mode', label: '薪资结构', opt: true, render: v => esc(salaryLabel(v)) },
       { key: 'entry_date', label: '入职日期', opt: true },
+      { key: 'day_off', label: '休息日', opt: true, render: v => scheduleDayOffLabel(v) },
       { key: 'updated_at', label: '修改时间', opt: true },
     ],
     filters: [
@@ -723,12 +727,12 @@ const MODULES = {
     fields: [
       { key: 'emp_no', label: '员工编号（5位数字）', type: 'text', required: true },
       { key: 'nickname', label: '昵称（中国团队称呼）', type: 'text' },
-      { key: 'alias', label: '别名（越南自取）', type: 'text' },
+      { key: 'alias', label: '别名（越南自取）', type: 'text', hint: '主播岗位：必须填 Discord 语音频道名，与频道完全一致（频道叫 Mia 就填 Mia）——场次 bot 凭此匹配主播自动建场；改频道名须同步改此处并重启 bot' },
       { key: 'real_name', label: '真实姓名', type: 'text' },
       { key: 'cn_name', label: '中文名', type: 'text' },
       { key: 'gender', label: '性别', type: 'select', metaKey: 'genders' },
       { key: 'domain', label: '业务域', type: 'select', metaKey: 'live_domains', default: '直播' },
-      { key: 'position', label: '岗位', type: 'select', metaKey: 'live_positions' },
+      { key: 'position', label: '岗位', type: 'select', metaKey: 'live_positions', metaKeyMap: { '直播': 'live_positions', '游戏': 'positions' } },
       { key: 'emp_type', label: '雇佣类型', type: 'select', metaKey: 'live_emp_types', default: '全职' },
       { key: 'status', label: '状态', type: 'select', metaKey: 'live_statuses', default: '在职' },
       { key: 'is_probation', label: '是否已转正', type: 'select', options: [{value:'0',label:'是（已转正）'}, {value:'1',label:'否（试用期内）'}], default: '0' },
@@ -736,6 +740,10 @@ const MODULES = {
       { key: 'probation_salary', label: '试用期底薪 m1（VND）', type: 'number', showWhen: { key: 'is_probation', in: ['1'] } },
       { key: 'probation_salary_m2', label: '试用期底薪 m2（VND）', type: 'number', showWhen: { key: 'is_probation', in: ['1'] } },
       { key: 'formal_salary', label: '转正底薪（VND）', type: 'number', showWhen: { key: 'salary_mode', in: ['', '1', '3', '4'] } },
+      { key: 'salary_included', label: '工资表计薪', type: 'select', default: '0',
+        hint: '按规则：兼职陪玩不计薪（其他岗默认计薪）；强制计入：例外情况（如主播淘汰离职后转兼职陪玩、工号不变）；强制不计薪：全职但无工资的人',
+        options: [{ value: '0', label: '按规则（兼职陪玩不计薪）' }, { value: '1', label: '强制计入工资表' },
+                  { value: '2', label: '强制不计薪' }] },
       { key: 'insurance', label: '缴纳保险', type: 'number' },
       { key: 'attendance_allowance', label: '出勤补贴', type: 'select', options: [{value:'0',label:'无'}, {value:'96000',label:'有（96,000/天）'}], default: '0' },
       { key: 'meal_allowance', label: '餐补', type: 'select', options: [{value:'0',label:'无'}, {value:'60000',label:'有（60,000/天）'}], default: '0' },
@@ -748,11 +756,15 @@ const MODULES = {
       { key: 'youtube_commission_rate', label: 'YouTube 分成比例', type: 'text', placeholder: '如 50%', showWhen: { key: 'position', in: ['主播'] } },
       { key: 'entry_date', label: '入职日期', type: 'date' },
       { key: 'leave_date', label: '离职日期', type: 'date' },
+      { key: 'day_off', label: '休息日', type: 'select', hint: '月度工资表口径：简单模式按「当月天数−5」，精确模式按此休息日扣除；未设置时精确模式回退简单口径',
+        options: [{ value: '', label: '未设置' }, { value: '1', label: '周一' }, { value: '2', label: '周二' },
+                  { value: '3', label: '周三' }, { value: '4', label: '周四' }, { value: '5', label: '周五' },
+                  { value: '6', label: '周六' }, { value: '7', label: '周日' }] },
       { key: 'sys_id', label: '陪玩系统ID', type: 'text' },
       { key: 'sys_role', label: '陪玩角色', type: 'multiselect', options: ['剧本导演', '技术导演', '陪玩'] },
       { key: 'director_level', label: '导演等级', type: 'select', options: ['S', 'A', 'B'], showWhen: { key: 'sys_role', contains: '剧本导演' } },
       { key: 'account_holder', label: '账户人', type: 'text' },
-      { key: 'bank', label: '银行', type: 'text' },
+      { key: 'bank', label: '银行', type: 'select', metaKey: 'banks' },
       { key: 'account', label: '银行账号', type: 'text' },
       { key: 'payee_phone', label: '收款人手机号', type: 'text' },
       { key: 'phone_zalo', label: '联系电话/zalo', type: 'text' },
@@ -875,11 +887,13 @@ async function switchModule(moduleKey) {
   }
   state.module = moduleKey;
   $$('.sidebar-nav .side-btn').forEach(b => b.classList.toggle('active', b.dataset.module === moduleKey));
-  const titles = { employees: '员工', guilds: '军团', accounts: '账号', payments: '收款账户', query: '数据查询', commission: '月度分成', logs: '操作日志', users: '用户管理', live_employees: '员工', player_mapping: '陪玩映射表', checkin: '直播场次签到', inbox: '消息中心', schedule: '排班表', pids: 'PID 全景', paycode: '工资代发收款码', self_forms: '员工表单', pano: '员工全景' };
+  const titles = { employees: '员工', guilds: '军团', accounts: '账号', payments: '收款账户', query: '数据查询', commission: '月度分成', logs: '操作日志', users: '用户管理', live_employees: '员工', player_mapping: '陪玩映射表', checkin: '直播场次签到', inbox: '消息中心', schedule: '排班表', pids: 'PID 全景', paycode: '工资代发收款码', self_forms: '员工表单', pano: '员工全景', salary: '月度工资表', gameban: '账号封禁' };
   $('#adminModuleTitle').textContent = t(titles[moduleKey] || '');
   if (moduleKey === 'users') {
     if (state.role !== 'super') return; // 用户管理仅 super
     renderUsersPage();
+  } else if (moduleKey === 'gameban') {
+    renderGameBanPage();
   } else if (moduleKey === 'paycode') {
     renderPayCodePage();
   } else if (moduleKey === 'self_forms') {
@@ -895,6 +909,8 @@ async function switchModule(moduleKey) {
     renderCommissionPage();
   } else if (moduleKey === 'checkin') {
     renderCheckinPage();
+  } else if (moduleKey === 'salary') {
+    renderSalaryPage();
   } else if (moduleKey === 'binding') {
     renderBindingPage();
   } else if (moduleKey === 'pano') {
@@ -1245,14 +1261,45 @@ async function openFormModal(moduleKey, item) {
       o0.value = '';
       o0.textContent = '（未选择）';
       sel.appendChild(o0);
-      (f.options || meta[f.metaKey] || []).forEach(v => {
-        const o = document.createElement('option');
-        if (typeof v === 'object') { o.value = v.value; o.textContent = v.label; }
-        else { o.value = v; o.textContent = v; }
-        sel.appendChild(o);
-      });
-      sel.value = cur || f.default || '';
-      fieldCtrls[f.key] = { getValue: () => sel.value, el: sel };
+      // 域联动：metaKeyMap 按 domain 字段值切换选项源（直播管理岗位=直播域/游戏域岗位表）
+      const fillOpts = (keepVal) => {
+        while (sel.options.length > 1) sel.remove(1);
+        let mk = f.metaKey;
+        if (f.metaKeyMap) {
+          const domCtrl = fieldCtrls['domain'];
+          const domVal = domCtrl && domCtrl.getValue ? domCtrl.getValue() : '';
+          mk = f.metaKeyMap[domVal] || f.metaKey;
+        }
+        (f.options || meta[mk] || []).forEach(v => {
+          const o = document.createElement('option');
+          if (typeof v === 'object') { o.value = v.value; o.textContent = v.label; }
+          else { o.value = v; o.textContent = v; }
+          sel.appendChild(o);
+        });
+        // 原值不在当前域岗位列表时追加临时项保留，避免误清空（如历史数据跨域）
+        if (keepVal && keepVal !== '' && !Array.from(sel.options).some(o => o.value === keepVal)) {
+          const o = document.createElement('option');
+          o.value = keepVal;
+          o.textContent = keepVal + '（原值，不在选项列表）';
+          sel.appendChild(o);
+        }
+        sel.value = keepVal || '';
+      };
+      fillOpts(cur || f.default || '');
+      if (f.metaKeyMap && fieldCtrls['domain'] && fieldCtrls['domain'].el) {
+        fieldCtrls['domain'].el.addEventListener('change', () => fillOpts(sel.value));
+      }
+      fieldCtrls[f.key] = { getValue: () => sel.value, setValue: v => {
+        v = v || '';
+        // 回填值不在选项（如源头导入的银行名非标准写法）时追加临时项保留
+        if (v && !Array.from(sel.options).some(o => o.value === v)) {
+          const o = document.createElement('option');
+          o.value = v;
+          o.textContent = v + '（原值，不在选项列表）';
+          sel.appendChild(o);
+        }
+        sel.value = v;
+      }, el: sel };
       label.appendChild(sel);
     } else if (f.type === 'searchselect') {
       const ss = createSearchSelect(state.options[f.optionsKind] || [], {
@@ -1389,7 +1436,7 @@ async function openFormModal(moduleKey, item) {
     } else if (f.type === 'textarea') {
       const ta = document.createElement('textarea');
       ta.value = cur || '';
-      fieldCtrls[f.key] = { getValue: () => ta.value };
+      fieldCtrls[f.key] = { getValue: () => ta.value, setValue: v => { ta.value = v || ''; }, el: ta };
       label.appendChild(ta);
     } else {
       const input = document.createElement('input');
@@ -1398,8 +1445,15 @@ async function openFormModal(moduleKey, item) {
       if (f.placeholder) input.placeholder = f.placeholder;
       input.value = (cur === null || cur === undefined) ? '' : cur;
       if (f.required) input.required = true;
-      fieldCtrls[f.key] = { getValue: () => input.value, setValue: v => { input.value = v || ''; } };
+      fieldCtrls[f.key] = { getValue: () => input.value, setValue: v => { input.value = v || ''; }, el: input };
       label.appendChild(input);
+    }
+    // 字段常驻提示（输入框外，琥珀色说明块，不随输入消失；20261101）
+    if (f.hint) {
+      const hint = document.createElement('div');
+      hint.style.cssText = 'font-size:12px;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:4px 8px;margin-top:4px;line-height:1.5;';
+      hint.textContent = f.hint;
+      label.appendChild(hint);
     }
     grid.appendChild(label);
     fieldCtrls[f.key].labelEl = label;
@@ -1429,7 +1483,46 @@ async function openFormModal(moduleKey, item) {
   });
   applyShowWhen();
 
+  // 新增游戏域员工：输编号失焦时从直播侧同号档案带出同名字段预填（只填空字段，岗位/业务字段不带出）
+  if (moduleKey === 'employees' && !item) {
+    await loadLiveEmpMap();
+    const empNoCtrl = fieldCtrls['emp_no'];
+    if (empNoCtrl && empNoCtrl.el) {
+      empNoCtrl.el.placeholder = '输完编号移开光标，自动带出直播档案信息';
+      empNoCtrl.el.addEventListener('blur', () => {
+        const no = (empNoCtrl.getValue() || '').trim();
+        if (!no) return;
+        const live = (state.liveEmpByNo || {})[no];
+        if (!live) return;
+        const FIELD_MAP = ['nickname', 'real_name', 'cn_name', 'gender', 'birth_date', 'phone_zalo',
+          'id_card', 'email', 'address', 'emergency_contact', 'emergency_relation', 'emergency_phone',
+          'account_holder', 'bank', 'account', 'payee_phone', 'entry_date', 'leave_date', 'status'];
+        let n = 0;
+        FIELD_MAP.forEach(k => {
+          const src = live[k];
+          if (src === undefined || src === null || String(src).trim() === '') return;
+          const c = fieldCtrls[k];
+          if (!c || !c.setValue) return;
+          const cur = c.getValue ? c.getValue() : '';
+          if (cur !== undefined && cur !== null && String(cur).trim() !== '') return;
+          c.setValue(src); n++;
+        });
+        if (n > 0) showToast(`已从直播档案（${live.nickname || no}）带出 ${n} 个字段，请核对`, 'success');
+      });
+    }
+  }
+
   body.appendChild(grid);
+
+  // 新增游戏域员工：编号带出功能可见性提示
+  if (moduleKey === 'employees' && !item) {
+    const tip = document.createElement('div');
+    tip.style.cssText = 'width:100%;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;'
+      + 'border-radius:8px;padding:8px 12px;font-size:12px;line-height:1.6;margin-bottom:10px';
+    tip.innerHTML = '💡 <b>省事技巧</b>：若该员工已在「直播管理」建档（如 00023），输入编号后移开光标，'
+      + '系统会自动带出姓名/电话/身份证/银行卡等信息，无需重复填写。';
+    body.insertBefore(tip, grid);
+  }
   formCtx = { moduleKey, item, fieldCtrls, _applyShowWhen: applyShowWhen };
   openModal('formModal');
 }
@@ -1628,6 +1721,11 @@ async function applySourceStaff(staffNo) {
   set('cn_name', detail.name_cn || '');
   if (detail.staff_gender != null && detail.staff_gender !== '') set('gender', String(detail.staff_gender));
   set('discord', detail.discord_name || '');
+  // 银行账户：源 staff_account 专用账户表带出（bank 非标准名时以下拉临时项保留）
+  set('bank', detail.bank || '');
+  set('account', detail.account || '');
+  set('account_holder', detail.account_holder || '');
+  set('payee_phone', detail.payee_phone || '');
   if (detail.entry_date) set('entry_date', detail.entry_date);
   // 岗位/雇佣类型/状态映射（源代码 → MA 中文）
   const posMap = { 'ST': '主播', 'LA': '陪玩', 'PW': '陪玩', 'HR': 'HR', 'VE': '剪辑', 'LM': '直播间管理员', 'GL': '军团长', 'GM': '军团长', 'GS': 'GS' };
@@ -1636,6 +1734,10 @@ async function applySourceStaff(staffNo) {
   if (detail.emp_position) {
     const pos = posMap[detail.emp_position] || detail.emp_position;
     set('position', pos);
+    // 岗位=主播：Discord 昵称覆盖别名（场次签到 bot 凭 alias 匹配语音频道，必须一致才被发现；20261113）
+    if (pos === '主播' && detail.discord_name) {
+      set('alias', detail.discord_name);
+    }
   }
   if (detail.emp_type != null) {
     const et = typeMap[String(detail.emp_type)] || String(detail.emp_type);
@@ -1688,6 +1790,18 @@ $('#formModalSaveBtn').addEventListener('click', async () => {
       payload[f.key] = v === '' ? null : v;
     } else {
       payload[f.key] = v;
+    }
+  }
+  // 离职联动校验（20261113）：填离职日期⇔状态=离职，双向强制，否则逻辑错误（在职却有离职日/离职却无日期）
+  if (cfg.table === 'live_employees' || cfg.table === 'employees') {
+    const ld = (payload.leave_date || '').toString().trim();
+    if (ld && payload.status !== '离职') {
+      showToast('已填写离职日期，状态必须选「离职」', 'error');
+      return;
+    }
+    if (payload.status === '离职' && !ld) {
+      showToast('状态为「离职」时必须填写离职日期', 'error');
+      return;
     }
   }
   const isEdit = !!formCtx.item && !!formCtx.item.id;
@@ -2450,8 +2564,10 @@ function renderCommissionPage() {
 
   const monthInput = document.createElement('input');
   monthInput.type = 'month';
+  monthInput.id = 'commissionMonthInput';  // 供 isCurrentMonthLeaver 按所选统计月判定
   monthInput.style.cssText = 'padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff;';
   monthInput.value = new Date().toISOString().slice(0, 7); // 默认当前月
+  monthInput.addEventListener('change', () => renderLeaderBox());  // 切换统计月时重渲染离职标记/勾选展示
   bar2.appendChild(monthInput);
 
   const basisSel = document.createElement('select');
@@ -3137,6 +3253,12 @@ let leaderBoxCollapsed = false;
 
 function isGm(l) { return l.position === 'GM'; }
 function isGuildlessLeader(l) { return !isGm(l) && !(l.guilds || []).length; }
+// 当月（所选统计月）离职员工：默认勾选+醒目标记，防跨月结算漏发（20261027）
+function isCurrentMonthLeaver(l) {
+  const el = document.getElementById('commissionMonthInput');
+  const cur = (el && el.value) ? el.value : new Date().toISOString().slice(0, 7);
+  return l.status === '离职' && l.leave_date && String(l.leave_date).slice(0, 7) === cur;
+}
 
 async function loadLeaders() {
   if (!leadersCache) {
@@ -3146,12 +3268,13 @@ async function loadLeaders() {
       showToast(err.message, 'error');
       return;
     }
-    // 默认勾选所有非离职团长的全部军团 + 无团团长 + 所有非离职 GM
+    // 默认勾选所有非离职团长的全部军团 + 无团团长 + 所有非离职 GM；
+    // 当月离职的也默认勾选（其工资下月发放，不勾会漏结算，20261027）
     guildChecked.clear();
     gmChecked.clear();
     leaderChecked.clear();
     leadersCache.forEach(l => {
-      if (l.status === '离职') return;
+      if (l.status === '离职' && !isCurrentMonthLeaver(l)) return;
       if (isGm(l)) gmChecked.add(l.id);
       else if (isGuildlessLeader(l)) leaderChecked.add(l.id);
       else (l.guilds || []).forEach(g => guildChecked.add(g.id));
@@ -3230,13 +3353,14 @@ function renderLeaderBox() {
   leadersCache.filter(l => !isGm(l)).forEach(l => {
     const guilds = l.guilds || [];
     const isLeft = l.status === '离职';
+    const monthLeaver = isCurrentMonthLeaver(l);
     const group = document.createElement('div');
-    group.style.cssText = 'margin-bottom:10px;' + (isLeft ? 'color:#9ca3af;' : '');
+    group.style.cssText = 'margin-bottom:10px;' + (isLeft && !monthLeaver ? 'color:#9ca3af;' : '');
 
     // ---- 团长组头 ----
     const headLabel = document.createElement('label');
     headLabel.style.cssText = 'display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;'
-      + (isLeft ? 'text-decoration:line-through;' : '');
+      + (isLeft && !monthLeaver ? 'text-decoration:line-through;' : '');
     const headCb = document.createElement('input');
     headCb.type = 'checkbox';
     if (isGuildlessLeader(l)) {
@@ -3261,12 +3385,19 @@ function renderLeaderBox() {
     const headSpan = document.createElement('span');
     headSpan.textContent = (l.nickname || ('#' + l.id)) + '（' + (l.position || '军团长') + '·' + (l.status || '') + '·' + (l.employment_type || '') + '）';
     headLabel.appendChild(headSpan);
+    if (monthLeaver) {
+      // 当月离职：红色醒目标记，提示本月仍需结算
+      const tag = document.createElement('span');
+      tag.style.cssText = 'color:#dc2626;font-weight:600;margin-left:6px;';
+      tag.textContent = '⚠️ ' + String(l.leave_date).slice(5) + ' 离职·本月需结算';
+      headLabel.appendChild(tag);
+    }
     group.appendChild(headLabel);
 
-    // 离职团长默认收起，点击“展开”才显示名下军团
+    // 离职团长默认收起（当月离职除外），点击“展开”才显示名下军团
     const leftExpanded = renderLeaderBox._leftExpanded;
     let groupExpanded = true;
-    if (isLeft) {
+    if (isLeft && !monthLeaver) {
       groupExpanded = leftExpanded.has(l.id);
       const toggle = document.createElement('button');
       toggle.className = 'btn btn-sm';
@@ -3282,7 +3413,7 @@ function renderLeaderBox() {
     // ---- 名下军团 ----
     const gWrap = document.createElement('div');
     gWrap.style.cssText = 'margin:4px 0 0 22px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 16px;'
-      + (isLeft ? 'text-decoration:line-through;' : '') + (groupExpanded ? '' : 'display:none;');
+      + (isLeft && !monthLeaver ? 'text-decoration:line-through;' : '') + (groupExpanded ? '' : 'display:none;');
     guilds.forEach(g => {
       const label = document.createElement('label');
       label.style.cssText = 'display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400;';
@@ -3323,9 +3454,10 @@ function renderLeaderBox() {
     gmWrap.style.cssText = 'margin-left:22px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 16px;';
     gms.forEach(l => {
       const isLeft = l.status === '离职';
+      const monthLeaver = isCurrentMonthLeaver(l);
       const label = document.createElement('label');
       label.style.cssText = 'display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:400;'
-        + (isLeft ? 'color:#9ca3af;text-decoration:line-through;' : '');
+        + (isLeft && !monthLeaver ? 'color:#9ca3af;text-decoration:line-through;' : '');
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = gmChecked.has(l.id);
@@ -3337,6 +3469,12 @@ function renderLeaderBox() {
       const span = document.createElement('span');
       span.textContent = (l.nickname || ('#' + l.id)) + '（GM·' + (l.status || '') + '·' + (l.employment_type || '') + '）';
       label.appendChild(span);
+      if (monthLeaver) {
+        const tag = document.createElement('span');
+        tag.style.cssText = 'color:#dc2626;font-weight:600;margin-left:6px;';
+        tag.textContent = '⚠️ ' + String(l.leave_date).slice(5) + ' 离职·本月需结算';
+        label.appendChild(tag);
+      }
       gmWrap.appendChild(label);
     });
     gmGroup.appendChild(gmWrap);
@@ -3345,7 +3483,7 @@ function renderLeaderBox() {
   wrap.appendChild(body);
 }
 
-async function runCommission(month, basis, deductions) {
+async function runCommission(month, basis, deductions, additions) {
   const wrap = $('#commissionResultWrap');
   if (!wrap) return;
   const guildIds = Array.from(guildChecked);
@@ -3356,15 +3494,16 @@ async function runCommission(month, basis, deductions) {
     return;
   }
   deductions = deductions || [];
+  additions = additions || [];
   wrap.innerHTML = '<p style="color:#6b7280">计算中…</p>';
   let data;
   try {
-    data = await api('commission/run', { method: 'POST', json: { month, guild_ids: guildIds, gm_ids: gmIds, leader_ids: leaderIds, basis: basis || 'paid', deductions } });
+    data = await api('commission/run', { method: 'POST', json: { month, guild_ids: guildIds, gm_ids: gmIds, leader_ids: leaderIds, basis: basis || 'paid', deductions, additions } });
   } catch (err) {
     wrap.innerHTML = '<p style="color:#dc2626">' + esc(err.message) + '</p>';
     return;
   }
-  lastCommission = { month, data, guild_ids: guildIds, gm_ids: gmIds, leader_ids: leaderIds, basis: data.basis_key || basis || 'paid', deductions };
+  lastCommission = { month, data, guild_ids: guildIds, gm_ids: gmIds, leader_ids: leaderIds, basis: data.basis_key || basis || 'paid', deductions, additions };
   renderLiveCommission(wrap, month, data, guildIds.length, gmIds.length, lastCommission.basis, leaderIds.length);
 }
 
@@ -3372,9 +3511,11 @@ async function runCommission(month, basis, deductions) {
 function renderLiveCommission(wrap, month, data, guildCount, gmCount, basisKey, leaderCount) {
   wrap.innerHTML = '';
 
-  // 扣除项录入区
-  const dedPanel = buildDeductionPanel(data, month);
+  // 扣除项/加项录入区（对称两个面板）
+  const dedPanel = buildAdjustPanel(data, month, 'deduction');
   wrap.appendChild(dedPanel);
+  const addPanel = buildAdjustPanel(data, month, 'addition');
+  wrap.appendChild(addPanel);
 
   const topBar = document.createElement('div');
   topBar.style.cssText = 'display:flex;align-items:center;margin:10px 0;gap:10px;';
@@ -3397,18 +3538,19 @@ function renderLiveCommission(wrap, month, data, guildCount, gmCount, basisKey, 
   renderCommissionTables(wrap, data, month);
 }
 
-// 扣除项录入面板
-function buildDeductionPanel(data, month) {
+// 扣除项/加项录入面板（对称结构，kind: 'deduction' | 'addition'）
+function buildAdjustPanel(data, month, kind) {
+  const isDed = kind === 'deduction';
+  const KIND_TXT = isDed ? '扣除项' : '加项';
   const panel = document.createElement('div');
   panel.className = 'drawer-section';
   panel.style.marginBottom = '12px';
-  panel.innerHTML = '<h4>当月扣除项（保存前录入）</h4>';
+  panel.innerHTML = '<h4>当月' + KIND_TXT + '（保存前录入）</h4>';
 
   const box = document.createElement('div');
-  box.id = 'deductionInputBox';
   box.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
 
-  const deductions = (lastCommission && lastCommission.deductions) || [];
+  const list = (lastCommission && lastCommission[kind === 'deduction' ? 'deductions' : 'additions']) || [];
   const employees = new Map();
   (data.summary || []).forEach(s => { if (s.employee_id) employees.set(s.employee_id, pick(s, ['employee', 'nickname', 'employee_name'])); });
   (data.items || []).forEach(it => { if (it.employee_id) employees.set(it.employee_id, pick(it, ['employee', 'nickname', 'employee_name'])); });
@@ -3416,7 +3558,7 @@ function buildDeductionPanel(data, month) {
 
   function renderRows() {
     box.innerHTML = '';
-    deductions.forEach((d, idx) => {
+    list.forEach((d, idx) => {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:8px;align-items:center;';
 
@@ -3438,7 +3580,7 @@ function buildDeductionPanel(data, month) {
 
       const amt = document.createElement('input');
       amt.type = 'number';
-      amt.placeholder = '扣除金额（VND）';
+      amt.placeholder = KIND_TXT + '金额（VND）';
       amt.style.cssText = 'padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;width:160px;';
       amt.value = d.amount || '';
       amt.addEventListener('input', () => { d.amount = amt.value === '' ? 0 : Number(amt.value); });
@@ -3446,7 +3588,7 @@ function buildDeductionPanel(data, month) {
 
       const remark = document.createElement('input');
       remark.type = 'text';
-      remark.placeholder = '扣除说明（如：违纪）';
+      remark.placeholder = isDed ? '扣除说明（如：违纪）' : '加项说明（如：奖金/补贴）';
       remark.style.cssText = 'padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;flex:1;';
       remark.value = d.remark || '';
       remark.addEventListener('input', () => { d.remark = remark.value; });
@@ -3457,9 +3599,9 @@ function buildDeductionPanel(data, month) {
       delBtn.className = 'btn btn-sm';
       delBtn.textContent = '删除';
       delBtn.addEventListener('click', () => {
-        deductions.splice(idx, 1);
+        list.splice(idx, 1);
         renderRows();
-        refreshCommissionWithDeductions();
+        refreshCommissionWithAdjust();
       });
       row.appendChild(delBtn);
 
@@ -3467,10 +3609,11 @@ function buildDeductionPanel(data, month) {
     });
   }
 
-  function refreshCommissionWithDeductions() {
+  function refreshCommissionWithAdjust() {
     if (lastCommission) {
-      lastCommission.deductions = deductions;
-      runCommission(lastCommission.month, lastCommission.basis, deductions);
+      lastCommission.deductions = lastCommission.deductions || [];
+      lastCommission.additions = lastCommission.additions || [];
+      runCommission(lastCommission.month, lastCommission.basis, lastCommission.deductions, lastCommission.additions);
     }
   }
 
@@ -3482,9 +3625,9 @@ function buildDeductionPanel(data, month) {
   const addBtn = document.createElement('button');
   addBtn.type = 'button';
   addBtn.className = 'btn btn-sm';
-  addBtn.textContent = '+ 添加扣除项';
+  addBtn.textContent = '+ 添加' + KIND_TXT;
   addBtn.addEventListener('click', () => {
-    deductions.push({ employee_id: null, amount: 0, remark: '' });
+    list.push({ employee_id: null, amount: 0, remark: '' });
     renderRows();
   });
   btnRow.appendChild(addBtn);
@@ -3492,15 +3635,15 @@ function buildDeductionPanel(data, month) {
   const applyBtn = document.createElement('button');
   applyBtn.type = 'button';
   applyBtn.className = 'btn btn-sm btn-primary';
-  applyBtn.textContent = '应用扣除并重新计算';
+  applyBtn.textContent = '应用' + KIND_TXT + '并重新计算';
   applyBtn.style.marginLeft = '8px';
   applyBtn.addEventListener('click', () => {
-    const valid = deductions.filter(d => d.employee_id && d.amount > 0);
-    if (valid.length !== deductions.length) {
+    const valid = list.filter(d => d.employee_id && d.amount > 0);
+    if (valid.length !== list.length) {
       showToast('请填写完整的员工和金额', 'error');
       return;
     }
-    refreshCommissionWithDeductions();
+    refreshCommissionWithAdjust();
   });
   btnRow.appendChild(applyBtn);
   panel.appendChild(btnRow);
@@ -3521,7 +3664,13 @@ function renderCommissionTables(wrap, data, month) {
 
   // ---- 汇总表（按 total 降序，后端已排好） ----
   const SUMMARY_COLS = [
-    { label: '员工', get: s => pick(s, ['employee', 'nickname', 'employee_name']) },
+    { label: '员工', get: s => {
+      const n = pick(s, ['employee', 'nickname', 'employee_name']);
+      // 当月离职员工醒目标记（跨月结算防漏，20261026）
+      return s.employee_status === '离职' ? n + '【已离职】' : n;
+    } },
+    { label: '员工编号', get: s => s.emp_no || '' },
+    { label: '越南姓名', get: s => s.real_name || '' },
     { label: '聘用类型', get: s => s.employment_type },
     { label: '军团数', get: s => (s.guilds || []).length },
     { label: '军团收入合计', key: 'revenue', money: true },
@@ -3540,6 +3689,7 @@ function renderCommissionTables(wrap, data, month) {
     { label: '活跃天数', key: 'active_days' },
     { label: '日均在线(小时)', key: 'avg_online_hours' },
     { label: '扣除', key: 'deduction', money: true },
+    { label: '加项', key: 'addition', money: true },
     { label: '应发合计', key: 'total', money: true },
     { label: '下月期望', get: s => (s.expectations && String(s.expectations).trim()) ? '已录入' : '' },
   ];
@@ -3555,10 +3705,10 @@ function renderCommissionTables(wrap, data, month) {
   sec1.appendChild(bar1);
   // 合计行：与 SUMMARY_COLS 对齐
   const sumMoney = key => summary.reduce((n, s) => n + (Number(s[key]) || 0), 0);
-  const footer = ['合计（' + summary.length + ' 人）', '', '',
+  const footer = ['合计（' + summary.length + ' 人）', '', '', '',
     sumMoney('revenue'), sumMoney('commission'), sumMoney('base_salary'), '', '',
     sumMoney('position_allowance'), sumMoney('gm_allowance'), '', '',
-    sumMoney('deduction'), sumMoney('total'), ''];
+    sumMoney('deduction'), sumMoney('addition'), sumMoney('total'), ''];
   sec1.appendChild(buildCommTable(SUMMARY_COLS, summary, {
     onRow: s => openEmployeePayments(s.employee_id, pick(s, ['employee', 'nickname', 'employee_name'])),
     footer,
@@ -3568,6 +3718,8 @@ function renderCommissionTables(wrap, data, month) {
   // ---- 明细表 ----
   const ITEM_COLS = [
     { label: '员工', get: it => pick(it, ['employee', 'nickname', 'employee_name']) },
+    { label: '员工编号', get: it => it.emp_no || '' },
+    { label: '越南姓名', get: it => it.real_name || '' },
     { label: '员工状态', get: it => pick(it, ['employee_status', 'status']) },
     { label: '军团', get: it => pick(it, ['guild', 'guild_name']) },
     { label: '军团ID', key: 'guild_game_id' },
@@ -3934,7 +4086,20 @@ $('#snapRemarkSaveBtn').addEventListener('click', async () => {
       if (lastCommission && lastCommission.leader_ids) payload.leader_ids = lastCommission.leader_ids;
       if (lastCommission && lastCommission.basis) payload.basis = lastCommission.basis;
       if (lastCommission && lastCommission.deductions) payload.deductions = lastCommission.deductions;
-      await api('commission/save', { method: 'POST', json: payload });
+      if (lastCommission && lastCommission.additions) payload.additions = lastCommission.additions;
+      try {
+        await api('commission/save', { method: 'POST', json: payload });
+      } catch (saveErr) {
+        const d = (saveErr && saveErr.data) || {};
+        if (!d.need_confirm || !Array.isArray(d.missing) || !d.missing.length) throw saveErr;
+        // 结算防漏：列出未纳入的当月离职员工，确认后可强制保存
+        const names = d.missing.map(m => (m.nickname || ('#' + m.id)) + '（' + (m.leave_date || '') + ' 离职）').join('\n');
+        if (!confirm('⚠️ 本月有离职员工未纳入本次结算：\n' + names + '\n\n这些员工的工资将漏发！\n点「确定」强制保存，「取消」返回勾选后再存。')) {
+          throw saveErr;
+        }
+        payload.confirm_skip = true;
+        await api('commission/save', { method: 'POST', json: payload });
+      }
     } else {
       await api('commission_snapshots/' + snapRemarkCtx.item.id, { method: 'PUT', json: { remark, employee_expectations: JSON.stringify(employee_expectations) } });
     }
@@ -5018,6 +5183,123 @@ function calClearFilter() {
   renderCheckinPage();
 }
 
+/* ================= 按月统计 · 主播场次对比（20261121） ================= */
+function openMonthlyStats() {
+  const w = document.getElementById('monthlyStatsWrap');
+  if (!w) return;
+  const show = w.style.display === 'none';
+  w.style.display = show ? 'block' : 'none';
+  if (show) {
+    // 默认近 3 个月
+    const now = new Date();
+    for (let i = 1; i <= 3; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - (i - 1), 1);
+      const el = document.getElementById('msMonth' + i);
+      if (el && !el.value) el.value = d.toISOString().slice(0, 7);
+    }
+    if (!document.getElementById('monthlyStatsResult').innerHTML) monthlyStatsRun();
+  }
+}
+
+async function monthlyStatsRun() {
+  const months = [];
+  for (let i = 1; i <= 3; i++) {
+    const v = (document.getElementById('msMonth' + i) || {}).value;
+    if (v && months.indexOf(v) < 0) months.push(v);
+  }
+  const wrap = document.getElementById('monthlyStatsResult');
+  if (!months.length) { showToast('请至少选择一个月份', 'error'); return; }
+  wrap.innerHTML = '<p style="color:#6b7280">统计中…</p>';
+  let d;
+  try {
+    d = await api('checkin/monthly-stats?months=' + months.join(','));
+  } catch (e) {
+    wrap.innerHTML = '<p style="color:#dc2626">' + esc(e.message) + '</p>';
+    return;
+  }
+  const ms = d.months || [];
+  let h = '<table class="data-table"><thead><tr><th>主播</th>';
+  ms.forEach(m => { h += '<th style="text-align:right">' + m + '</th>'; });
+  h += '<th style="text-align:right">合计</th></tr></thead><tbody>';
+  let totals = ms.map(() => 0);
+  (d.streamers || []).forEach(s => {
+    h += '<tr><td>' + esc(s.name) + '</td>';
+    ms.forEach((m, i) => {
+      const v = (s.by_month || {})[m] || 0;
+      totals[i] += v;
+      h += '<td style="text-align:right">' + (v || '<span style="color:#d1d5db">0</span>') + '</td>';
+    });
+    h += '<td style="text-align:right;font-weight:600">' + s.total + '</td></tr>';
+  });
+  h += '</tbody>';
+  if ((d.streamers || []).length) {
+    h += '<tfoot><tr style="font-weight:600;background:#f9fafb"><td>合计</td>';
+    totals.forEach(t => { h += '<td style="text-align:right">' + t + '</td>'; });
+    h += '<td style="text-align:right">' + totals.reduce((a, b) => a + b, 0) + '</td></tr></tfoot>';
+  }
+  h += '</table>';
+  wrap.innerHTML = h;
+}
+
+/* ================= 排班 × 考勤对照（20261103） ================= */
+function openSchedCompare() {
+  const w = document.getElementById('schedCompareWrap');
+  if (w) w.style.display = w.style.display === 'none' ? 'block' : 'none';
+}
+
+async function schedSyncData() {
+  if (!confirm('从主播统计库同步排班模板与主播休息日？\n（覆盖本地副本，幂等可重跑）')) return;
+  try {
+    const r = await api('schedule/sync', { method: 'POST', json: {} });
+    showToast('已同步：班次 ' + r.schedules + ' 条 / 主播 ' + r.streamers + ' 人', 'success');
+  } catch (e) {
+    showToast('同步失败：' + e.message, 'error');
+  }
+}
+
+async function schedCompareRun() {
+  const mEl = document.getElementById('schedCompareMonth');
+  const month = mEl ? mEl.value : '';
+  if (!month) { showToast('请选择月份', 'error'); return; }
+  const wrap = document.getElementById('schedCompareResult');
+  if (!wrap) return;
+  wrap.innerHTML = '<p style="color:#6b7280">计算中…</p>';
+  let d;
+  try {
+    d = await api('schedule/attendance-compare?month=' + month);
+  } catch (e) {
+    wrap.innerHTML = '<p style="color:#dc2626">' + esc(e.message) + '</p>';
+    return;
+  }
+  let h = '<p style="font-size:12px;color:#6b7280;margin:0 0 10px">排班数据同步于 ' + esc(d.synced_at || '未知') + ' ｜ 口径：排班日无场次＝缺勤，休息日有场次＝加班 ｜ 无历史排班版本切换，全月用当前模板</p>';
+  h += '<table class="data-table"><thead><tr><th>主播</th><th>越南真名</th><th>休息日</th><th>应播天</th><th>实播天</th><th>缺勤天</th><th>加班天</th></tr></thead><tbody>';
+  (d.streamers || []).forEach(function(s) {
+    const ab = s.absent_days ? '<b style="color:#dc2626">' + s.absent_days + '</b>' : '0';
+    h += '<tr><td>' + esc(s.nick_name) + '</td><td>' + esc(s.streamer_name) + '</td><td>' + esc(s.day_off_label) + '</td><td>' + s.planned_days + '</td><td>' + s.attended_days + '</td><td>' + ab + '</td><td>' + (s.extra_days || 0) + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  const abs = [];
+  (d.streamers || []).forEach(function(s) { (s.absents || []).forEach(function(a) { abs.push({ nick: s.nick_name, date: a.date, weekday: a.weekday, n: a.planned_shifts }); }); });
+  if (abs.length) {
+    h += '<h4 style="margin:14px 0 6px">缺勤明细（应播未播）</h4><table class="data-table"><thead><tr><th>主播</th><th>日期</th><th>星期</th><th>应播</th></tr></thead><tbody>';
+    abs.forEach(function(a) { h += '<tr><td>' + esc(a.nick) + '</td><td>' + a.date + '</td><td>' + a.weekday + '</td><td>' + a.n + ' 场</td></tr>'; });
+    h += '</tbody></table>';
+  }
+  const exs = [];
+  (d.streamers || []).forEach(function(s) { (s.extras || []).forEach(function(x) { exs.push({ nick: s.nick_name, date: x.date, weekday: x.weekday, n: x.sessions }); }); });
+  if (exs.length) {
+    h += '<h4 style="margin:14px 0 6px">加班明细（休息日开播）</h4><table class="data-table"><thead><tr><th>主播</th><th>日期</th><th>星期</th><th>场次数</th></tr></thead><tbody>';
+    exs.forEach(function(x) { h += '<tr><td>' + esc(x.nick) + '</td><td>' + x.date + '</td><td>' + x.weekday + '</td><td>' + x.n + ' 场</td></tr>'; });
+    h += '</tbody></table>';
+  }
+  if (d.unplanned && d.unplanned.length) {
+    h += '<h4 style="margin:14px 0 6px">有考勤无排班（不纳入对照）</h4><table class="data-table"><thead><tr><th>场次主播名</th><th>天数</th><th>总场次</th></tr></thead><tbody>';
+    d.unplanned.forEach(function(u) { h += '<tr><td>' + esc(u.streamer_name) + '</td><td>' + u.days + '</td><td>' + u.sessions + '</td></tr>'; });
+    h += '</tbody></table>';
+  }
+  wrap.innerHTML = h;
+}
+
 // Calendar date click via event delegation
 document.addEventListener('click', function(e) {
   var calCell = e.target.closest('.cal-cell');
@@ -5113,7 +5395,8 @@ async function renderCheckinPage() {
 
     const from = $('#sessionDateFrom') ? $('#sessionDateFrom').value : '';
     const to = $('#sessionDateTo') ? $('#sessionDateTo').value : '';
-    let params = 'page=1&page_size=200';
+    // 历史场次共 700+，默认上限放大到 1000，否则翻日历/看全部时 8-10 月初数据被截断（20261101）
+    let params = 'page=1&page_size=1000';
     if (from) params += '&from=' + from;
     if (to) params += '&to=' + to;
 
@@ -5172,8 +5455,33 @@ async function renderCheckinPage() {
     html += '<button class="btn btn-sm btn-outline btn-write" onclick="openCheckinSettings()" title="' + t('设置') + '"><i class="fas fa-cog"></i> ' + t('设置') + '</button>';
     html += '<button class="btn btn-sm btn-outline" onclick="openStreamerColorManager()" title="' + t('主播列表') + '"><i class="fas fa-palette"></i> ' + t('主播列表') + '</button>';
     html += '<button class="btn btn-sm btn-outline" onclick="openVerifyReports()" title="' + t('数据校对') + '"><i class="fas fa-clipboard-check"></i> ' + t('数据校对') + '</button>';
+  html += '<button class="btn btn-sm btn-outline" onclick="openSchedCompare()" title="排班考勤对照"><i class="fas fa-calendar-check"></i> 排班对照</button>';
+  html += '<button class="btn btn-sm btn-outline" onclick="openMonthlyStats()" title="按月统计主播场次对比"><i class="fas fa-chart-bar"></i> 按月统计</button>';
     html += '<button class="btn btn-sm btn-outline" onclick="openCheckinHelp()" title="' + t('说明') + '"><i class="fas fa-question-circle"></i> ' + t('说明') + '</button>';
     html += '</div></div></div>';
+
+  // 按月统计面板（默认折叠，20261121）
+  html += '<div id="monthlyStatsWrap" style="display:none;margin-bottom:16px" class="card">';
+  html += '<div class="card-header" style="padding:10px 16px;background:#f8f9fa;font-weight:600"><i class="fas fa-chart-bar"></i> 按月统计 · 主播直播场次对比（不含已取消）</div>';
+  html += '<div style="padding:12px 16px">';
+  html += '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">';
+  html += '<input type="month" id="msMonth1" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff">';
+  html += '<input type="month" id="msMonth2" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff">';
+  html += '<input type="month" id="msMonth3" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff">';
+  html += '<button class="btn btn-primary btn-sm" onclick="monthlyStatsRun()">统计</button>';
+  html += '<span style="font-size:12px;color:#6b7280">默认近 3 个月，可改任意 1-3 个月对比</span>';
+  html += '</div><div id="monthlyStatsResult"></div></div></div>';
+
+  // 排班 × 考勤对照面板（默认折叠，20261103）
+  html += '<div id="schedCompareWrap" style="display:none;margin-bottom:16px" class="card">';
+  html += '<div class="card-header" style="padding:10px 16px;background:#f8f9fa;font-weight:600"><i class="fas fa-calendar-check"></i> 排班 × 考勤对照</div>';
+  html += '<div style="padding:12px 16px">';
+  html += '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">';
+  html += '<input type="month" id="schedCompareMonth" value="' + new Date().toISOString().slice(0, 7) + '" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff">';
+  html += '<button class="btn btn-primary btn-sm" onclick="schedCompareRun()">生成对照</button>';
+  html += '<button class="btn btn-sm btn-outline btn-write" onclick="schedSyncData()" title="从主播统计库同步排班模板与休息日"><i class="fas fa-sync"></i> 同步排班数据</button>';
+  html += '<span style="font-size:12px;color:#6b7280">数据源：主播统计库 live_session / streamer_user，每日 05:10 自动同步</span>';
+  html += '</div><div id="schedCompareResult"></div></div></div>';
 
     // Session card rendering helper
     function renderSession(s) {
@@ -5726,7 +6034,8 @@ async function loadInboxList(status) {
 var INBOX_SOURCE_LABEL = { staff_watch: 'staff 源头对账', reconcile: 'uid 对账' };
 var INBOX_CAT_LABEL = {
   new_employee: '新员工', offboard_suspect: '疑似离职', transfer_suspect: '待确认转正',
-  unclaimed_uid: '未认领 uid', rename: '改名/新昵称', stale_id: '疑似过期 ID'
+  unclaimed_uid: '未认领 uid', rename: '改名/新昵称', stale_id: '疑似过期 ID',
+  field_update: '字段有更新'
 };
 
 function inboxLinkHtml(link_hint) {
@@ -5776,6 +6085,10 @@ function renderInboxList(data) {
     html += '<td style="padding:6px;border:1px solid #eee;font-size:11px;color:#555">' + escHtml(it.created_at || '') + '</td>';
     html += '<td style="padding:6px;border:1px solid #eee;white-space:nowrap">';
     html += inboxLinkHtml(it.link_hint);
+    if (isPending && it.category === 'field_update') {
+      var empNo = (it.title || '').split(/[：:\s]+/)[1] || '';
+      html += ' <button class="btn btn-sm" style="font-size:10px;padding:1px 6px;color:#1e40af;background:#dbeafe;border-color:#bfdbfe" onclick="openFieldDiff(' + it.id + ',\'' + empNo + '\')">比对处理</button>';
+    }
     if (isPending) {
       html += ' <button class="btn btn-sm" style="font-size:10px;padding:1px 6px;color:#065f46;background:#d1fae5;border-color:#a7f3d0" onclick="inboxMark(' + it.id + ',\'done\')">已完成</button>';
       html += ' <button class="btn btn-sm" style="font-size:10px;padding:1px 6px;color:#6b7280;background:#f3f4f6;border-color:#d1d5db" onclick="inboxMark(' + it.id + ',\'dismissed\')">忽略</button>';
@@ -5797,6 +6110,97 @@ async function inboxMark(id, status) {
   } catch (e) {
     showToast(e.message, 'error');
   }
+}
+
+/* 字段更新「比对处理」：逐字段 MA vs 源，选择用哪个值，确认后写回档案并销项 */
+async function openFieldDiff(inboxId, empNo) {
+  if (!empNo) { showToast('无法从标题解析员工编号', 'error'); return; }
+  let detail;
+  try {
+    detail = await api('source/staff/' + empNo);
+  } catch (e) {
+    showToast('获取源数据失败：' + e.message, 'error');
+    return;
+  }
+  const diffs = detail.field_diff || [];
+  if (!diffs.length) {
+    showToast('当前已与源一致，自动销项', 'success');
+    inboxMark(inboxId, 'done');
+    return;
+  }
+  if (!detail.ma_id) { showToast('MA 无此员工档案', 'error'); return; }
+
+  // 弹层
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:#fff;border-radius:12px;width:640px;max-height:82vh;overflow:auto;padding:18px 20px;font-size:13px';
+  box.innerHTML = '<div style="font-weight:700;font-size:15px;margin-bottom:4px">字段比对：' + escHtml(empNo) + ' ' + escHtml(detail.nick_name || detail.name_vn || '') +
+    '</div><div style="color:#6b7280;font-size:12px;margin-bottom:12px">逐字段选择采用值（默认保留 MA 现值），确认后写回员工档案</div>';
+
+  const choices = [];  // {field, label, src, radio}
+  const tbl = document.createElement('table');
+  tbl.style.cssText = 'width:100%;border-collapse:collapse';
+  tbl.innerHTML = '<tr style="background:#f3f4f6;text-align:left">' +
+    '<th style="padding:6px 8px;border:1px solid #e5e7eb;width:90px">字段</th>' +
+    '<th style="padding:6px 8px;border:1px solid #e5e7eb">MA 现值</th>' +
+    '<th style="padding:6px 8px;border:1px solid #e5e7eb">源值</th>' +
+    '<th style="padding:6px 8px;border:1px solid #e5e7eb;width:150px">采用</th></tr>';
+  diffs.forEach(function(d) {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td');
+    td1.style.cssText = 'padding:6px 8px;border:1px solid #eee;font-weight:600';
+    td1.textContent = d.label;
+    const td2 = document.createElement('td');
+    td2.style.cssText = 'padding:6px 8px;border:1px solid #eee;color:#374151';
+    td2.textContent = d.ma || '（空）';
+    const td3 = document.createElement('td');
+    td3.style.cssText = 'padding:6px 8px;border:1px solid #eee;color:#1d4ed8';
+    td3.textContent = d.src;
+    const td4 = document.createElement('td');
+    td4.style.cssText = 'padding:6px 8px;border:1px solid #eee;white-space:nowrap';
+    const name = 'fd_' + d.field;
+    td4.innerHTML = '<label style="margin-right:8px;cursor:pointer"><input type="radio" name="' + name + '" value="keep" checked> 保留MA</label>' +
+      '<label style="cursor:pointer"><input type="radio" name="' + name + '" value="src"> 用源值</label>';
+    tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+    tbl.appendChild(tr);
+    choices.push({ field: d.field, src: d.src, name: name });
+  });
+  box.appendChild(tbl);
+
+  const btnRow = document.createElement('div');
+  btnRow.style.cssText = 'margin-top:14px;text-align:right;display:flex;gap:8px;justify-content:flex-end';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'btn btn-sm';
+  cancelBtn.textContent = '取消';
+  cancelBtn.addEventListener('click', () => overlay.remove());
+  const okBtn = document.createElement('button');
+  okBtn.className = 'btn btn-sm btn-primary';
+  okBtn.textContent = '确认并写回';
+  okBtn.addEventListener('click', async () => {
+    const payload = {};
+    let n = 0;
+    choices.forEach(c => {
+      const r = box.querySelector('input[name="' + c.name + '"]:checked');
+      if (r && r.value === 'src') { payload[c.field] = c.src; n++; }
+    });
+    if (!n) { showToast('全部保留 MA 现值，直接销项', 'success'); inboxMark(inboxId, 'done'); overlay.remove(); return; }
+    okBtn.disabled = true; okBtn.textContent = '写入中…';
+    try {
+      await api('live_employees/' + detail.ma_id, { method: 'PUT', json: payload });
+      showToast('已写回 ' + n + ' 个字段', 'success');
+      overlay.remove();
+      inboxMark(inboxId, 'done');
+    } catch (e) {
+      showToast('写回失败：' + e.message, 'error');
+      okBtn.disabled = false; okBtn.textContent = '确认并写回';
+    }
+  });
+  btnRow.appendChild(cancelBtn); btnRow.appendChild(okBtn);
+  box.appendChild(btnRow);
+  overlay.appendChild(box);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
 }
 
 
@@ -6871,6 +7275,7 @@ var PIDS_STATUS_META = {
   no_emp:   { label: '缺员工',      bg: '#fef9c3', fg: '#854d0e', border: '#fef08a' },
   unmapped: { label: '缺映射',      bg: '#fee2e2', fg: '#b91c1c', border: '#fecaca' },
   left:     { label: '已离职',      bg: '#ede9fe', fg: '#6d28d9', border: '#ddd6fe' },
+  duplicate:{ label: '重复记录',    bg: '#f3f4f6', fg: '#6b7280', border: '#e5e7eb' },
 };
 
 async function renderPidsPage() {
@@ -6944,6 +7349,9 @@ function pidsStatusBadge(status) {
 
 function pidsActionCell(x) {
   var btnStyle = 'font-size:10px;padding:1px 6px';
+  if (x.status === 'duplicate') {
+    return '<span style="font-size:10px;color:#9ca3af" title="源库同名重复记录，已由另一条 PID 映射，无需处理">无需处理</span>';
+  }
   if (x.mapping_id) {
     return '<button class="btn btn-sm btn-write btn-write-pids" style="' + btnStyle + ';color:#1e40af;background:#dbeafe;border-color:#bfdbfe" onclick="pidsEditMapping(' + x.mapping_id + ')">编辑映射</button>'
       + ' <button class="btn btn-sm btn-write btn-write-pids" style="' + btnStyle + ';color:#991b1b;background:#fee2e2;border-color:#fecaca" onclick="pidsDelMapping(' + x.mapping_id + ',\'' + escJs(x.player_name || '') + '\')">删除映射</button>';
@@ -7091,9 +7499,14 @@ async function loadVerifyList() {
     try {
         var res = await api('verify/reports?page=1&page_size=50');
         var items = (res && res.items) || [];
-        // 按当前语言过滤报告：zh 显示主键，vi 显示 .vi 键
+        // 按当前语言过滤报告：zh 显示主键，vi 优先 .vi 键；无对应语言报告时回退全部（避免列表空白，20261122）
         var isVi = getLang() === 'vi';
-        items = items.filter(function(it) { return isVi ? (it.report_date.indexOf('.vi') > 0) : (it.report_date.indexOf('.vi') < 0); });
+        if (isVi) {
+            var viItems = items.filter(function(it) { return it.report_date.indexOf('.vi') > 0; });
+            if (viItems.length) items = viItems;
+        } else {
+            items = items.filter(function(it) { return it.report_date.indexOf('.vi') < 0; });
+        }
         if (!items.length) { box.innerHTML = '<div style="color:#999;font-size:12px;padding:8px">' + (isVi ? 'Chưa có báo cáo (tiếng Việt), bấm「Tạo báo cáo」' : '暂无报告，点击「生成报告」创建') + '</div>'; return; }
         box.innerHTML = items.map(function(it) {
             var s = {};
@@ -7215,12 +7628,12 @@ function renderPayCodePage() {
     + '<div id="payUploadPane" style="' + (paycodeTab === 'gen' ? '' : 'display:none') + '">'
     +   '<div style="padding:14px 18px;background:#fff;border:1px solid #e5e7eb;border-radius:8px">'
     +     '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'
-    +       '<span style="font-weight:600">上传 Excel/CSV（列：员工编号 + 金额，VND 整数）</span>'
+    +       '<span style="font-weight:600">上传 Excel/CSV（列：员工编号 + 金额，金额单位 K 盾）</span>'
     +       '<input type="file" id="paycodeFile" accept=".xlsx,.xls,.csv" style="font-size:12px">'
     +       '<button class="btn btn-primary btn-sm" id="paycodeGenBtn" disabled><i class="fas fa-qrcode"></i> 生成收款码</button>'
     +       '<button class="btn btn-sm" id="paycodeTplBtn">下载模板</button>'
     +     '</div>'
-    +     '<p style="font-size:12px;color:#6b7280;margin:8px 0 0">每行生成一个「带金额 VietQR」：手机银行/支付 App 扫码后自动带出收款账号+金额；逐张核对后付款，可标记【已发】留痕；每次生成自动归档为一个批次，可到「批次历史」重开。员工编号须与「直播员工-员工编号」一致，金额为纯整数越南盾（如 3000000）。</p>'
+    +     '<p style="font-size:12px;color:#6b7280;margin:8px 0 0">每行生成一个「带金额 VietQR」：手机银行/支付 App 扫码后自动带出收款账号+金额；逐张核对后付款，可标记【已发】留痕；每次生成自动归档为一个批次，可到「批次历史」重开。员工编号须与「直播员工-员工编号」一致（支持 57 或 00057，自动补零）；<b>金额以 K 盾为单位</b>（1 K 盾 = 1,000 VND，如 3000 表示 3,000,000 VND），导入时自动换算。</p>'
     +   '</div>'
     + '</div>'
     + '<div id="paycodeBody"><p style="color:#9ca3af;font-size:13px">上传文件后点击「生成收款码」，或在「批次历史」查看过往批次。</p></div>';
@@ -7255,7 +7668,7 @@ function payApplyPaycodeTitle() {
 
 function paycodeDownloadTpl() {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\uFEFF员工编号,金额\n00001,3000000\n00002,4500000\n'], { type: 'text/csv;charset=utf-8' }));
+  a.href = URL.createObjectURL(new Blob(['\uFEFF员工编号,金额(K盾)\n00001,3000\n00002,4500\n'], { type: 'text/csv;charset=utf-8' }));
   a.download = '工资代发收款码模板.csv';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
@@ -7476,6 +7889,9 @@ async function paycodeBatches() {
     const hasPaid = (b.paid_rows || 0) > 0;
     const tr = document.createElement('tr');
     tr.style.cssText = 'border-bottom:1px solid #f1f3f5';
+    const delBtn = hasPaid
+      ? '<button class="btn btn-sm" style="font-size:11px;color:#d1d5db;cursor:not-allowed" disabled title="含已发记录，不可删除">删除</button>'
+      : '<button class="btn btn-sm btn-write" style="font-size:11px;color:#dc2626" onclick="paycodeBatchDelete(' + b.id + ', this)">删除</button>';
     tr.innerHTML = '<td style="padding:7px">#' + b.id + '</td>'
       + '<td>' + esc(b.created_at || '') + '</td>'
       + '<td>' + esc(b.created_by || '-') + '</td>'
@@ -7483,10 +7899,24 @@ async function paycodeBatches() {
       + '<td><b>' + fmtVND(b.total_amount || 0) + '</b> VND</td>'
       + '<td style="color:' + (hasPaid ? '#16a34a' : '#9ca3af') + '">' + (b.paid_rows || 0) + '</td>'
       + '<td>' + (b.remark ? '<span style="color:#374151">' + esc(b.remark) + '</span>' : '<span style="color:#d1d5db">—</span>') + '</td>'
-      + '<td><button class="btn btn-sm" style="font-size:11px" onclick="paycodeBatchOpen(' + b.id + ')">查看</button></td>';
+      + '<td style="white-space:nowrap"><button class="btn btn-sm" style="font-size:11px" onclick="paycodeBatchOpen(' + b.id + ')">查看</button> ' + delBtn + '</td>';
     tb.appendChild(tr);
   });
   body.appendChild(tbl);
+}
+
+/* 删除批次（后端二次校验：含已发记录拒绝） */
+async function paycodeBatchDelete(batchId, btn) {
+  if (!confirm('删除批次 #' + batchId + '？\n该批次的收款码记录将一并删除（含失败行），不可恢复。')) return;
+  if (btn) { btn.disabled = true; btn.textContent = '删除中…'; }
+  try {
+    const r = await api('paycode/batches/' + batchId, { method: 'DELETE' });
+    showToast('批次 #' + batchId + ' 已删除（' + (r.removed_records || 0) + ' 笔记录）', 'success');
+    paycodeBatches();
+  } catch (e) {
+    showToast('删除失败：' + e.message, 'error');
+    if (btn) { btn.disabled = false; btn.textContent = '删除'; }
+  }
 }
 
 /* 打开某个批次（重开二维码） */
@@ -7801,7 +8231,7 @@ function selfFormsBuildForm() {
     const box = document.createElement('div');
     box.style.cssText = 'background:#fff;border-radius:10px;max-width:520px;width:94%;max-height:88vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.25)';
     box.innerHTML =
-      '<div style="padding:12px 16px;border-bottom:1px solid #e5e7eb;background:#fef3c7;border-radius:10px 10px 0 0;font-size:14px"><b>新员工建档</b> — 通过后将创建新档案，请补充：</div>'
+      '<div style="padding:12px 16px;border-bottom:1px solid #e5e7eb;background:#fef3c7;border-radius:10px 10px 0 0;font-size:14px"><b>新员工建档</b> — 通过后将创建新档案，请补充：<br><span style="font-size:12px;color:#92400e">⚠️ 注意选择「业务域」：游戏域人员将建档到游戏员工表（游戏管理可见）</span></div>'
       + '<div style="padding:14px 16px">'
       + '<label class="field"><span>员工编号 *</span><input id="sfbEmpNo" value="' + esc(nxt) + '" ' + inp + '></label>'
       + '<label class="field"><span>昵称（中国团队称呼）</span><input id="sfbNick" placeholder="留空=真实姓名" ' + inp + '></label>'
@@ -7842,4 +8272,546 @@ function selfFormsBuildForm() {
       resolve(payload);
     });
   });
+}
+
+/* ================= 月度工资表（底薪折算）20261207 ================= */
+
+const SALARY_WD = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+function scheduleDayOffLabel(v) {
+  const n = parseInt(v, 10);
+  return (n >= 1 && n <= 7) ? SALARY_WD[n - 1] : '';
+}
+
+const salaryState = { month: '', mode: 'simple', items: [], summary: null, dirty: {} };
+
+function prevMonthStr() {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function salaryRoundK(x) { return Math.round(x / 1000) * 1000; }
+
+function renderSalaryPage() {
+  const main = $('#adminMain');
+  main.innerHTML = '';
+  if (!salaryState.month) salaryState.month = prevMonthStr();
+
+  // ---- 工具条 ----
+  const bar = document.createElement('div');
+  bar.className = 'filter-bar';
+  bar.style.flexWrap = 'wrap';
+  bar.innerHTML =
+    '<label style="margin-right:6px">月份</label>' +
+    '<input type="month" id="salaryMonth" value="' + salaryState.month + '" style="margin-right:12px">' +
+    '<label style="margin-right:6px">出勤模式</label>' +
+    '<select id="salaryMode" style="margin-right:12px">' +
+    '  <option value="simple"' + (salaryState.mode === 'simple' ? ' selected' : '') + '>简单（当月天数−5）</option>' +
+    '  <option value="precise"' + (salaryState.mode === 'precise' ? ' selected' : '') + '>精确（按休息日）</option>' +
+    '</select>' +
+    '<button class="btn" id="salaryReloadBtn">↻ 重新计算</button>' +
+    '<button class="btn btn-primary btn-write" id="salarySaveAdjBtn">保存调整</button>' +
+    '<button class="btn btn-write" id="salarySnapBtn">保存快照</button>' +
+    '<button class="btn" id="salaryXlsxBtn">导出 Excel</button>' +
+    '<button class="btn btn-write" id="salarySyncDayoffBtn" title="从主播源表副本（streamer_users）按越南真名/中文名匹配，写入员工休息日；只补空不覆盖">⟳ 同步休息日</button>' +
+    '<div class="spacer"></div>';
+  main.appendChild(bar);
+
+  const tip = document.createElement('div');
+  tip.id = 'salaryTip';
+  tip.style.cssText = 'font-size:12px;color:#6b7280;margin:4px 0 10px 2px;line-height:1.7';
+  main.appendChild(tip);
+
+  const tableWrap = document.createElement('div');
+  tableWrap.className = 'table-wrap';
+  tableWrap.id = 'salaryTableWrap';
+  main.appendChild(tableWrap);
+
+  const footNote = document.createElement('div');
+  footNote.id = 'salaryFoot';
+  footNote.style.cssText = 'font-size:12px;color:#6b7280;margin:8px 0 18px 2px';
+  main.appendChild(footNote);
+
+  const snapTitle = document.createElement('div');
+  snapTitle.style.cssText = 'font-weight:600;margin:14px 0 6px 2px;font-size:13px';
+  snapTitle.textContent = '本月快照';
+  main.appendChild(snapTitle);
+
+  const snapWrap = document.createElement('div');
+  snapWrap.id = 'salarySnapWrap';
+  main.appendChild(snapWrap);
+
+  $('#salaryMonth').addEventListener('change', e => {
+    salaryState.month = e.target.value || prevMonthStr();
+    salaryState.dirty = {};
+    loadSalaryMonth();
+  });
+  $('#salaryMode').addEventListener('change', e => {
+    salaryState.mode = e.target.value;
+    salaryState.dirty = {};
+    loadSalaryMonth();
+  });
+  $('#salaryReloadBtn').addEventListener('click', () => { salaryState.dirty = {}; loadSalaryMonth(); });
+  $('#salarySaveAdjBtn').addEventListener('click', saveSalaryAdjust);
+  $('#salarySnapBtn').addEventListener('click', saveSalarySnapshot);
+  $('#salaryXlsxBtn').addEventListener('click', async () => {
+    // 所见即所得：导出前先同步页面上的请假/核定，避免 Excel 与页面不一致
+    try {
+      await api('salary/adjust', { method: 'POST', json: { month: salaryState.month, rows: salaryRowsPayload() } });
+    } catch (err) {
+      showToast('同步请假失败：' + err.message, 'error');
+      return;
+    }
+    downloadFile('api/salary/monthly.xlsx?month=' + encodeURIComponent(salaryState.month) +
+                 '&mode=' + encodeURIComponent(salaryState.mode), 'salary-' + salaryState.month + '.xlsx', '正在生成 Excel…');
+  });
+  $('#salarySyncDayoffBtn').addEventListener('click', syncSalaryDayOff);
+
+  loadSalaryMonth();
+}
+
+async function loadSalaryMonth() {
+  const wrap = $('#salaryTableWrap');
+  if (wrap) wrap.innerHTML = '<div style="padding:20px;color:#6b7280">加载中…</div>';
+  try {
+    const data = await api('salary/monthly?month=' + encodeURIComponent(salaryState.month) +
+                           '&mode=' + encodeURIComponent(salaryState.mode));
+    salaryState.items = data.items || [];
+    salaryState.summary = data.summary || {};
+    salaryState.mode = data.mode || salaryState.mode;
+    renderSalaryTable();
+    loadSalarySnapshots();
+  } catch (err) {
+    showToast(err.message, 'error');
+    if (wrap) wrap.innerHTML = '<div style="padding:20px;color:#dc2626">' + esc(err.message) + '</div>';
+  }
+}
+
+function renderSalaryTable() {
+  const wrap = $('#salaryTableWrap');
+  if (!wrap) return;
+  const s = salaryState.summary || {};
+  const tip = $('#salaryTip');
+  if (tip) {
+    tip.innerHTML = (salaryState.mode === 'precise'
+      ? '精确模式：应出勤 = 当月天数 − 该员工休息日星期出现次数（未设休息日回退简单口径并标 ⚠️）；自动出勤 = 计薪区间内除去休息日的天数'
+      : '简单模式：应出勤 = 当月天数 − 5（' + (s.days_in_month || 0) + ' 天 → ' + (s.base_days || 0) + ' 天）；自动出勤 = 计薪区间天数 × 应出勤 ÷ 当月天数（四舍五入）')
+      + ' ｜ 计薪区间 = max(月初, 入职日) ~ min(月末, 离职日)，入职/离职当天计入'
+      + ' ｜ 实发出勤 = 自动出勤 − 请假；实发工资 = 合同工资 ÷ 应出勤 × 实发出勤（千位取整）';
+  }
+
+  if (!salaryState.items.length) {
+    wrap.innerHTML = '<div style="padding:20px;color:#6b7280">该月无计薪员工</div>';
+    const foot = $('#salaryFoot');
+    if (foot) foot.textContent = '';
+    return;
+  }
+
+  const cols = ['工号', '昵称', '越南姓名', '岗位', '休息日', '状态', '合同工资',
+                '应出勤', '自动出勤', '请假', '核定出勤', '实发出勤', '实发工资', '计算公式'];
+  let h = '<table class="data-table"><thead><tr>';
+  cols.forEach(c => { h += '<th>' + c + '</th>'; });
+  h += '</tr></thead><tbody>';
+
+  salaryState.items.forEach((it, idx) => {
+    const hasFlag = (it.flags || []).length > 0;
+    const noPay = (it.flags || []).some(f => f.indexOf('强制不计薪') >= 0);
+    const warn = !noPay && (it.flags || []).some(f => f.indexOf('超出') >= 0 || f.indexOf('异常') >= 0 || f.indexOf('无合同工资') >= 0);
+    h += '<tr' + (noPay ? ' style="background:#f9fafb;color:#9ca3af"' : (warn ? ' style="background:#fef2f2"' : '')) + '>';
+    h += '<td>' + esc(it.emp_no) + '</td>';
+    h += '<td>' + esc(it.nickname) + '</td>';
+    h += '<td>' + esc(it.real_name) + '</td>';
+    h += '<td>' + esc(it.position) + '</td>';
+    h += '<td>' + esc(it.day_off_label || '—') + '</td>';
+    h += '<td>' + esc(it.status) + '</td>';
+    h += '<td style="text-align:right">' + (it.salary ? fmtVND(it.salary) : '<span style="color:#dc2626">未设置</span>') + '</td>';
+    h += '<td style="text-align:center">' + it.base_days + '</td>';
+    h += '<td style="text-align:center">' + it.auto_days + '</td>';
+    h += '<td style="text-align:center"><input type="number" step="0.5" min="0" style="width:64px;text-align:center" ' +
+         'data-emp="' + esc(it.emp_no) + '" data-idx="' + idx + '" class="salaryLeaveInput" value="' + (it.leave_days || 0) + '"></td>';
+    h += '<td style="text-align:center"><input type="number" step="0.5" min="0" style="width:64px;text-align:center" placeholder="自动" ' +
+         'data-emp="' + esc(it.emp_no) + '" data-idx="' + idx + '" class="salaryOverrideInput" value="' +
+         (it.override_days === null || it.override_days === undefined ? '' : it.override_days) + '"></td>';
+    h += '<td style="text-align:center" id="salaryActual' + idx + '">' + it.actual_days + '</td>';
+    h += '<td style="text-align:right;font-weight:600" id="salaryPay' + idx + '">' +
+         (noPay ? '<span style="color:#9ca3af">不计薪</span>' : fmtVND(it.pay)) + '</td>';
+    h += '<td style="font-size:11px;color:#6b7280">' + esc(it.formula) +
+         (hasFlag ? '<br><span style="color:#b45309">⚠️ ' + esc((it.flags || []).join('；')) + '</span>' : '') + '</td>';
+    h += '</tr>';
+  });
+
+  const total = salaryState.items.reduce((a, b) => a + (b.pay || 0), 0);
+  h += '<tr style="background:#f9fafb;font-weight:600">' +
+       '<td colspan="6">合计 ' + salaryState.items.length + ' 人</td>' +
+       '<td></td><td></td><td></td><td></td><td></td><td></td>' +
+       '<td style="text-align:right" id="salaryTotalPay">' + fmtVND(total) + '</td><td></td></tr>';
+  h += '</tbody></table>';
+  wrap.innerHTML = h;
+
+  const foot = $('#salaryFoot');
+  if (foot) {
+    foot.textContent = '薪资基数取「转正底薪 formal_salary」，为空取「试用期底薪 probation_salary」，两者皆空则口径显示「—」并标「档案无合同工资」；' +
+      '请假天数修改后点「保存请假」入库，入库后实发工资按后端重算。';
+  }
+
+  $$('.salaryLeaveInput').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const idx = parseInt(inp.dataset.idx, 10);
+      const it = salaryState.items[idx];
+      if (!it) return;
+      let v = parseFloat(inp.value);
+      if (isNaN(v) || v < 0) v = 0;
+      it.leave_days = v;
+      salaryRecalcRow(idx);
+    });
+  });
+  $$('.salaryOverrideInput').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const idx = parseInt(inp.dataset.idx, 10);
+      const it = salaryState.items[idx];
+      if (!it) return;
+      const raw = inp.value.trim();
+      if (raw === '') {
+        it.override_days = null;
+      } else {
+        let v = parseFloat(raw);
+        if (isNaN(v) || v < 0) v = 0;
+        it.override_days = v;
+      }
+      salaryRecalcRow(idx);
+    });
+  });
+}
+
+// 单行重算：核定出勤非空时优先；否则 自动出勤 − 请假
+function salaryRecalcRow(idx) {
+  const it = salaryState.items[idx];
+  if (!it) return;
+  const hasOverride = (it.override_days !== null && it.override_days !== undefined && it.override_days !== '');
+  it.actual_days = hasOverride
+    ? Math.max(0, parseFloat(it.override_days) || 0)
+    : Math.max(0, (it.auto_days || 0) - (it.leave_days || 0));
+  const noPay = (it.flags || []).some(f => f.indexOf('强制不计薪') >= 0);
+  it.pay = noPay ? 0 : (it.base_days ? salaryRoundK(it.salary / it.base_days * it.actual_days) : 0);
+  it.formula = noPay ? '强制不计薪（不计入实发）'
+    : it.salary.toLocaleString('en-US') + ' ÷ ' + it.base_days + ' × ' + it.actual_days +
+      ' = ' + it.pay.toLocaleString('en-US');
+  salaryState.dirty[it.emp_no] = true;
+  const aEl = $('#salaryActual' + idx);
+  const pEl = $('#salaryPay' + idx);
+  if (aEl) aEl.textContent = it.actual_days;
+  if (pEl) pEl.innerHTML = noPay ? '<span style="color:#9ca3af">不计薪</span>' : fmtVND(it.pay);
+  const tEl = $('#salaryTotalPay');
+  if (tEl) tEl.textContent = fmtVND(salaryState.items.reduce((a, b) => a + (b.pay || 0), 0));
+}
+
+async function saveSalaryAdjust() {
+  if (!salaryState.items.length) { showToast('无数据可保存', 'error'); return; }
+  try {
+    const data = await api('salary/adjust', { method: 'POST', json: { month: salaryState.month, rows: salaryRowsPayload() } });
+    showToast('已保存 ' + (data.saved || 0) + ' 人的请假/核定', 'success');
+    salaryState.dirty = {};
+    loadSalaryMonth();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function saveSalarySnapshot() {
+  const remark = prompt('快照备注（可空）：', '');
+  if (remark === null) return;
+  try {
+    // 所见即所得：先把页面上未提交的请假/核定同步入库，再按库值重算快照
+    await api('salary/adjust', { method: 'POST', json: { month: salaryState.month, rows: salaryRowsPayload() } });
+    await api('salary/snapshot', { method: 'POST', json: { month: salaryState.month, mode: salaryState.mode, remark: remark } });
+    showToast('已同步请假并保存快照', 'success');
+    salaryState.dirty = {};
+    loadSalaryMonth();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// 当前页面上的请假/核定值 → 提交格式
+function salaryRowsPayload() {
+  return salaryState.items.map(it => ({
+    emp_no: it.emp_no,
+    leave_days: it.leave_days || 0,
+    override_days: (it.override_days === null || it.override_days === undefined || it.override_days === '') ? null : it.override_days,
+  }));
+}
+
+async function loadSalarySnapshots() {
+  const wrap = $('#salarySnapWrap');
+  if (!wrap) return;
+  try {
+    const list = await api('salary/snapshots?month=' + encodeURIComponent(salaryState.month));
+    if (!list.length) {
+      wrap.innerHTML = '<div style="color:#9ca3af;font-size:12px">暂无快照</div>';
+      return;
+    }
+    let h = '<table class="data-table"><thead><tr><th>ID</th><th>保存时间</th><th>模式</th>' +
+            '<th>人数</th><th>实发合计</th><th>备注</th><th>操作人</th><th>操作</th></tr></thead><tbody>';
+    list.forEach(s => {
+      const sum = s.summary || {};
+      h += '<tr><td>' + s.id + '</td><td>' + esc(s.created_at || '') + '</td>' +
+           '<td>' + (s.mode === 'precise' ? '精确' : '简单') + '</td>' +
+           '<td>' + (sum.count || 0) + '</td>' +
+           '<td style="text-align:right">' + fmtVND(sum.total_pay || 0) + '</td>' +
+           '<td>' + esc(s.remark || '') + '</td>' +
+           '<td>' + esc(s.created_by || '') + '</td>' +
+           '<td><button class="btn btn-sm" data-snap="' + s.id + '">导出 Excel</button> ' +
+           '<button class="btn btn-sm" data-snapdel="' + s.id + '">删除</button></td></tr>';
+    });
+    h += '</tbody></table>';
+    wrap.innerHTML = h;
+    $$('[data-snap]', wrap).forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.snap;
+      const snap = list.find(x => String(x.id) === String(id)) || {};
+      // 文件名以快照备注作为后缀（非法字符替换为_；备注为空回退 snap<id>）
+      const remark = String(snap.remark || '').trim().replace(/[\\/:*?"<>|\r\n\t]/g, '_').slice(0, 40).trim();
+      const suffix = remark || ('snap' + id);
+      const month = snap.month || salaryState.month || '';
+      downloadFile('api/salary/snapshot/' + id + '.xlsx',
+                   'salary-' + month + '-' + suffix + '.xlsx', '正在导出…');
+    }));
+    $$('[data-snapdel]', wrap).forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('确认删除该快照？')) return;
+      try {
+        await api('salary/snapshot/' + b.dataset.snapdel, { method: 'DELETE' });
+        showToast('已删除', 'success');
+        loadSalarySnapshots();
+      } catch (err) { showToast(err.message, 'error'); }
+    }));
+  } catch (err) {
+    wrap.innerHTML = '<div style="color:#dc2626;font-size:12px">' + esc(err.message) + '</div>';
+  }
+}
+
+async function syncSalaryDayOff() {
+  if (!confirm('从主播源表（streamer_users）同步休息日到员工档案？只补空值，不覆盖已有设置。')) return;
+  try {
+    const data = await api('salary/sync-dayoff', { method: 'POST', json: {} });
+    const m = (data.matched || []).length;
+    const u = (data.unmatched || []).length;
+    const sk = (data.skipped_existing || []).length;
+    let msg = '匹配写入 ' + m + ' 人；已有值跳过 ' + sk + ' 人；未匹配 ' + u + ' 人';
+    if (u) {
+      msg += '（未匹配：' + (data.unmatched || []).map(x => x.nickname || x.emp_no).join('、') + '）';
+    }
+    showToast(msg, m ? 'success' : '', 6000);
+    loadSalaryMonth();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// ==================== 账号封禁/解封（20261208）====================
+// 流程：账号列表(本地) → 查状态(GM 实时，只读) → 发起申请(pending，不直接执行)
+//      → 飞书通知 + 后台待确认 → 人工确认 → GM 执行（永久封禁/解封）
+async function renderGameBanPage() {
+  const main = $('#adminMain');
+  main.innerHTML = `
+    <div style="padding:0 0 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <select id="gbGuildSel" style="max-width:220px"></select>
+      <input id="gbKeyword" placeholder="昵称 / UID / 军团名" style="width:220px">
+      <select id="gbStatusSel">
+        <option value="">全部状态</option><option>正常</option><option>封禁</option><option>下野</option>
+      </select>
+      <button class="btn" id="gbSearchBtn">查询</button>
+      <button class="btn btn-ghost" id="gbResetBtn">重置</button>
+      <span style="font-size:12px;color:#9ca3af">本地状态仅供参考，封禁/解封以 GM 实时状态为准（发起与确认时均自动重查）。</span>
+    </div>
+    <div style="margin-bottom:14px;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+      <div style="background:#f9fafb;padding:8px 12px;font-weight:600">已维护账号（game_accounts）</div>
+      <div class="table-wrap" style="max-height:380px"><table class="data-table" id="gbAccountTable">
+        <thead><tr><th>UID</th><th>昵称</th><th>军团</th><th>服务器</th><th>本地状态</th><th>GM 状态</th><th>操作</th></tr></thead>
+        <tbody id="gbAccountBody"></tbody></table></div>
+    </div>
+    <div style="margin-bottom:14px;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+      <div style="background:#f9fafb;padding:8px 12px;font-weight:600">待确认申请 <span id="gbPendingCount" style="color:#dc2626"></span></div>
+      <div class="table-wrap" style="max-height:300px"><table class="data-table" id="gbPendingTable">
+        <thead><tr><th>单号</th><th>UID/昵称</th><th>操作</th><th>原因</th><th>申请人</th><th>申请时间</th><th>操作</th></tr></thead>
+        <tbody id="gbPendingBody"></tbody></table></div>
+    </div>
+    <div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+      <div style="background:#f9fafb;padding:8px 12px;font-weight:600">历史记录</div>
+      <div class="table-wrap" style="max-height:300px"><table class="data-table" id="gbHistoryTable">
+        <thead><tr><th>单号</th><th>UID/昵称</th><th>操作</th><th>状态</th><th>原因</th><th>申请人</th><th>确认人</th><th>GM 返回</th><th>备注</th><th>时间</th></tr></thead>
+        <tbody id="gbHistoryBody"></tbody></table></div>
+    </div>`;
+  await gbLoadGuilds();
+  $('#gbSearchBtn').addEventListener('click', () => gbLoadAccounts());
+  $('#gbResetBtn').addEventListener('click', () => {
+    $('#gbGuildSel').value = '';
+    $('#gbKeyword').value = '';
+    $('#gbStatusSel').value = '';
+    gbLoadAccounts();
+  });
+  $('#gbKeyword').addEventListener('keydown', e => { if (e.key === 'Enter') gbLoadAccounts(); });
+  gbLoadAccounts();
+  gbLoadRequests();
+}
+
+async function gbLoadGuilds() {
+  const sel = $('#gbGuildSel');
+  sel.innerHTML = '<option value="">全部军团</option>';
+  try {
+    const res = await api('guilds?page=1&page_size=200');
+    const items = (res && res.items) || [];
+    items.forEach(g => {
+      const opt = document.createElement('option');
+      opt.value = g.id;
+      opt.textContent = g.name + (g.server ? '（' + g.server + '）' : '');
+      sel.appendChild(opt);
+    });
+  } catch (e) { /* 军团下拉失败不阻塞 */ }
+}
+
+async function gbLoadAccounts() {
+  const qs = [];
+  const g = $('#gbGuildSel').value;
+  const k = $('#gbKeyword').value.trim();
+  const s = $('#gbStatusSel').value;
+  if (g) qs.push('guild_id=' + encodeURIComponent(g));
+  if (k) qs.push('keyword=' + encodeURIComponent(k));
+  if (s) qs.push('status=' + encodeURIComponent(s));
+  const body = $('#gbAccountBody');
+  body.innerHTML = '<tr><td colspan="7" style="color:#9ca3af">加载中…</td></tr>';
+  try {
+    const res = await api('gameban/accounts?' + qs.join('&'));
+    const items = (res && res.items) || [];
+    if (!items.length) {
+      body.innerHTML = '<tr><td colspan="7" style="color:#9ca3af">无账号（请先在「账号」模块维护）</td></tr>';
+      return;
+    }
+    body.innerHTML = items.map(a => `
+      <tr data-uid="${esc(a.game_uid)}" data-id="${a.id}">
+        <td>${esc(a.game_uid)}</td>
+        <td>${esc(a.nickname || '')}</td>
+        <td>${esc(a.guild_name || '')}</td>
+        <td>${esc(a.server_id || '')}</td>
+        <td><span class="tag" style="${a.status === '封禁' ? 'background:#fee2e2;color:#dc2626' : 'background:#eef2f7'}">${esc(a.status || '')}</span></td>
+        <td><span class="gb-gm-state" style="color:#9ca3af">—</span></td>
+        <td>
+          <button class="btn btn-sm" data-act="check">查状态</button>
+          <button class="btn btn-sm btn-danger" data-act="ban">封禁</button>
+          <button class="btn btn-sm btn-write" data-act="unban">解封</button>
+        </td>
+      </tr>`).join('');
+    body.querySelectorAll('button[data-act]').forEach(b => b.addEventListener('click', async () => {
+      const tr = b.closest('tr');
+      const id = +tr.dataset.id;
+      const uid = tr.dataset.uid;
+      const act = b.dataset.act;
+      if (act === 'check') {
+        try {
+          const d = await api('gameban/check-state', { method: 'POST', json: { account_id: id } });
+          const cell = tr.querySelector('.gb-gm-state');
+          cell.textContent = (d.gm_status === null ? 'GM 未查到' : d.gm_status_label);
+          cell.style.color = (d.gm_status === null || d.gm_status === 0) ? '#16a34a' : '#dc2626';
+          if (d.differs) {
+            showToast('GM 状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考，不自动改）', 'error');
+          } else {
+            showToast('GM 状态：' + (d.gm_status === null ? '未查到该 UID' : d.gm_status_label), 'success');
+          }
+        } catch (e) { showToast(e.message, 'error'); }
+      } else {
+        gbAskRequest(id, uid, act);
+      }
+    }));
+  } catch (e) {
+    body.innerHTML = '<tr><td colspan="7" style="color:#dc2626">' + esc(e.message) + '</td></tr>';
+  }
+}
+
+function gbAskRequest(accountId, uid, action) {
+  const reason = prompt(action === 'ban' ? '封禁（永久）原因：' : '解封原因：', '');
+  if (reason === null) return;
+  if (!reason.trim()) { showToast('原因不能为空', 'error'); return; }
+  gbSendRequest(accountId, action, reason.trim());
+}
+
+async function gbSendRequest(accountId, action, reason) {
+  try {
+    const r = await api('gameban/request', { method: 'POST', json: { account_id: accountId, action, reason } });
+    showToast('已发起「' + (action === 'ban' ? '封禁' : '解封') + '」单号 ' + r.req_no +
+      (r.push_ok ? '，已推送飞书' : '，飞书未推送：' + (r.push_err || '')), r.push_ok ? 'success' : 'error');
+    gbLoadRequests();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+async function gbLoadRequests() {
+  try {
+    const res = await api('gameban/requests?status=all&page=1&page_size=100');
+    const items = (res && res.items) || [];
+    const pending = items.filter(x => x.status === 'pending');
+    $('#gbPendingCount').textContent = pending.length ? ('（' + pending.length + ' 条待确认）') : '';
+    const pb = $('#gbPendingBody');
+    if (!pending.length) {
+      pb.innerHTML = '<tr><td colspan="7" style="color:#9ca3af">暂无待确认申请</td></tr>';
+    } else {
+      pb.innerHTML = pending.map(x => `
+        <tr data-id="${x.id}">
+          <td>${esc(x.req_no)}</td>
+          <td>${esc(x.game_uid)}（${esc(x.nickname || x.nickname_snapshot || '')}）</td>
+          <td>${x.action === 'ban' ? '<span style="color:#dc2626">封禁（永久）</span>' : '<span style="color:#16a34a">解封</span>'}</td>
+          <td>${esc(x.reason || '')}</td>
+          <td>${esc(x.requested_by || '')}</td>
+          <td>${esc(x.requested_at || '')}</td>
+          <td>
+            <button class="btn btn-sm btn-write" data-confirm="${x.id}">确认执行</button>
+            <button class="btn btn-sm btn-danger" data-reject="${x.id}">拒绝</button>
+          </td>
+        </tr>`).join('');
+      pb.querySelectorAll('[data-confirm]').forEach(b => b.addEventListener('click', () => gbConfirm(+b.dataset.confirm)));
+      pb.querySelectorAll('[data-reject]').forEach(b => b.addEventListener('click', () => gbReject(+b.dataset.reject)));
+    }
+    const hb = $('#gbHistoryBody');
+    const done = items.filter(x => x.status !== 'pending');
+    if (!done.length) {
+      hb.innerHTML = '<tr><td colspan="10" style="color:#9ca3af">暂无记录</td></tr>';
+    } else {
+      hb.innerHTML = done.map(x => `
+        <tr>
+          <td>${esc(x.req_no)}</td>
+          <td>${esc(x.game_uid)}（${esc(x.nickname || x.nickname_snapshot || '')}）</td>
+          <td>${x.action === 'ban' ? '封禁' : '解封'}</td>
+          <td>${esc(x.status)}</td>
+          <td>${esc(x.reason || '')}</td>
+          <td>${esc(x.requested_by || '')}</td>
+          <td>${esc(x.confirmed_by || '')}</td>
+          <td title="${esc(x.gm_result || '')}" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((x.gm_result || '').slice(0, 60))}</td>
+          <td>${esc(x.verify_note || '')}</td>
+          <td>${esc(x.confirmed_at || x.requested_at || '')}</td>
+        </tr>`).join('');
+    }
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+async function gbConfirm(id) {
+  if (!confirm('确认执行该申请？执行前会重查 GM 最新状态；若账号状态已变化（如已封禁）将自动拒绝。')) return;
+  try {
+    const r = await api('gameban/requests/' + id + '/confirm', { method: 'POST', json: {} });
+    showToast('已执行：' + r.req_no + '（GM 状态 ' + r.gm_status + '）', 'success');
+    gbLoadRequests();
+    gbLoadAccounts();
+  } catch (e) {
+    showToast(e.message, 'error');
+    gbLoadRequests();
+  }
+}
+
+async function gbReject(id) {
+  const remark = prompt('拒绝原因（可空）：', '');
+  if (remark === null) return;
+  try {
+    await api('gameban/requests/' + id + '/reject', { method: 'POST', json: { remark: remark || '' } });
+    showToast('已拒绝', 'success');
+    gbLoadRequests();
+  } catch (e) { showToast(e.message, 'error'); }
 }

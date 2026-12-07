@@ -9,7 +9,7 @@ import calendar
 import re
 import sqlite3
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from config import MONSTER_DB
 
@@ -201,13 +201,18 @@ BASIS = {
     },
 }
 
+# 当月离职截断版：收入只计 [月初, 离职日+1)，离职后的充值不计入该团长分成（20261027）
+TRUNC_REVENUE_SQL = GUILD_MONTH_REVENUE_SQL.replace(
+    "AND o.created_at < DATE_ADD(%(month_start)s, INTERVAL 1 MONTH)",
+    "AND o.created_at < LEAST(DATE_ADD(%(month_start)s, INTERVAL 1 MONTH), %(emp_end)s)")
+
 def list_leaders(db_path):
     """军团长（含名下无军团的，有底薪）+ GS（从属军团）+ GM 列表，供两级勾选"""
     import sqlite3
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     rows = conn.execute("""
-        SELECT e.id AS emp_id, e.nickname, e.status, e.employment_type,
+        SELECT e.id AS emp_id, e.nickname, e.status, e.employment_type, e.leave_date,
                g.id AS guild_id, g.name AS guild_name, g.cn_name AS guild_cn_name, g.game_guild_id, g.server, g.operation_type, g.status AS guild_status
         FROM employees e LEFT JOIN guilds g ON g.leader_employee_id = e.id
         WHERE e.position = '军团长' OR g.leader_employee_id IS NOT NULL
@@ -218,7 +223,8 @@ def list_leaders(db_path):
     for r in rows:
         l = leaders.setdefault(r["emp_id"], {
             "id": r["emp_id"], "nickname": r["nickname"], "status": r["status"],
-            "employment_type": r["employment_type"], "position": "军团长", "guilds": []})
+            "employment_type": r["employment_type"], "leave_date": r["leave_date"],
+            "position": "军团长", "guilds": []})
         if r["guild_id"] is None:
             continue  # 名下无军团的团长：只出人头，便于勾选底薪
         l["guilds"].append({"id": r["guild_id"], "name": r["guild_name"],
@@ -231,14 +237,15 @@ def list_leaders(db_path):
     conn2.row_factory = sqlite3.Row
     # GS（从属军团但非团长）
     for e in conn2.execute("""
-            SELECT e.id, e.nickname, e.status, e.employment_type,
+            SELECT e.id, e.nickname, e.status, e.employment_type, e.leave_date,
                    g.id AS guild_id, g.name AS guild_name, g.cn_name AS guild_cn_name,
                    g.game_guild_id, g.server, g.operation_type, g.status AS guild_status
             FROM employees e LEFT JOIN guilds g ON e.guild_id = g.id
             WHERE e.position = 'GS'
             ORDER BY e.status = '离职', e.nickname""").fetchall():
         entry = {"id": e["id"], "nickname": e["nickname"], "status": e["status"],
-                 "employment_type": e["employment_type"], "position": "GS", "guilds": []}
+                 "employment_type": e["employment_type"], "leave_date": e["leave_date"],
+                 "position": "GS", "guilds": []}
         if e["guild_id"]:
             entry["guilds"].append({"id": e["guild_id"], "name": e["guild_name"],
                                     "cn_name": e["guild_cn_name"],
@@ -249,10 +256,11 @@ def list_leaders(db_path):
         result.append(entry)
     # GM（不带团）
     for e in conn2.execute(
-            "SELECT id, nickname, status, employment_type FROM employees WHERE position = 'GM'"
+            "SELECT id, nickname, status, employment_type, leave_date FROM employees WHERE position = 'GM'"
             " ORDER BY status = '离职', nickname").fetchall():
         result.append({"id": e["id"], "nickname": e["nickname"], "status": e["status"],
-                       "employment_type": e["employment_type"], "position": "GM", "guilds": []})
+                       "employment_type": e["employment_type"], "leave_date": e["leave_date"],
+                       "position": "GM", "guilds": []})
     conn2.close()
     return result
 
@@ -281,9 +289,19 @@ def _month_bounds(month):
     return f"{month}-01", f"{month}-{month_days:02d}"
 
 
+def _left_in_month(leave_date, month):
+    """离职日是否落在统计月份内（month='YYYY-MM'）。
+    用于跨月结算防漏：默认模式下当月离职的员工仍列出，更早离职的隐藏。"""
+    ld = _parse_ymd(leave_date)
+    return bool(ld) and f"{ld.year:04d}-{ld.month:02d}" == month[:7]
+
+
 def _fetch_employee_uids(db_path, emp_ids, guild_ids=None):
     """返回 {employee_id: [game_uid, ...]}（仅 employees/game_accounts 关联的游戏账号）。
-    guild_ids 不为 None 时，只返回所属军团在该列表内的账号（用于手动勾选军团模式）。"""
+    guild_ids 不为 None 时（勾选军团模式）：只统计「名下有团 ∈ 勾选列表」的员工——
+    团长按 guilds.leader_employee_id、GS 按 employees.guild_id 挂靠判定，且取其全部账号。
+    （账号 guild_id 为登记快照：团长先登记账号、后建档军团时该字段为空，按账号过滤会漏统计；
+    20261023 修复改为按员工归属归口，账号级 guild_id 不再参与过滤。）"""
     if not emp_ids:
         return {}
     placeholders = ",".join("?" * len(emp_ids))
@@ -294,7 +312,16 @@ def _fetch_employee_uids(db_path, emp_ids, guild_ids=None):
     )
     if guild_ids:
         g_placeholders = ",".join("?" * len(guild_ids))
-        sql += f" AND guild_id IN ({g_placeholders})"
+        sql += (
+            " AND employee_id IN ("
+            "  SELECT DISTINCT leader_employee_id FROM guilds"
+            f"    WHERE leader_employee_id IS NOT NULL AND id IN ({g_placeholders})"
+            "  UNION"
+            "  SELECT DISTINCT id FROM employees"
+            f"    WHERE guild_id IN ({g_placeholders})"
+            ")"
+        )
+        params.extend(guild_ids)
         params.extend(guild_ids)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
@@ -365,20 +392,21 @@ def _fetch_activity(uids_by_emp, month):
 
 
 def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="paid",
-                   gm_ids=None, leader_ids=None, deductions=None):
+                   gm_ids=None, leader_ids=None, deductions=None, additions=None):
     """month='YYYY-MM'，返回每团长分成明细。db_path 为 members.db 路径。
     guild_ids: 指定统计哪些军团（优先）；employee_ids: 指定哪些团长；
     都不传=全部非离职团长的团。basis: paid|shipped 收入口径。
     gm_ids: 指定统计哪些 GM（None=默认全部非离职 GM）
     leader_ids: 指定统计哪些名下无军团的团长（None=默认模式下全部非离职）
-    deductions: [{employee_id, amount, remark}] 保存时录入的当月扣除项"""
+    deductions: [{employee_id, amount, remark}] 保存时录入的当月扣除项
+    additions: [{employee_id, amount, remark}] 当月加项（与扣除项对称，计入 total）"""
     import sqlite3
     if not re.match(r"^\d{4}-\d{2}$", month or ""):
         return {"ok": False, "error": "月份格式应为 YYYY-MM"}
     if basis not in BASIS:
         basis = "paid"
 
-    # 扣除项按员工汇总
+    # 扣除项/加项按员工汇总
     deduction_map = {}
     deduction_breakdown = {}
     for d in (deductions or []):
@@ -392,6 +420,20 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
         deduction_breakdown.setdefault(eid, []).append({
             "amount": amt,
             "remark": (d.get("remark") or "").strip(),
+        })
+    addition_map = {}
+    addition_breakdown = {}
+    for a in (additions or []):
+        eid = a.get("employee_id")
+        if eid is None:
+            continue
+        amt = float(a.get("amount") or 0)
+        if amt <= 0:
+            continue
+        addition_map[eid] = addition_map.get(eid, 0) + amt
+        addition_breakdown.setdefault(eid, []).append({
+            "amount": amt,
+            "remark": (a.get("remark") or "").strip(),
         })
 
     rev = run_query(GUILD_MONTH_REVENUE_SQL.format(status_filter=BASIS[basis]["filter"]),
@@ -420,20 +462,37 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
     conn.row_factory = sqlite3.Row
     guilds = conn.execute("""
         SELECT g.id, g.name, g.game_guild_id, g.server, g.operation_type,
-               e.id AS emp_id, e.nickname, e.commission_rate, e.employment_type,
+               e.id AS emp_id, e.nickname, e.emp_no, e.real_name, e.commission_rate, e.employment_type,
                e.probation_salary, e.formal_salary, e.position_allowance, e.gm_allowance,
                e.status AS emp_status, e.position AS emp_position,
                e.entry_date, e.leave_date, e.regular_date
         FROM guilds g JOIN employees e ON g.leader_employee_id = e.id
         UNION ALL
         SELECT g.id, g.name, g.game_guild_id, g.server, g.operation_type,
-               e.id AS emp_id, e.nickname, e.commission_rate, e.employment_type,
+               e.id AS emp_id, e.nickname, e.emp_no, e.real_name, e.commission_rate, e.employment_type,
                e.probation_salary, e.formal_salary, e.position_allowance, e.gm_allowance,
                e.status AS emp_status, e.position AS emp_position,
                e.entry_date, e.leave_date, e.regular_date
         FROM employees e JOIN guilds g ON e.guild_id = g.id AND e.position = 'GS'
     """).fetchall()
     conn.close()
+
+    # 当月离职团长的分成截断：离职日+1 起不计入（与底薪在职折算同口径，20261027）
+    need_trunc = {}
+    for g in guilds:
+        ld = _parse_ymd(g["leave_date"])
+        if ld and f"{ld.year:04d}-{ld.month:02d}" == month[:7]:
+            need_trunc[g["emp_id"]] = (ld + timedelta(days=1)).isoformat()
+    trunc_revenue = {}
+    if need_trunc:
+        for emp_end in set(need_trunc.values()):
+            tr = run_query(TRUNC_REVENUE_SQL.format(status_filter=BASIS[basis]["filter"]),
+                           {"month_start": month + "-01", "emp_end": emp_end})
+            if not tr.get("ok"):
+                continue
+            for cols_row in tr["data"]["rows"]:
+                gid, sid, amount = cols_row
+                trunc_revenue[(str(sid), str(gid))] = float(amount or 0)
 
     items = []
     for g in guilds:
@@ -443,8 +502,8 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
         elif employee_ids is not None:
             if g["emp_id"] not in employee_ids:
                 continue  # 未勾选的团长不统计
-        elif g["emp_status"] == "离职":
-            continue  # 默认离职员工不计算分成
+        elif g["emp_status"] == "离职" and not _left_in_month(g["leave_date"], month):
+            continue  # 默认仅排除非当月离职员工；当月离职的仍列出（跨月结算防漏，20261026）
         alias = SERVER_ALIAS.get(g["server"], "")
         gid_raw = (g["game_guild_id"] or "").strip()
         # 兼容无前缀旧数据：用 server 前缀剥离
@@ -455,7 +514,9 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
                 break
         amount = 0.0
         matched_sid = ""
-        for (sid, gid), amt in revenue.items():
+        # 当月离职团长用截断收入（离职日后充值不计入），其余用全月收入
+        src = trunc_revenue if g["emp_id"] in need_trunc else revenue
+        for (sid, gid), amt in src.items():
             if gid == gid_num and sid_map.get(sid) == alias and alias:
                 amount = amt
                 matched_sid = sid
@@ -469,10 +530,11 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
         commission = round(amount * rate)
         emp_id = g["emp_id"]
         deduction = deduction_map.get(emp_id, 0)
-        total = commission + (base or 0) + (g["position_allowance"] or 0) + (g["gm_allowance"] or 0) - deduction
+        addition = addition_map.get(emp_id, 0)
+        total = commission + (base or 0) + (g["position_allowance"] or 0) + (g["gm_allowance"] or 0) - deduction + addition
         items.append({
             "employee": g["nickname"], "employee_status": g["emp_status"],
-            "employee_id": emp_id,
+            "employee_id": emp_id, "emp_no": g["emp_no"], "real_name": g["real_name"],
             "guild": g["name"], "guild_game_id": gid_raw, "server": g["server"],
             "operation_type": g["operation_type"],
             "revenue": amount, "commission_rate": g["commission_rate"] or "",
@@ -485,6 +547,8 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
             "gm_allowance": g["gm_allowance"] or 0,
             "deduction": deduction,
             "deduction_breakdown": deduction_breakdown.get(emp_id, []),
+            "addition": addition,
+            "addition_breakdown": addition_breakdown.get(emp_id, []),
             "total": total,
             "unmatched": not matched_sid and gid_raw == "",
             "emp_position": g["emp_position"],
@@ -504,8 +568,8 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
                 continue
         elif not default_mode:
             continue  # 手动勾选模式下 GM 只在 gm_ids 中勾选才计入
-        elif e["status"] == "离职":
-            continue
+        elif e["status"] == "离职" and not _left_in_month(e["leave_date"], month):
+            continue  # 同上当月离职防漏（GM，20261026）
         bs = _prorated_base_split(
             e["probation_salary"], e["formal_salary"], e["employment_type"],
             month, e["entry_date"], e["regular_date"], e["leave_date"])
@@ -513,10 +577,11 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
         work_days, month_days = bs["work_days"], bs["month_days"]
         emp_id = e["id"]
         deduction = deduction_map.get(emp_id, 0)
-        total = (base or 0) + (e["position_allowance"] or 0) + (e["gm_allowance"] or 0) - deduction
+        addition = addition_map.get(emp_id, 0)
+        total = (base or 0) + (e["position_allowance"] or 0) + (e["gm_allowance"] or 0) - deduction + addition
         items.append({
             "employee": e["nickname"], "employee_status": e["status"],
-            "employee_id": emp_id,
+            "employee_id": emp_id, "emp_no": e["emp_no"], "real_name": e["real_name"],
             "guild": "（GM 无军团）", "guild_game_id": "", "server": "",
             "operation_type": "",
             "revenue": 0.0, "commission_rate": "", "commission": 0,
@@ -529,6 +594,8 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
             "gm_allowance": e["gm_allowance"] or 0,
             "deduction": deduction,
             "deduction_breakdown": deduction_breakdown.get(emp_id, []),
+            "addition": addition,
+            "addition_breakdown": addition_breakdown.get(emp_id, []),
             "total": total, "unmatched": False, "is_gm": True,
             "expectations": "",
         })
@@ -549,8 +616,8 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
                 continue
         elif not default_mode:
             continue  # 手动勾选模式下只在 leader_ids 勾选才计入
-        elif e["status"] == "离职":
-            continue
+        elif e["status"] == "离职" and not _left_in_month(e["leave_date"], month):
+            continue  # 同上当月离职防漏（无团团长，20261026）
         bs = _prorated_base_split(
             e["probation_salary"], e["formal_salary"], e["employment_type"],
             month, e["entry_date"], e["regular_date"], e["leave_date"])
@@ -558,10 +625,11 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
         work_days, month_days = bs["work_days"], bs["month_days"]
         emp_id = e["id"]
         deduction = deduction_map.get(emp_id, 0)
-        total = (base or 0) + (e["position_allowance"] or 0) + (e["gm_allowance"] or 0) - deduction
+        addition = addition_map.get(emp_id, 0)
+        total = (base or 0) + (e["position_allowance"] or 0) + (e["gm_allowance"] or 0) - deduction + addition
         items.append({
             "employee": e["nickname"], "employee_status": e["status"],
-            "employee_id": emp_id,
+            "employee_id": emp_id, "emp_no": e["emp_no"], "real_name": e["real_name"],
             "guild": "（无归属军团）", "guild_game_id": "", "server": "",
             "operation_type": "",
             "revenue": 0.0, "commission_rate": "", "commission": 0,
@@ -574,6 +642,8 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
             "gm_allowance": e["gm_allowance"] or 0,
             "deduction": deduction,
             "deduction_breakdown": deduction_breakdown.get(emp_id, []),
+            "addition": addition,
+            "addition_breakdown": addition_breakdown.get(emp_id, []),
             "total": total, "unmatched": False,
             "expectations": "",
         })
@@ -600,6 +670,8 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
         s = summary.setdefault(it["employee"], {
             "employee": it["employee"], "employment_type": it["employment_type"],
             "employee_id": it["employee_id"],
+            "employee_status": it.get("employee_status"),
+            "emp_no": it.get("emp_no"), "real_name": it.get("real_name"),
             "revenue": 0.0, "commission": 0, "base_salary": it["base_salary"],
             "base_salary_full": it["base_salary_full"],
             "work_days": it["work_days"], "month_days": it["month_days"],
@@ -616,8 +688,10 @@ def run_commission(month, db_path, employee_ids=None, guild_ids=None, basis="pai
     for s in summary.values():
         s["deduction"] = deduction_map.get(s["employee_id"], 0)
         s["deduction_breakdown"] = deduction_breakdown.get(s["employee_id"], [])
+        s["addition"] = addition_map.get(s["employee_id"], 0)
+        s["addition_breakdown"] = addition_breakdown.get(s["employee_id"], [])
         s["total"] = s["commission"] + (s["base_salary"] or 0) + \
-            (s["position_allowance"] or 0) + (s["gm_allowance"] or 0) - s["deduction"]
+            (s["position_allowance"] or 0) + (s["gm_allowance"] or 0) - s["deduction"] + s["addition"]
         act = activity.get(s["employee_id"], {"active_days": 0, "avg_online_hours": 0.0})
         s["active_days"] = act["active_days"]
         s["avg_online_hours"] = act["avg_online_hours"]
