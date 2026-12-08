@@ -655,7 +655,16 @@ const MODULES = {
             (hasGuild ? '#2563eb' : '#94a3b8') + '"' + tt + '>' +
             esc(hasGuild ? (item.gm_server || '') + ' #' + item.gm_guild_id : '无军团') + '</span>';
         } },
-      { key: 'status', label: '状态' },
+      { key: 'status', label: '状态', render: (v, item) => {
+          // 系统查询结果优先（绿=正常 / 红=封禁）；未查询时显示手动填写的初始状态（黑）
+          if (item.gm_status !== null && item.gm_status !== undefined) {
+            const banned = item.gm_status === 0 || item.gm_status === 2;
+            const tt = item.gm_status_checked_at ? ' title="系统查询于 ' + esc(item.gm_status_checked_at) + '"' : '';
+            return '<span style="color:' + (banned ? '#dc2626' : '#16a34a') + '"' + tt + '>' +
+              esc(item.gm_status_label || String(item.gm_status)) + '</span>';
+          }
+          return '<span style="color:#111827">' + esc(v == null ? '' : v) + '</span>';
+        } },
       { key: 'tiktok_account', label: 'TikTok 账号' },
       { key: 'remark', label: '备注' },
       { key: 'updated_at', label: '修改时间' },
@@ -670,7 +679,9 @@ const MODULES = {
       { key: 'game_uid', label: '游戏 UID', type: 'text', required: true },
       { key: 'nickname', label: '昵称', type: 'text' },
       { key: 'guild_id', label: '所属军团', type: 'searchselect', optionsKind: 'guilds' },
-      { key: 'status', label: '状态', type: 'select', metaKey: 'account_statuses' },
+      { key: 'status', label: '状态', type: 'select', metaKey: 'account_statuses',
+        disabledIf: it => it && it.gm_status !== null && it.gm_status !== undefined,
+        hint: '该字段已被系统查询结果接管（列表显示的颜色状态），不接受手动更新。' },
       { key: 'tiktok_account', label: 'TikTok 账号', type: 'text' },
       { key: 'remark', label: '备注', type: 'textarea', full: true },
     ],
@@ -1477,6 +1488,18 @@ async function openFormModal(moduleKey, item) {
       if (f.required) input.required = true;
       fieldCtrls[f.key] = { getValue: () => input.value, setValue: v => { input.value = v || ''; }, el: input };
       label.appendChild(input);
+    }
+    // 字段级禁用：条件成立时锁定该字段（如账号「状态」已由系统查询接管，不接受手动更新）
+    if (typeof f.disabledIf === 'function' && f.disabledIf(item)) {
+      const ctrl = fieldCtrls[f.key];
+      const el = ctrl && ctrl.el;
+      if (el) {
+        el.disabled = true;
+        el.style.background = '#f3f4f6';
+        el.style.color = '#6b7280';
+        el.style.cursor = 'not-allowed';
+      }
+      fieldCtrls[f.key].disabled = true;
     }
     // 字段常驻提示（输入框外，琥珀色说明块，不随输入消失；20261101）
     if (f.hint) {
@@ -8712,7 +8735,7 @@ async function syncSalaryDayOff() {
 
 // ==================== 账号详情抽屉（20261208 重构）====================
 // 列表精简为 5 列，行点击打开本抽屉；封禁状态查询、封禁/解封、军团归属同步、编辑均在此操作
-function openAccountDrawer(item) {
+function openAccountDrawer(item, opts) {
   const body = $('#drawerBody');
   body.innerHTML = '';
   $('#drawerTitle').textContent = '账号详情：' + (item.nickname || item.game_uid || ('#' + item.id));
@@ -8729,7 +8752,7 @@ function openAccountDrawer(item) {
     ['本地昵称', item.nickname],
     ['所属员工', optionLabel('employees', item.employee_id)],
     ['所属军团', optionLabel('guilds', item.guild_id)],
-    ['本地状态', item.status],
+    ['状态（手动初始值）', item.status],
     ['TikTok 账号', item.tiktok_account],
     ['备注', item.remark],
     ['创建时间', item.created_at],
@@ -8770,7 +8793,7 @@ function openAccountDrawer(item) {
   const guildTime = item.gm_guild_checked_at ? '（查询于 ' + item.gm_guild_checked_at + '）' : '';
 
   [
-    ['封禁状态', '<span style="color:' + banColor + '">' + esc(banText) + '</span>' + esc(banTime)],
+    ['状态（系统查询）', '<span style="color:' + banColor + '">' + esc(banText) + '</span>' + esc(banTime)],
     ['游戏实际军团', '<span style="color:' + guildColor + '">' + esc(guildText) + '</span>' + esc(guildTime)],
   ].forEach(([k, html]) => {
     const div = document.createElement('div');
@@ -8834,9 +8857,26 @@ function openAccountDrawer(item) {
 
   ops.appendChild(bar);
   body.appendChild(ops);
+
+  // 打开即主动查询系统状态并落库（重绘时 skipAuto 防递归）
+  if (!(opts && opts.skipAuto)) accAutoCheck(item);
 }
 
-// 查封禁状态（落库缓存，成功后重绘抽屉以按新状态显示封禁/解封）
+// 打开抽屉自动查询封禁状态（系统结果优先，落库后重绘）
+async function accAutoCheck(item) {
+  try {
+    const d = await api('accounts/' + item.id + '/gm-status', { method: 'POST', json: {} });
+    item.gm_status = d.gm_status;
+    item.gm_status_label = d.gm_status_label;
+    item.gm_status_checked_at = d.gm_status_checked_at;
+    openAccountDrawer(item, { skipAuto: true });
+    loadList('accounts');
+  } catch (e) {
+    showToast('自动查询状态失败：' + e.message, 'error');
+  }
+}
+
+// 手动重查封禁状态（落库缓存，成功后重绘抽屉以按新状态显示封禁/解封）
 async function accCheckStatus(item, btn) {
   if (btn) { btn.disabled = true; btn.textContent = '查询中…'; }
   try {
@@ -8849,7 +8889,7 @@ async function accCheckStatus(item, btn) {
     } else {
       showToast('封禁状态：' + d.gm_status_label, 'success');
     }
-    openAccountDrawer(item);
+    openAccountDrawer(item, { skipAuto: true });
     loadList('accounts');
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = '查状态'; }
@@ -8868,7 +8908,7 @@ async function accExec(item, action) {
       (r.push_ok ? '，飞书已通知' : '，飞书通知失败：' + (r.push_err || '')), 'success');
     item.gm_status = (action === 'ban') ? 2 : 1;
     item.gm_status_label = (action === 'ban') ? '永久封禁' : '正常';
-    openAccountDrawer(item);
+    openAccountDrawer(item, { skipAuto: true });
     loadList('accounts');
   } catch (e) {
     showToast(e.message, 'error');
@@ -8928,16 +8968,16 @@ async function accGuildSync(item, btn) {
         (Number(c.gm_guild_id) > 0 ? ('军团 #' + c.gm_guild_id) : '无军团') + '）').join('\n');
       const sel = prompt('游戏双服都查到该 UID（本地昵称「' + (d.nickname || '空') + '」），需人工判服：\n\n' +
         lines2 + '\n\n请输入要同步的服务器（Q 或 K；留空取消）：', '');
-      if (sel === null) { openAccountDrawer(item); return; }
+      if (sel === null) { openAccountDrawer(item, { skipAuto: true }); return; }
       const sv = sel.trim().toUpperCase();
-      if (sv !== 'Q' && sv !== 'K') { openAccountDrawer(item); return; }
+      if (sv !== 'Q' && sv !== 'K') { openAccountDrawer(item, { skipAuto: true }); return; }
       const target = cands.find(c => c.server === (sv === 'Q' ? 'Q服' : 'K服'));
-      if (!target) { showToast('该服无查询结果', 'error'); openAccountDrawer(item); return; }
+      if (!target) { showToast('该服无查询结果', 'error'); openAccountDrawer(item, { skipAuto: true }); return; }
       const tgid = Number(target.gm_guild_id) || 0;
-      if (tgid <= 0) { showToast(target.server + ' 无军团', '', 4000); openAccountDrawer(item); return; }
+      if (tgid <= 0) { showToast(target.server + ' 无军团', '', 4000); openAccountDrawer(item, { skipAuto: true }); return; }
       if (!target.local_guild_id) {
         showToast('本地军团表无 ' + target.server + ' #' + tgid + '，无法同步', 'error', 6000);
-        openAccountDrawer(item);
+        openAccountDrawer(item, { skipAuto: true });
         return;
       }
       const r = await api('accounts/' + item.id + '/gm-guild-sync',
@@ -8950,7 +8990,7 @@ async function accGuildSync(item, btn) {
     item.gm_server = d.decided ? d.decided.server : (d.conclusion === 'no_guild' ? '' : item.gm_server);
     item.gm_guild_checked_at = d.checked_at;
     if (d.nickname_synced) item.nickname = d.nickname_new;
-    openAccountDrawer(item);
+    openAccountDrawer(item, { skipAuto: true });
     loadList('accounts');
   } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = '军团同步'; }
