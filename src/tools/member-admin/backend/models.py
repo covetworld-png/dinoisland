@@ -56,6 +56,9 @@ CREATE TABLE IF NOT EXISTS guilds (
     operation_type TEXT DEFAULT '自营团', -- 自营团/野生团
     remark TEXT DEFAULT '',
     feishu_record_id TEXT DEFAULT '',
+    gm_status INTEGER DEFAULT NULL,     -- GM 真实封禁状态：1正常 / 2永久封禁 / 0旧数据封禁 / NULL未查
+    gm_status_label TEXT DEFAULT '',     -- GM 状态文本（含全局限时/单服限时）
+    gm_status_checked_at TEXT DEFAULT '', -- 最近查询时间
     created_at TEXT,
     updated_at TEXT
 );
@@ -428,6 +431,14 @@ def init_db():
     if "split_idx" not in pr_cols:
         conn.execute("ALTER TABLE pay_records ADD COLUMN split_idx INTEGER DEFAULT 0")
         conn.execute("ALTER TABLE pay_records ADD COLUMN split_total INTEGER DEFAULT 0")
+    # 迁移：game_accounts 增加 GM 封禁状态缓存列（一键查询后落库，避免每次现查）
+    ga_cols = [r["name"] for r in conn.execute("PRAGMA table_info(game_accounts)")]
+    if "gm_status" not in ga_cols:
+        conn.execute("ALTER TABLE game_accounts ADD COLUMN gm_status INTEGER DEFAULT NULL")
+    if "gm_status_label" not in ga_cols:
+        conn.execute("ALTER TABLE game_accounts ADD COLUMN gm_status_label TEXT DEFAULT ''")
+    if "gm_status_checked_at" not in ga_cols:
+        conn.execute("ALTER TABLE game_accounts ADD COLUMN gm_status_checked_at TEXT DEFAULT ''")
     conn.execute("""CREATE TABLE IF NOT EXISTS pay_batches (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         created_at TEXT,

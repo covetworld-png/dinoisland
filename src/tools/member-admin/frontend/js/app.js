@@ -558,7 +558,15 @@ const MODULES = {
       { key: 'position', label: '岗位' },
       { key: 'employment_type', label: '聘用类型' },
       { key: 'status', label: '状态' },
-      { key: 'game_uid', label: 'GM 封禁状态', render: (v, item) => '<span class="gb-gm-state" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>' },
+      { key: 'gm_status', label: 'GM 封禁状态', render: (v, item) => {
+          if (item.gm_status === null || item.gm_status === undefined) {
+            return '<span class="gb-gm-state" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>';
+          }
+          const banned = item.gm_status === 0 || item.gm_status === 2;
+          const color = banned ? '#dc2626' : '#16a34a';
+          const tt = item.gm_status_checked_at ? ' title="查询于 ' + esc(item.gm_status_checked_at) + '"' : '';
+          return '<span class="gb-gm-state" data-account-id="' + item.id + '" style="color:' + color + '"' + tt + '>' + esc(item.gm_status_label || String(item.gm_status)) + '</span>';
+        } },
       { key: 'entry_date', label: '入职日期' },
       { key: 'regular_date', label: '转正日期', opt: true },
       { key: 'bank', label: '银行', opt: true },
@@ -1046,6 +1054,17 @@ async function renderListPage(moduleKey) {
     bar.appendChild(syncBtn);
   }
 
+  // 账号页：一键队列查询全部账号 GM 封禁状态（串行限流，结果落库）
+  if (moduleKey === 'accounts') {
+    const gmBatchBtn = document.createElement('button');
+    gmBatchBtn.className = 'btn';
+    gmBatchBtn.id = 'gmBatchBtn';
+    gmBatchBtn.title = '按队列依次查询当前页所有账号的 GM 真实封禁状态并保存（每账号约 1 秒）';
+    gmBatchBtn.textContent = '⟳ 一键查询全部 GM 状态';
+    gmBatchBtn.addEventListener('click', gbBatchCheck);
+    bar.appendChild(gmBatchBtn);
+  }
+
   main.appendChild(bar);
 
   // ---- 表格容器 ----
@@ -1183,27 +1202,30 @@ async function loadList(moduleKey) {
     });
     actions.appendChild(delBtn);
 
-    // 账号页：GM 封禁状态查询 / 执行（执行仅 super）
+    // 账号页：GM 封禁状态——根据已保存状态展示可执行操作（封禁仅 super）
     if (moduleKey === 'accounts') {
       const gmBtn = document.createElement('button');
       gmBtn.className = 'btn btn-sm';
       gmBtn.textContent = '查状态';
-      gmBtn.title = '调 GM 查询真实封禁状态（只读）';
+      gmBtn.title = '调 GM 查询真实封禁状态并保存';
       gmBtn.addEventListener('click', () => gbCheckRow(gmBtn, item));
       actions.appendChild(gmBtn);
       if (state.role === 'super') {
-        const banBtn = document.createElement('button');
-        banBtn.className = 'btn btn-sm btn-danger';
-        banBtn.textContent = '封禁';
-        banBtn.title = '永久封禁（仅超级管理员，执行后飞书通知）';
-        banBtn.addEventListener('click', () => gbExecRow(item, 'ban'));
-        actions.appendChild(banBtn);
-        const unbanBtn = document.createElement('button');
-        unbanBtn.className = 'btn btn-sm';
-        unbanBtn.textContent = '解封';
-        unbanBtn.title = '解除封禁（仅超级管理员，执行后飞书通知）';
-        unbanBtn.addEventListener('click', () => gbExecRow(item, 'unban'));
-        actions.appendChild(unbanBtn);
+        if (item.gm_status === 1) {
+          const banBtn = document.createElement('button');
+          banBtn.className = 'btn btn-sm btn-danger';
+          banBtn.textContent = '封禁';
+          banBtn.title = '永久封禁（执行后飞书通知）';
+          banBtn.addEventListener('click', () => gbExecRow(item, 'ban'));
+          actions.appendChild(banBtn);
+        } else if (item.gm_status === 0 || item.gm_status === 2) {
+          const unbanBtn = document.createElement('button');
+          unbanBtn.className = 'btn btn-sm';
+          unbanBtn.textContent = '解封';
+          unbanBtn.title = '解除封禁（执行后飞书通知）';
+          unbanBtn.addEventListener('click', () => gbExecRow(item, 'unban'));
+          actions.appendChild(unbanBtn);
+        }
       }
     }
 
@@ -8631,10 +8653,9 @@ async function syncSalaryDayOff() {
   }
 }
 
-// ==================== 账号封禁/解封（20261208）====================
-// 流程：账号列表(本地) → 查状态(GM 实时，只读) → 发起申请(pending，不直接执行)
 // ==================== 账号封禁/解封（GM 实时，20261208 简化版）====================
-// 入口：账号管理列表行内「查状态 / 封禁 / 解封」；执行仅 super；执行后飞书通知（无需理由）
+// 入口：账号管理列表行内「查状态 / 封禁 / 解封」；状态查询后落库，列表直接展示
+// 一键队列查询全部；执行仅 super；执行后飞书通知（无需理由）；按已存状态显示可执行操作
 async function gbCheckRow(btn, item) {
   const tr = btn.closest('tr');
   const cell = tr.querySelector('.gb-gm-state');
@@ -8651,10 +8672,43 @@ async function gbCheckRow(btn, item) {
     } else {
       showToast('GM 状态：' + d.gm_status_label, 'success');
     }
+    loadList('accounts'); // 刷新以按新状态显示封禁/解封按钮
   } catch (e) {
     if (cell) { cell.textContent = old || '查询失败'; }
     showToast(e.message, 'error');
   }
+}
+
+// 一键队列查询：串行逐个查询当前页账号 GM 状态（限流安全），结果落库
+async function gbBatchCheck() {
+  const cells = Array.from(document.querySelectorAll('#listTableWrap .gb-gm-state'));
+  if (!cells.length) return showToast('当前页无账号', 'error');
+  if (!confirm('按队列依次查询当前页 ' + cells.length + ' 个账号的 GM 真实封禁状态并存库？\n\n每个约 1 秒，总计约 ' + cells.length + ' 秒，期间请勿关闭页面。')) return;
+  const btn = $('#gmBatchBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + cells.length; }
+  let ok = 0, fail = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const cell = cells[i];
+    const id = +cell.dataset.accountId;
+    const tr = cell.closest('tr');
+    cell.textContent = '查询中(' + (i + 1) + '/' + cells.length + ')…';
+    cell.style.color = '#94a3b8';
+    if (btn) btn.textContent = '查询中 ' + (i + 1) + '/' + cells.length;
+    try {
+      const d = await api('accounts/' + id + '/gm-status', { method: 'POST', json: {} });
+      cell.textContent = d.gm_status_label;
+      cell.style.color = d.banned ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
+      if (tr) tr.dataset.gmStatus = (d.gm_status === null ? '' : d.gm_status);
+      ok++;
+    } catch (e) {
+      cell.textContent = '查询失败';
+      cell.style.color = '#dc2626';
+      fail++;
+    }
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键查询全部 GM 状态'; }
+  showToast('批量查询完成：成功 ' + ok + ' 个' + (fail ? '，失败 ' + fail + ' 个' : ''), fail ? 'error' : 'success', 5000);
+  loadList('accounts'); // 刷新列表，按钮根据新状态重新渲染
 }
 
 async function gbExecRow(item, action) {

@@ -4205,25 +4205,34 @@ def _gameban_account(conn, acc_id):
 @app.post("/api/accounts/<int:acc_id>/gm-status")
 @login_required
 def account_gm_status(acc_id):
-    """查询账号 GM 真实封禁状态（只读，不写库）。权限：super/admin/operator"""
+    """查询账号 GM 真实封禁状态并落库缓存。权限：super/admin/operator"""
     if session.get("role") not in ("super", "admin", "operator"):
         return jsonify({"ok": False, "error": "无查询权限"}), 403
     conn = get_db()
     acc = _gameban_account(conn, acc_id)
-    conn.close()
     if not acc:
+        conn.close()
         return jsonify({"ok": False, "error": "账号不存在"}), 404
     try:
         status, found, extra = gm_client.query_status(acc["game_uid"])
     except gm_client.GmError as e:
+        conn.close()
         return jsonify({"ok": False, "error": str(e)}), 502
+    label = _ban_state_text(status, extra)
+    checked_at = models.now()
+    # 落库缓存（一键队列查询后列表直接展示，不必每次现查）
+    conn.execute("UPDATE game_accounts SET gm_status=?, gm_status_label=?, "
+                 "gm_status_checked_at=? WHERE id=?",
+                 (status, label, checked_at, acc_id))
+    conn.commit()
+    conn.close()
     local = acc["status"] or ""
     suggests = GM_STATUS_TO_LOCAL.get(status) if status is not None else None
     return jsonify({"ok": True, "data": {
         "account_id": acc_id, "game_uid": acc["game_uid"],
         "nickname": acc["nickname"] or "", "guild_name": acc["guild_name"] or "",
-        "gm_status": status,
-        "gm_status_label": _ban_state_text(status, extra),
+        "gm_status": status, "gm_status_label": label,
+        "gm_status_checked_at": checked_at,
         "found": found, "local_status": local,
         "banned": gm_client._is_banned(status, extra),
         "differs": bool(suggests) and suggests != local,
@@ -4268,6 +4277,16 @@ def account_gm_ban(acc_id):
                          after={"error": str(e)}, ip=client_ip())
         return jsonify({"ok": False, "error": "GM 执行失败：%s" % e}), 502
     conn.close()
+    # 执行成功后同步本地缓存（ban→2 永久封禁 / unban→1 正常）
+    new_status = 2 if action == "ban" else 1
+    new_label = BAN_STATUS_LABELS.get(new_status, "")
+    exec_at = models.now()
+    conn2 = get_db()
+    conn2.execute("UPDATE game_accounts SET gm_status=?, gm_status_label=?, "
+                  "gm_status_checked_at=? WHERE id=?",
+                  (new_status, new_label, exec_at, acc_id))
+    conn2.commit()
+    conn2.close()
     audit.log_change(session["user"], "update", "game_account", acc_id,
                      entity_label="uid=%s %s" % (acc["game_uid"], action),
                      before={"gm_status": status, "banned": banned},
@@ -4285,6 +4304,7 @@ def account_gm_ban(acc_id):
         "game_uid": acc["game_uid"], "action": action, "action_label": op_label,
         "gm_status_before": status,
         "gm_status_label": _ban_state_text(status, extra),
+        "gm_status_after": new_status, "gm_status_after_label": new_label,
         "push_ok": ok, "push_err": "" if ok else (err or "飞书推送失败")}})
 
 
