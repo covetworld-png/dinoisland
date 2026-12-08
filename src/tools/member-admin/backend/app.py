@@ -4372,6 +4372,10 @@ def account_gm_guild(acc_id):
         conn.execute("UPDATE game_accounts SET gm_guild_id=?, gm_server=?, "
                      "gm_guild_checked_at=? WHERE id=?",
                      (decided["gm_guild_id"], decided["server"], checked_at, acc_id))
+    elif conclusion == "no_guild":
+        # 两服均无军团：落 0 以区分「已确认无军团」与「未查询/歧义」
+        conn.execute("UPDATE game_accounts SET gm_guild_id=0, gm_server='', "
+                     "gm_guild_checked_at=? WHERE id=?", (checked_at, acc_id))
     else:
         conn.execute("UPDATE game_accounts SET gm_guild_id=NULL, gm_server='', "
                      "gm_guild_checked_at=? WHERE id=?", (checked_at, acc_id))

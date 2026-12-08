@@ -649,8 +649,10 @@ const MODULES = {
             return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>';
           }
           const tt = item.gm_guild_checked_at ? ' title="查询于 ' + esc(item.gm_guild_checked_at) + '"' : '';
-          return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#2563eb"' + tt + '>' +
-            esc((item.gm_server || '') + ' #' + item.gm_guild_id) + '</span>';
+          const hasGuild = Number(item.gm_guild_id) > 0;
+          return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:' +
+            (hasGuild ? '#2563eb' : '#94a3b8') + '"' + tt + '>' +
+            esc(hasGuild ? (item.gm_server || '') + ' #' + item.gm_guild_id : '无军团') + '</span>';
         } },
       { key: 'status', label: '状态' },
       { key: 'tiktok_account', label: 'TikTok 账号' },
@@ -8840,8 +8842,7 @@ async function gbGuildRow(btn, item) {
       const c = d.decided;
       const gmGid = Number(c.gm_guild_id) || 0;
       if (gmGid <= 0) {
-        showToast('游戏里该账号无军团（' + c.server + '，玩家名 ' + (c.player_name || '空') +
-          '）。\n如需设置本地所属军团，请用行内「编辑」手动选。', '', 9000);
+        showToast(c.server + ' 无军团', '', 4000);
       } else {
         const localName = c.local_guild_name || '（本地军团表未建档）';
         const same = String(item.guild_id || '') === String(c.local_guild_id || '');
@@ -8854,15 +8855,13 @@ async function gbGuildRow(btn, item) {
             showToast('已同步军团：' + r.guild_name, 'success');
           }
         } else if (!c.local_guild_id) {
-          showToast('游戏军团 ' + c.server + ' #' + gmGid + ' 本地未建档，请先在「军团」模块新增该团', 'error', 9000);
+          showToast('本地军团表无 ' + c.server + ' #' + gmGid + '，无法同步', 'error', 6000);
         }
       }
     } else if (d.conclusion === 'no_guild') {
-      showToast('游戏里该账号在 Q/K 两服都没有军团（Q服角色 ' + (cands[0] ? (cands[0].player_name || '空') : '空') +
-        '，K服角色 ' + (cands[1] ? (cands[1].player_name || '空') : '空') +
-        '），无可同步内容。\n如需设置本地所属军团，请用行内「编辑」手动选。', '', 9000);
+      showToast('Q服 / K服 均无军团', '', 4000);
     } else if (d.conclusion === 'not_found') {
-      showToast('Q/K 两服都查不到 UID ' + (d.game_uid || '') + ' 的角色，请确认账号 UID 是否正确。', 'error', 9000);
+      showToast('Q服 / K服 均无该 UID 角色', 'error', 6000);
     } else {
       const lines2 = cands.map(fmtCand).join('\n');
       const sel = prompt('游戏双服都查到该 UID（本地昵称「' + (d.nickname || '空') + '」），需人工判服：\n\n' +
@@ -8874,12 +8873,12 @@ async function gbGuildRow(btn, item) {
       if (!target) { showToast('该服无查询结果', 'error'); if (cell) cell.textContent = old; return; }
       const tgid = Number(target.gm_guild_id) || 0;
       if (tgid <= 0) {
-        showToast(target.server + ' 游戏里该账号无军团，无法同步；如需设置本地军团请用「编辑」', 'error', 9000);
+        showToast(target.server + ' 无军团', '', 4000);
         if (cell) cell.textContent = old;
         return;
       }
       if (!target.local_guild_id) {
-        showToast(target.server + ' 军团 #' + tgid + ' 本地未建档，请先在「军团」模块新增该团', 'error', 9000);
+        showToast('本地军团表无 ' + target.server + ' #' + tgid + '，无法同步', 'error', 6000);
         if (cell) cell.textContent = old;
         return;
       }
@@ -8911,7 +8910,7 @@ async function gbGuildBatch() {
   }
   const items = data.items || [];
   if (!items.length) return showToast('当前筛选条件下本页无账号（共 ' + (data.total || 0) + ' 条），请检查筛选条件', 'error', 5000);
-  if (!confirm('按队列依次刷新本页 ' + items.length + ' 个账号的游戏实际军团？\n\n已填军团的按本地服查（约 1 秒/个）；未填的查双服（约 2 秒/个）。\n两服都有角色且至少一服有军团时标记「双服歧义待选」，需人工判服；两服都无军团的直接标「双服无军团」。')) return;
+  if (!confirm('按队列依次刷新本页 ' + items.length + ' 个账号的游戏实际军团？\n\n已填军团的按本地服查（约 1 秒/个）；未填的查双服（约 2 秒/个）。')) return;
   const btn = $('#ggBatchBtn');
   if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + items.length; }
   let ok = 0, amb = 0, nog = 0, fail = 0;
