@@ -558,15 +558,6 @@ const MODULES = {
       { key: 'position', label: '岗位' },
       { key: 'employment_type', label: '聘用类型' },
       { key: 'status', label: '状态' },
-      { key: 'gm_status', label: '封禁状态', render: (v, item) => {
-          if (item.gm_status === null || item.gm_status === undefined) {
-            return '<span class="gb-gm-state" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>';
-          }
-          const banned = item.gm_status === 0 || item.gm_status === 2;
-          const color = banned ? '#dc2626' : '#16a34a';
-          const tt = item.gm_status_checked_at ? ' title="查询于 ' + esc(item.gm_status_checked_at) + '"' : '';
-          return '<span class="gb-gm-state" data-account-id="' + item.id + '" style="color:' + color + '"' + tt + '>' + esc(item.gm_status_label || String(item.gm_status)) + '</span>';
-        } },
       { key: 'entry_date', label: '入职日期' },
       { key: 'regular_date', label: '转正日期', opt: true },
       { key: 'bank', label: '银行', opt: true },
@@ -1944,10 +1935,10 @@ async function openEmployeeDrawer(employeeId) {
   sec3.innerHTML = '<h4>名下账号（' + (data.accounts || []).length + '）</h4>';
   const accTable = document.createElement('table');
   accTable.className = 'data-table';
-  accTable.innerHTML = '<thead><tr><th>游戏 UID</th><th>昵称</th><th>军团</th><th>状态</th><th>操作</th></tr></thead>';
+  accTable.innerHTML = '<thead><tr><th>游戏 UID</th><th>昵称</th><th>军团</th><th>本地状态</th><th>封禁状态</th><th>操作</th></tr></thead>';
   const accBody = document.createElement('tbody');
   if (!(data.accounts || []).length) {
-    accBody.innerHTML = '<tr><td colspan="5" class="empty-cell">暂无账号</td></tr>';
+    accBody.innerHTML = '<tr><td colspan="6" class="empty-cell">暂无账号</td></tr>';
   }
   (data.accounts || []).forEach(a => {
     const tr = document.createElement('tr');
@@ -1956,12 +1947,46 @@ async function openEmployeeDrawer(employeeId) {
       td.textContent = (v === null || v === undefined) ? '' : String(v);
       tr.appendChild(td);
     });
+    // 封禁状态（已落库的缓存值；未查询过显示「未查询」）
+    const tdGm = document.createElement('td');
+    if (a.gm_status === null || a.gm_status === undefined) {
+      tdGm.innerHTML = '<span class="ea-gm-state" style="color:#94a3b8">未查询</span>';
+    } else {
+      const banned = a.gm_status === 0 || a.gm_status === 2;
+      const tt = a.gm_status_checked_at ? ' title="查询于 ' + esc(a.gm_status_checked_at) + '"' : '';
+      tdGm.innerHTML = '<span class="ea-gm-state" style="color:' + (banned ? '#dc2626' : '#16a34a') + '"' + tt + '>' +
+        esc(a.gm_status_label || String(a.gm_status)) + '</span>';
+    }
+    tr.appendChild(tdGm);
     const tdOp = document.createElement('td');
     const gdBtn = document.createElement('button');
     gdBtn.className = 'btn btn-sm';
     gdBtn.textContent = '游戏数据';
     gdBtn.addEventListener('click', () => openGameDataModal(a.id));
     tdOp.appendChild(gdBtn);
+    const gmBtn = document.createElement('button');
+    gmBtn.className = 'btn btn-sm';
+    gmBtn.textContent = '查状态';
+    gmBtn.title = '查询游戏管理后台的真实封禁状态并保存';
+    gmBtn.addEventListener('click', () => empAccCheck(gmBtn, a, employeeId));
+    tdOp.appendChild(gmBtn);
+    if (state.role === 'super') {
+      if (a.gm_status === 1) {
+        const banBtn = document.createElement('button');
+        banBtn.className = 'btn btn-sm btn-danger';
+        banBtn.textContent = '封禁';
+        banBtn.title = '永久封禁（执行后飞书通知）';
+        banBtn.addEventListener('click', () => empAccExec(a, 'ban', employeeId));
+        tdOp.appendChild(banBtn);
+      } else if (a.gm_status === 0 || a.gm_status === 2) {
+        const unbanBtn = document.createElement('button');
+        unbanBtn.className = 'btn btn-sm';
+        unbanBtn.textContent = '解封';
+        unbanBtn.title = '解除封禁（执行后飞书通知）';
+        unbanBtn.addEventListener('click', () => empAccExec(a, 'unban', employeeId));
+        tdOp.appendChild(unbanBtn);
+      }
+    }
     tr.appendChild(tdOp);
     accBody.appendChild(tr);
   });
@@ -2005,6 +2030,44 @@ async function openEmployeeDrawer(employeeId) {
   payWrap.appendChild(payTable);
   sec4.appendChild(payWrap);
   body.appendChild(sec4);
+}
+
+// 员工详情抽屉：名下账号的封禁状态查询 / 封禁解封（复用账号页 GM 接口，成功后重绘抽屉）
+async function empAccCheck(btn, acc, employeeId) {
+  const tr = btn.closest('tr');
+  const cell = tr ? tr.querySelector('.ea-gm-state') : null;
+  const old = cell ? cell.textContent : '';
+  try {
+    if (cell) { cell.textContent = '查询中…'; cell.style.color = '#94a3b8'; }
+    const d = await api('accounts/' + acc.id + '/gm-status', { method: 'POST', json: {} });
+    if (cell) {
+      cell.textContent = d.gm_status_label;
+      cell.style.color = d.banned ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
+    }
+    if (d.differs) {
+      showToast('游戏实际封禁状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考）', 'error');
+    } else {
+      showToast('游戏实际封禁状态：' + d.gm_status_label, 'success');
+    }
+    openEmployeeDrawer(employeeId); // 重绘抽屉以按新状态显示封禁/解封按钮
+  } catch (e) {
+    if (cell) { cell.textContent = old || '查询失败'; }
+    showToast(e.message, 'error');
+  }
+}
+
+async function empAccExec(acc, action, employeeId) {
+  const label = action === 'ban' ? '永久封禁' : '解封';
+  const name = acc.nickname || acc.game_uid;
+  if (!confirm('确认对「' + name + '」(UID ' + acc.game_uid + ') 执行「' + label + '」？\n\n执行后立即调用 GM 接口生效（封禁会踢线），并发送飞书通知。')) return;
+  try {
+    const r = await api('accounts/' + acc.id + '/gm-ban', { method: 'POST', json: { action: action } });
+    showToast('已' + r.action_label + '（UID ' + r.game_uid + '，原状态 ' + r.gm_status_label + '）' +
+      (r.push_ok ? '，飞书已通知' : '，飞书通知失败：' + (r.push_err || '')), 'success');
+    openEmployeeDrawer(employeeId);
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
 }
 
 /* ================= 直播员工详情抽屉 ================= */
