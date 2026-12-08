@@ -4350,7 +4350,8 @@ def account_gm_guild(acc_id):
             "local_guild_id": lg["id"] if lg else None,
             "local_guild_name": lg["name"] if lg else "",
             "name_match": bool(nick) and d.get("playerName") == nick})
-    # 服务器判定：本地已有军团取该服；否则取昵称唯一匹配的服；都不行则为歧义
+    # 服务器判定：本地已有军团取该服；否则取昵称唯一匹配的服；
+    # 两服均无军团则无需同步（no_guild）；两服均在册且至少一服有军团才算 ambiguous
     decided = None
     local_server = (acc["server_id"] or "").strip()
     if local_server:
@@ -4358,6 +4359,14 @@ def account_gm_guild(acc_id):
     if not decided:
         matched = [c for c in candidates if c["name_match"]]
         decided = matched[0] if len(matched) == 1 else None
+    if decided:
+        conclusion = "decided"
+    elif not candidates:
+        conclusion = "not_found"
+    elif not any((c["gm_guild_id"] or 0) > 0 for c in candidates):
+        conclusion = "no_guild"
+    else:
+        conclusion = "ambiguous"
     checked_at = models.now()
     if decided:
         conn.execute("UPDATE game_accounts SET gm_guild_id=?, gm_server=?, "
@@ -4372,7 +4381,8 @@ def account_gm_guild(acc_id):
         "account_id": acc_id, "game_uid": acc["game_uid"], "nickname": nick,
         "local_guild_id": acc["guild_id"], "local_guild_name": acc["guild_name"] or "",
         "candidates": candidates, "decided": decided,
-        "ambiguous": decided is None,
+        "conclusion": conclusion,
+        "ambiguous": conclusion == "ambiguous",
         "checked_at": checked_at}})
 
 

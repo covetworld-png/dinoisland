@@ -8769,41 +8769,59 @@ async function gbGuildRow(btn, item) {
     if (cell) { cell.textContent = '查询中…'; cell.style.color = '#94a3b8'; }
     const d = await api('accounts/' + item.id + '/gm-guild', { method: 'POST', json: {} });
     const cands = d.candidates || [];
+    const fmtCand = c => c.server + '：' + (c.player_name || '（无角色）') +
+      '（' + (Number(c.gm_guild_id) > 0
+        ? ('军团 #' + c.gm_guild_id + (c.local_guild_name ? ' → ' + c.local_guild_name : ' → 本地未建档'))
+        : '无军团') + '）' + (c.name_match ? ' ✔昵称匹配' : '');
     if (d.decided) {
       const c = d.decided;
-      const localName = c.local_guild_name || '（本地军团表未建档）';
-      const same = String(item.guild_id || '') === String(c.local_guild_id || '');
-      const msg = '游戏实际军团：' + c.server + ' #' + c.gm_guild_id +
-        '（玩家名 ' + c.player_name + '）\n本地对应：' + localName +
-        (same ? '\n\n已一致，无需同步。' : '\n\n本地与 GM 不一致，是否同步？');
-      showToast('游戏实际军团：' + c.server + ' #' + c.gm_guild_id + ' → ' + localName, same ? 'success' : '', 6000);
-      if (!same && c.local_guild_id) {
-        if (confirm(msg + '\n\n（确定 = 同步到本地；取消 = 不同步）')) {
-          const r = await api('accounts/' + item.id + '/gm-guild-sync',
-            { method: 'POST', json: { server: c.server, gm_guild_id: c.gm_guild_id } });
-          showToast('已同步军团：' + r.guild_name, 'success');
+      const gmGid = Number(c.gm_guild_id) || 0;
+      if (gmGid <= 0) {
+        showToast('游戏里该账号无军团（' + c.server + '，玩家名 ' + (c.player_name || '空') +
+          '）。\n如需设置本地所属军团，请用行内「编辑」手动选。', '', 9000);
+      } else {
+        const localName = c.local_guild_name || '（本地军团表未建档）';
+        const same = String(item.guild_id || '') === String(c.local_guild_id || '');
+        showToast('游戏实际军团：' + c.server + ' #' + gmGid + ' → ' + localName, same ? 'success' : '', 6000);
+        if (!same && c.local_guild_id) {
+          if (confirm('游戏实际军团：' + c.server + ' #' + gmGid + '（玩家名 ' + c.player_name +
+            '）\n本地对应：' + localName + '\n\n本地与游戏不一致，是否同步？\n（确定 = 同步；取消 = 不同步）')) {
+            const r = await api('accounts/' + item.id + '/gm-guild-sync',
+              { method: 'POST', json: { server: c.server, gm_guild_id: gmGid } });
+            showToast('已同步军团：' + r.guild_name, 'success');
+          }
+        } else if (!c.local_guild_id) {
+          showToast('游戏军团 ' + c.server + ' #' + gmGid + ' 本地未建档，请先在「军团」模块新增该团', 'error', 9000);
         }
-      } else if (!c.local_guild_id) {
-        showToast('游戏军团 ' + c.server + ' #' + c.gm_guild_id + ' 本地未建档，请先在「军团」模块新增', 'error', 8000);
       }
+    } else if (d.conclusion === 'no_guild') {
+      showToast('游戏里该账号在 Q/K 两服都没有军团（Q服角色 ' + (cands[0] ? (cands[0].player_name || '空') : '空') +
+        '，K服角色 ' + (cands[1] ? (cands[1].player_name || '空') : '空') +
+        '），无可同步内容。\n如需设置本地所属军团，请用行内「编辑」手动选。', '', 9000);
+    } else if (d.conclusion === 'not_found') {
+      showToast('Q/K 两服都查不到 UID ' + (d.game_uid || '') + ' 的角色，请确认账号 UID 是否正确。', 'error', 9000);
     } else {
-      // 双服歧义：列出候选让用户输入选择
-      const lines = cands.map(c => c.server + '：' + c.player_name + '（军团 ' + c.gm_guild_id + '）' +
-        (c.local_guild_name ? ' → ' + c.local_guild_name : ' → 本地未建档')).join('\n');
-      const sel = prompt('游戏双服查询结果（UID ' + d.game_uid + '，本地昵称「' + (d.nickname || '空') + '」）：\n\n' +
-        lines + '\n\n请输入要同步的服务器（Q 或 K；留空取消）：', '');
+      const lines2 = cands.map(fmtCand).join('\n');
+      const sel = prompt('游戏双服都查到该 UID（本地昵称「' + (d.nickname || '空') + '」），需人工判服：\n\n' +
+        lines2 + '\n\n请输入要同步的服务器（Q 或 K；留空取消）：', '');
       if (sel === null) { if (cell) cell.textContent = old; return; }
-      const s = sel.trim().toUpperCase();
-      if (s !== 'Q' && s !== 'K') { if (cell) cell.textContent = old; return; }
-      const target = cands.find(c => c.server === (s === 'Q' ? 'Q服' : 'K服'));
+      const sv = sel.trim().toUpperCase();
+      if (sv !== 'Q' && sv !== 'K') { if (cell) cell.textContent = old; return; }
+      const target = cands.find(c => c.server === (sv === 'Q' ? 'Q服' : 'K服'));
       if (!target) { showToast('该服无查询结果', 'error'); if (cell) cell.textContent = old; return; }
+      const tgid = Number(target.gm_guild_id) || 0;
+      if (tgid <= 0) {
+        showToast(target.server + ' 游戏里该账号无军团，无法同步；如需设置本地军团请用「编辑」', 'error', 9000);
+        if (cell) cell.textContent = old;
+        return;
+      }
       if (!target.local_guild_id) {
-        showToast(target.server + ' 军团 #' + target.gm_guild_id + ' 本地未建档，请先新增军团', 'error', 8000);
+        showToast(target.server + ' 军团 #' + tgid + ' 本地未建档，请先在「军团」模块新增该团', 'error', 9000);
         if (cell) cell.textContent = old;
         return;
       }
       const r = await api('accounts/' + item.id + '/gm-guild-sync',
-        { method: 'POST', json: { server: target.server, gm_guild_id: target.gm_guild_id } });
+        { method: 'POST', json: { server: target.server, gm_guild_id: tgid } });
       showToast('已同步军团：' + r.guild_name, 'success');
     }
     loadList('accounts');
@@ -8830,10 +8848,10 @@ async function gbGuildBatch() {
   }
   const items = data.items || [];
   if (!items.length) return showToast('当前筛选条件下本页无账号（共 ' + (data.total || 0) + ' 条），请检查筛选条件', 'error', 5000);
-  if (!confirm('按队列依次刷新本页 ' + items.length + ' 个账号的游戏实际军团？\n\n已填军团的按本地服查（约 1 秒/个）；未填的查双服（约 2 秒/个）。\n双服都匹配时标记「双服歧义待选」，需人工选服。')) return;
+  if (!confirm('按队列依次刷新本页 ' + items.length + ' 个账号的游戏实际军团？\n\n已填军团的按本地服查（约 1 秒/个）；未填的查双服（约 2 秒/个）。\n两服都有角色且至少一服有军团时标记「双服歧义待选」，需人工判服；两服都无军团的直接标「双服无军团」。')) return;
   const btn = $('#ggBatchBtn');
   if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + items.length; }
-  let ok = 0, amb = 0, fail = 0;
+  let ok = 0, amb = 0, nog = 0, fail = 0;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     const cell = document.querySelector('#listTableWrap .gb-gm-guild[data-account-id="' + item.id + '"]');
@@ -8842,8 +8860,18 @@ async function gbGuildBatch() {
     try {
       const d = await api('accounts/' + item.id + '/gm-guild', { method: 'POST', json: {} });
       if (d.decided) {
-        if (cell) { cell.textContent = d.decided.server + ' #' + d.decided.gm_guild_id; cell.style.color = '#2563eb'; }
+        const gid = Number(d.decided.gm_guild_id) || 0;
+        if (cell) {
+          cell.textContent = gid > 0 ? (d.decided.server + ' #' + gid) : (d.decided.server + ' 无军团');
+          cell.style.color = gid > 0 ? '#2563eb' : '#94a3b8';
+        }
         ok++;
+      } else if (d.conclusion === 'no_guild' || d.conclusion === 'not_found') {
+        if (cell) {
+          cell.textContent = d.conclusion === 'no_guild' ? '双服无军团' : '两服无角色';
+          cell.style.color = '#94a3b8';
+        }
+        nog++;
       } else {
         if (cell) { cell.textContent = '双服歧义待选'; cell.style.color = '#f59e0b'; }
         amb++;
@@ -8854,6 +8882,6 @@ async function gbGuildBatch() {
     }
   }
   if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键刷新军团归属'; }
-  showToast('军团归属刷新完成：成功 ' + ok + ' 个' + (amb ? '，歧义待选 ' + amb + ' 个' : '') + (fail ? '，失败 ' + fail + ' 个' : ''), (amb || fail) ? 'error' : 'success', 6000);
+  showToast('军团归属刷新完成：有军团 ' + ok + ' 个' + (nog ? '，无军团 ' + nog + ' 个' : '') + (amb ? '，歧义待选 ' + amb + ' 个' : '') + (fail ? '，失败 ' + fail + ' 个' : ''), (amb || fail) ? 'error' : 'success', 6000);
   loadList('accounts');
 }
