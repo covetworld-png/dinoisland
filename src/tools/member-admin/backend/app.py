@@ -4256,7 +4256,7 @@ def account_gm_ban(acc_id):
         status, found, extra = gm_client.query_status(acc["game_uid"])
     except gm_client.GmError as e:
         conn.close()
-        return jsonify({"ok": False, "error": "GM 查询失败：%s" % e}), 502
+        return jsonify({"ok": False, "error": "游戏管理后台查询失败：%s" % e}), 502
     banned = gm_client._is_banned(status, extra)
     if action == "ban" and banned:
         conn.close()
@@ -4275,7 +4275,7 @@ def account_gm_ban(acc_id):
                          entity_label="uid=%s %s 失败" % (acc["game_uid"], action),
                          before={"gm_status": status},
                          after={"error": str(e)}, ip=client_ip())
-        return jsonify({"ok": False, "error": "GM 执行失败：%s" % e}), 502
+        return jsonify({"ok": False, "error": "游戏管理后台执行失败：%s" % e}), 502
     conn.close()
     # 执行成功后同步本地缓存（ban→2 永久封禁 / unban→1 正常）
     new_status = 2 if action == "ban" else 1
@@ -4339,7 +4339,7 @@ def account_gm_guild(acc_id):
             d = gm_client.query_player(sid, acc["game_uid"])
         except gm_client.GmError as e:
             conn.close()
-            return jsonify({"ok": False, "error": "GM 查询失败：%s" % e}), 502
+            return jsonify({"ok": False, "error": "游戏管理后台查询失败：%s" % e}), 502
         if not d:
             continue
         gm_gid = d.get("guildId") or 0

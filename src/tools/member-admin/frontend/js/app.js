@@ -558,7 +558,7 @@ const MODULES = {
       { key: 'position', label: '岗位' },
       { key: 'employment_type', label: '聘用类型' },
       { key: 'status', label: '状态' },
-      { key: 'gm_status', label: 'GM 封禁状态', render: (v, item) => {
+      { key: 'gm_status', label: '封禁状态', render: (v, item) => {
           if (item.gm_status === null || item.gm_status === undefined) {
             return '<span class="gb-gm-state" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>';
           }
@@ -652,7 +652,7 @@ const MODULES = {
       { key: 'game_uid', label: '游戏 UID' },
       { key: 'nickname', label: '昵称' },
       { key: 'guild_id', label: '所属军团', render: v => esc(optionLabel('guilds', v)) },
-      { key: 'gm_guild_id', label: 'GM 真实军团', render: (v, item) => {
+      { key: 'gm_guild_id', label: '游戏实际军团', render: (v, item) => {
           if (item.gm_guild_id === null || item.gm_guild_id === undefined) {
             if (item.gm_guild_checked_at) return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#f59e0b">双服歧义待选</span>';
             return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>';
@@ -1068,16 +1068,16 @@ async function renderListPage(moduleKey) {
     const gmBatchBtn = document.createElement('button');
     gmBatchBtn.className = 'btn';
     gmBatchBtn.id = 'gmBatchBtn';
-    gmBatchBtn.title = '按队列依次查询当前页所有账号的 GM 真实封禁状态并保存（每账号约 1 秒）';
-    gmBatchBtn.textContent = '⟳ 一键查询全部 GM 状态';
+    gmBatchBtn.title = '按队列依次查询当前页所有账号在游戏管理后台的封禁状态并保存（每账号约 1 秒）';
+    gmBatchBtn.textContent = '⟳ 一键刷新封禁状态';
     gmBatchBtn.addEventListener('click', gbBatchCheck);
     bar.appendChild(gmBatchBtn);
 
     const ggBatchBtn = document.createElement('button');
     ggBatchBtn.className = 'btn';
     ggBatchBtn.id = 'ggBatchBtn';
-    ggBatchBtn.title = '按队列依次查询当前页所有账号的 GM 真实军团（已填军团的按本地服查；未填的查双服）';
-    ggBatchBtn.textContent = '⟳ 一键查询全部军团';
+    ggBatchBtn.title = '按队列依次查询当前页所有账号在游戏中的实际军团（已填军团的按本地服查；未填的查双服）';
+    ggBatchBtn.textContent = '⟳ 一键刷新军团归属';
     ggBatchBtn.addEventListener('click', gbGuildBatch);
     bar.appendChild(ggBatchBtn);
   }
@@ -1224,7 +1224,7 @@ async function loadList(moduleKey) {
       const gmBtn = document.createElement('button');
       gmBtn.className = 'btn btn-sm';
       gmBtn.textContent = '查状态';
-      gmBtn.title = '调 GM 查询真实封禁状态并保存';
+      gmBtn.title = '查询游戏管理后台的真实封禁状态并保存';
       gmBtn.addEventListener('click', () => gbCheckRow(gmBtn, item));
       actions.appendChild(gmBtn);
       if (state.role === 'super') {
@@ -1246,8 +1246,8 @@ async function loadList(moduleKey) {
       }
       const ggBtn = document.createElement('button');
       ggBtn.className = 'btn btn-sm';
-      ggBtn.textContent = '查/同步军团';
-      ggBtn.title = '查询 GM 真实所属军团并同步到本地「所属军团」';
+      ggBtn.textContent = '军团归属';
+      ggBtn.title = '查询游戏中的实际军团并同步到本地「所属军团」';
       ggBtn.addEventListener('click', () => gbGuildRow(ggBtn, item));
       actions.appendChild(ggBtn);
     }
@@ -8691,9 +8691,9 @@ async function gbCheckRow(btn, item) {
       cell.style.color = d.banned ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
     }
     if (d.differs) {
-      showToast('GM 状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考）', 'error');
+      showToast('游戏实际封禁状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考）', 'error');
     } else {
-      showToast('GM 状态：' + d.gm_status_label, 'success');
+      showToast('游戏实际封禁状态：' + d.gm_status_label, 'success');
     }
     loadList('accounts'); // 刷新以按新状态显示封禁/解封按钮
   } catch (e) {
@@ -8702,36 +8702,47 @@ async function gbCheckRow(btn, item) {
   }
 }
 
-// 一键队列查询：串行逐个查询当前页账号 GM 状态（限流安全），结果落库
+// 一键刷新封禁状态：按当前筛选条件拉取本页账号（不依赖 DOM，避免列隐藏时误判无账号）
 async function gbBatchCheck() {
-  const cells = Array.from(document.querySelectorAll('#listTableWrap .gb-gm-state'));
-  if (!cells.length) return showToast('当前页无账号', 'error');
-  if (!confirm('按队列依次查询当前页 ' + cells.length + ' 个账号的 GM 真实封禁状态并存库？\n\n每个约 1 秒，总计约 ' + cells.length + ' 秒，期间请勿关闭页面。')) return;
+  const ls = getListState('accounts');
+  const params = new URLSearchParams({ page: ls.page, page_size: PAGE_SIZE });
+  if (ls.keyword) params.set('keyword', ls.keyword);
+  Object.keys(ls.filters).forEach(k => {
+    const v = ls.filters[k];
+    if (v !== '' && v !== null && v !== undefined) params.set(k, v);
+  });
+  let data;
+  try {
+    data = await api('game_accounts?' + params.toString());
+  } catch (e) {
+    return showToast('获取账号列表失败：' + e.message, 'error');
+  }
+  const items = data.items || [];
+  if (!items.length) return showToast('当前筛选条件下本页无账号（共 ' + (data.total || 0) + ' 条），请检查筛选条件', 'error', 5000);
+  if (!confirm('按队列依次刷新本页 ' + items.length + ' 个账号的封禁状态（每个约 1 秒，共约 ' + items.length + ' 秒）？\n\n结果会存入本地，列表直接展示。')) return;
   const btn = $('#gmBatchBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + cells.length; }
+  if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + items.length; }
   let ok = 0, fail = 0;
-  for (let i = 0; i < cells.length; i++) {
-    const cell = cells[i];
-    const id = +cell.dataset.accountId;
-    const tr = cell.closest('tr');
-    cell.textContent = '查询中(' + (i + 1) + '/' + cells.length + ')…';
-    cell.style.color = '#94a3b8';
-    if (btn) btn.textContent = '查询中 ' + (i + 1) + '/' + cells.length;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const cell = document.querySelector('#listTableWrap .gb-gm-state[data-account-id="' + item.id + '"]');
+    if (cell) { cell.textContent = '查询中(' + (i + 1) + '/' + items.length + ')…'; cell.style.color = '#94a3b8'; }
+    if (btn) btn.textContent = '查询中 ' + (i + 1) + '/' + items.length;
     try {
-      const d = await api('accounts/' + id + '/gm-status', { method: 'POST', json: {} });
-      cell.textContent = d.gm_status_label;
-      cell.style.color = d.banned ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
-      if (tr) tr.dataset.gmStatus = (d.gm_status === null ? '' : d.gm_status);
+      const d = await api('accounts/' + item.id + '/gm-status', { method: 'POST', json: {} });
+      if (cell) {
+        cell.textContent = d.gm_status_label;
+        cell.style.color = d.banned ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
+      }
       ok++;
     } catch (e) {
-      cell.textContent = '查询失败';
-      cell.style.color = '#dc2626';
+      if (cell) { cell.textContent = '查询失败'; cell.style.color = '#dc2626'; }
       fail++;
     }
   }
-  if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键查询全部 GM 状态'; }
-  showToast('批量查询完成：成功 ' + ok + ' 个' + (fail ? '，失败 ' + fail + ' 个' : ''), fail ? 'error' : 'success', 5000);
-  loadList('accounts'); // 刷新列表，按钮根据新状态重新渲染
+  if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键刷新封禁状态'; }
+  showToast('封禁状态刷新完成：成功 ' + ok + ' 个' + (fail ? '，失败 ' + fail + ' 个' : ''), fail ? 'error' : 'success', 5000);
+  loadList('accounts');
 }
 
 async function gbExecRow(item, action) {
@@ -8762,10 +8773,10 @@ async function gbGuildRow(btn, item) {
       const c = d.decided;
       const localName = c.local_guild_name || '（本地军团表未建档）';
       const same = String(item.guild_id || '') === String(c.local_guild_id || '');
-      const msg = 'GM 真实军团：' + c.server + ' #' + c.gm_guild_id +
+      const msg = '游戏实际军团：' + c.server + ' #' + c.gm_guild_id +
         '（玩家名 ' + c.player_name + '）\n本地对应：' + localName +
         (same ? '\n\n已一致，无需同步。' : '\n\n本地与 GM 不一致，是否同步？');
-      showToast('GM 军团：' + c.server + ' #' + c.gm_guild_id + ' → ' + localName, same ? 'success' : '', 6000);
+      showToast('游戏实际军团：' + c.server + ' #' + c.gm_guild_id + ' → ' + localName, same ? 'success' : '', 6000);
       if (!same && c.local_guild_id) {
         if (confirm(msg + '\n\n（确定 = 同步到本地；取消 = 不同步）')) {
           const r = await api('accounts/' + item.id + '/gm-guild-sync',
@@ -8773,13 +8784,13 @@ async function gbGuildRow(btn, item) {
           showToast('已同步军团：' + r.guild_name, 'success');
         }
       } else if (!c.local_guild_id) {
-        showToast('GM 军团 ' + c.server + ' #' + c.gm_guild_id + ' 本地未建档，请先在「军团」模块新增', 'error', 8000);
+        showToast('游戏军团 ' + c.server + ' #' + c.gm_guild_id + ' 本地未建档，请先在「军团」模块新增', 'error', 8000);
       }
     } else {
       // 双服歧义：列出候选让用户输入选择
       const lines = cands.map(c => c.server + '：' + c.player_name + '（军团 ' + c.gm_guild_id + '）' +
         (c.local_guild_name ? ' → ' + c.local_guild_name : ' → 本地未建档')).join('\n');
-      const sel = prompt('GM 双服查询结果（UID ' + d.game_uid + '，本地昵称「' + (d.nickname || '空') + '」）：\n\n' +
+      const sel = prompt('游戏双服查询结果（UID ' + d.game_uid + '，本地昵称「' + (d.nickname || '空') + '」）：\n\n' +
         lines + '\n\n请输入要同步的服务器（Q 或 K；留空取消）：', '');
       if (sel === null) { if (cell) cell.textContent = old; return; }
       const s = sel.trim().toUpperCase();
@@ -8802,38 +8813,47 @@ async function gbGuildRow(btn, item) {
   }
 }
 
-// 一键队列查询全部账号 GM 军团（串行，结果落库）
+// 一键刷新军团归属：按当前筛选条件拉取本页账号（不依赖 DOM）
 async function gbGuildBatch() {
-  const cells = Array.from(document.querySelectorAll('#listTableWrap .gb-gm-guild'));
-  if (!cells.length) return showToast('当前页无账号', 'error');
-  if (!confirm('按队列依次查询当前页 ' + cells.length + ' 个账号的 GM 真实军团？\n\n每个约 1 秒（未填军团的查双服，约 2 秒），结果存库；歧义的会标记「双服歧义待选」。')) return;
+  const ls = getListState('accounts');
+  const params = new URLSearchParams({ page: ls.page, page_size: PAGE_SIZE });
+  if (ls.keyword) params.set('keyword', ls.keyword);
+  Object.keys(ls.filters).forEach(k => {
+    const v = ls.filters[k];
+    if (v !== '' && v !== null && v !== undefined) params.set(k, v);
+  });
+  let data;
+  try {
+    data = await api('game_accounts?' + params.toString());
+  } catch (e) {
+    return showToast('获取账号列表失败：' + e.message, 'error');
+  }
+  const items = data.items || [];
+  if (!items.length) return showToast('当前筛选条件下本页无账号（共 ' + (data.total || 0) + ' 条），请检查筛选条件', 'error', 5000);
+  if (!confirm('按队列依次刷新本页 ' + items.length + ' 个账号的游戏实际军团？\n\n已填军团的按本地服查（约 1 秒/个）；未填的查双服（约 2 秒/个）。\n双服都匹配时标记「双服歧义待选」，需人工选服。')) return;
   const btn = $('#ggBatchBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + cells.length; }
+  if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + items.length; }
   let ok = 0, amb = 0, fail = 0;
-  for (let i = 0; i < cells.length; i++) {
-    const cell = cells[i];
-    const id = +cell.dataset.accountId;
-    cell.textContent = '查询中(' + (i + 1) + '/' + cells.length + ')…';
-    cell.style.color = '#94a3b8';
-    if (btn) btn.textContent = '查询中 ' + (i + 1) + '/' + cells.length;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const cell = document.querySelector('#listTableWrap .gb-gm-guild[data-account-id="' + item.id + '"]');
+    if (cell) { cell.textContent = '查询中(' + (i + 1) + '/' + items.length + ')…'; cell.style.color = '#94a3b8'; }
+    if (btn) btn.textContent = '查询中 ' + (i + 1) + '/' + items.length;
     try {
-      const d = await api('accounts/' + id + '/gm-guild', { method: 'POST', json: {} });
+      const d = await api('accounts/' + item.id + '/gm-guild', { method: 'POST', json: {} });
       if (d.decided) {
-        cell.textContent = d.decided.server + ' #' + d.decided.gm_guild_id;
-        cell.style.color = '#2563eb';
+        if (cell) { cell.textContent = d.decided.server + ' #' + d.decided.gm_guild_id; cell.style.color = '#2563eb'; }
         ok++;
       } else {
-        cell.textContent = '双服歧义待选';
-        cell.style.color = '#f59e0b';
+        if (cell) { cell.textContent = '双服歧义待选'; cell.style.color = '#f59e0b'; }
         amb++;
       }
     } catch (e) {
-      cell.textContent = '查询失败';
-      cell.style.color = '#dc2626';
+      if (cell) { cell.textContent = '查询失败'; cell.style.color = '#dc2626'; }
       fail++;
     }
   }
-  if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键查询全部军团'; }
-  showToast('军团查询完成：成功 ' + ok + ' 个' + (amb ? '，歧义待选 ' + amb + ' 个' : '') + (fail ? '，失败 ' + fail + ' 个' : ''), (amb || fail) ? 'error' : 'success', 6000);
+  if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键刷新军团归属'; }
+  showToast('军团归属刷新完成：成功 ' + ok + ' 个' + (amb ? '，歧义待选 ' + amb + ' 个' : '') + (fail ? '，失败 ' + fail + ' 个' : ''), (amb || fail) ? 'error' : 'success', 6000);
   loadList('accounts');
 }
