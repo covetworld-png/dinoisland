@@ -4368,10 +4368,17 @@ def account_gm_guild(acc_id):
     else:
         conclusion = "ambiguous"
     checked_at = models.now()
+    nick_synced = False
     if decided:
+        # 严格按服：decided 的 server 即已确定的服，用该服角色名回写本地昵称
+        new_nick = (decided["player_name"] or "").strip()
+        nick_synced = bool(new_nick) and new_nick != nick
         conn.execute("UPDATE game_accounts SET gm_guild_id=?, gm_server=?, "
                      "gm_guild_checked_at=? WHERE id=?",
                      (decided["gm_guild_id"], decided["server"], checked_at, acc_id))
+        if nick_synced:
+            conn.execute("UPDATE game_accounts SET nickname=?, updated_at=? WHERE id=?",
+                         (new_nick, checked_at, acc_id))
     elif conclusion == "no_guild":
         # 两服均无军团：落 0 以区分「已确认无军团」与「未查询/歧义」
         conn.execute("UPDATE game_accounts SET gm_guild_id=0, gm_server='', "
@@ -4383,6 +4390,8 @@ def account_gm_guild(acc_id):
     conn.close()
     return jsonify({"ok": True, "data": {
         "account_id": acc_id, "game_uid": acc["game_uid"], "nickname": nick,
+        "nickname_synced": nick_synced,
+        "nickname_new": (decided["player_name"] if nick_synced else nick),
         "local_guild_id": acc["guild_id"], "local_guild_name": acc["guild_name"] or "",
         "candidates": candidates, "decided": decided,
         "conclusion": conclusion,

@@ -638,26 +638,13 @@ const MODULES = {
   accounts: {
     title: '账号',
     table: 'game_accounts',
+    // 精简列：其余字段（封禁状态/游戏实际军团/TikTok/备注/时间）与全部操作都在行点击打开的详情抽屉
     columns: [
-      { key: 'employee_id', label: '所属员工', render: v => esc(optionLabel('employees', v)) },
       { key: 'game_uid', label: '游戏 UID' },
       { key: 'nickname', label: '昵称' },
+      { key: 'employee_id', label: '所属员工', render: v => esc(optionLabel('employees', v)) },
       { key: 'guild_id', label: '所属军团', render: v => esc(optionLabel('guilds', v)) },
-      { key: 'gm_guild_id', label: '游戏实际军团', render: (v, item) => {
-          if (item.gm_guild_id === null || item.gm_guild_id === undefined) {
-            if (item.gm_guild_checked_at) return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#f59e0b">双服歧义待选</span>';
-            return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>';
-          }
-          const tt = item.gm_guild_checked_at ? ' title="查询于 ' + esc(item.gm_guild_checked_at) + '"' : '';
-          const hasGuild = Number(item.gm_guild_id) > 0;
-          return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:' +
-            (hasGuild ? '#2563eb' : '#94a3b8') + '"' + tt + '>' +
-            esc(hasGuild ? (item.gm_server || '') + ' #' + item.gm_guild_id : '无军团') + '</span>';
-        } },
       { key: 'status', label: '状态' },
-      { key: 'tiktok_account', label: 'TikTok 账号' },
-      { key: 'remark', label: '备注' },
-      { key: 'updated_at', label: '修改时间' },
     ],
     filters: [
       { key: 'status', label: '全部状态', metaKey: 'account_statuses', default: '正常' },
@@ -673,6 +660,7 @@ const MODULES = {
       { key: 'tiktok_account', label: 'TikTok 账号', type: 'text' },
       { key: 'remark', label: '备注', type: 'textarea', full: true },
     ],
+    rowClick: (id, item) => openAccountDrawer(item),
   },
   payments: {
     title: '收款账户',
@@ -1211,39 +1199,6 @@ async function loadList(moduleKey) {
       }
     });
     actions.appendChild(delBtn);
-
-    // 账号页：GM 封禁状态——根据已保存状态展示可执行操作（封禁仅 super）
-    if (moduleKey === 'accounts') {
-      const gmBtn = document.createElement('button');
-      gmBtn.className = 'btn btn-sm';
-      gmBtn.textContent = '查状态';
-      gmBtn.title = '查询游戏管理后台的真实封禁状态并保存';
-      gmBtn.addEventListener('click', () => gbCheckRow(gmBtn, item));
-      actions.appendChild(gmBtn);
-      if (state.role === 'super') {
-        if (item.gm_status === 1) {
-          const banBtn = document.createElement('button');
-          banBtn.className = 'btn btn-sm btn-danger';
-          banBtn.textContent = '封禁';
-          banBtn.title = '永久封禁（执行后飞书通知）';
-          banBtn.addEventListener('click', () => gbExecRow(item, 'ban'));
-          actions.appendChild(banBtn);
-        } else if (item.gm_status === 0 || item.gm_status === 2) {
-          const unbanBtn = document.createElement('button');
-          unbanBtn.className = 'btn btn-sm';
-          unbanBtn.textContent = '解封';
-          unbanBtn.title = '解除封禁（执行后飞书通知）';
-          unbanBtn.addEventListener('click', () => gbExecRow(item, 'unban'));
-          actions.appendChild(unbanBtn);
-        }
-      }
-      const ggBtn = document.createElement('button');
-      ggBtn.className = 'btn btn-sm';
-      ggBtn.textContent = '军团归属';
-      ggBtn.title = '查询游戏中的实际军团并同步到本地「所属军团」';
-      ggBtn.addEventListener('click', () => gbGuildRow(ggBtn, item));
-      actions.appendChild(ggBtn);
-    }
 
     tdOp.appendChild(actions);
     tr.appendChild(tdOp);
@@ -8741,32 +8696,255 @@ async function syncSalaryDayOff() {
   }
 }
 
-// ==================== 账号封禁/解封（GM 实时，20261208 简化版）====================
-// 入口：账号管理列表行内「查状态 / 封禁 / 解封」；状态查询后落库，列表直接展示
-// 一键队列查询全部；执行仅 super；执行后飞书通知（无需理由）；按已存状态显示可执行操作
-async function gbCheckRow(btn, item) {
-  const tr = btn.closest('tr');
-  const cell = tr.querySelector('.gb-gm-state');
-  const old = cell ? cell.textContent : '';
+// ==================== 账号详情抽屉（20261208 重构）====================
+// 列表精简为 5 列，行点击打开本抽屉；封禁状态查询、封禁/解封、军团归属同步、编辑均在此操作
+function openAccountDrawer(item) {
+  const body = $('#drawerBody');
+  body.innerHTML = '';
+  $('#drawerTitle').textContent = '账号详情：' + (item.nickname || item.game_uid || ('#' + item.id));
+  openModal('drawer');
+
+  // ---- 基本信息 ----
+  const sec1 = document.createElement('div');
+  sec1.className = 'drawer-section';
+  sec1.innerHTML = '<h4>基本信息</h4>';
+  const grid = document.createElement('div');
+  grid.className = 'detail-grid';
+  [
+    ['游戏 UID', item.game_uid],
+    ['本地昵称', item.nickname],
+    ['所属员工', optionLabel('employees', item.employee_id)],
+    ['所属军团', optionLabel('guilds', item.guild_id)],
+    ['本地状态', item.status],
+    ['TikTok 账号', item.tiktok_account],
+    ['备注', item.remark],
+    ['创建时间', item.created_at],
+    ['修改时间', item.updated_at],
+  ].forEach(([k, v]) => {
+    const div = document.createElement('div');
+    div.innerHTML = '<span class="k">' + esc(k) + '：</span><span class="v">' + esc(v) + '</span>';
+    grid.appendChild(div);
+  });
+  sec1.appendChild(grid);
+  body.appendChild(sec1);
+
+  // ---- 游戏侧状态（封禁 + 实际军团，均为已落库缓存）----
+  const sec2 = document.createElement('div');
+  sec2.className = 'drawer-section';
+  sec2.innerHTML = '<h4>游戏侧状态</h4>';
+  const grid2 = document.createElement('div');
+  grid2.className = 'detail-grid';
+
+  const hasBan = item.gm_status !== null && item.gm_status !== undefined;
+  const banned = item.gm_status === 0 || item.gm_status === 2;
+  const banText = hasBan ? (item.gm_status_label || String(item.gm_status)) : '未查询';
+  const banColor = !hasBan ? '#94a3b8' : (banned ? '#dc2626' : '#16a34a');
+  const banTime = item.gm_status_checked_at ? '（查询于 ' + item.gm_status_checked_at + '）' : '';
+
+  const hasGmGuild = item.gm_guild_id !== null && item.gm_guild_id !== undefined;
+  let guildText, guildColor;
+  if (!hasGmGuild) {
+    guildText = item.gm_guild_checked_at ? '双服歧义待选' : '未查询';
+    guildColor = item.gm_guild_checked_at ? '#f59e0b' : '#94a3b8';
+  } else if (Number(item.gm_guild_id) > 0) {
+    guildText = (item.gm_server || '') + ' #' + item.gm_guild_id;
+    guildColor = '#2563eb';
+  } else {
+    guildText = '无军团';
+    guildColor = '#94a3b8';
+  }
+  const guildTime = item.gm_guild_checked_at ? '（查询于 ' + item.gm_guild_checked_at + '）' : '';
+
+  [
+    ['封禁状态', '<span style="color:' + banColor + '">' + esc(banText) + '</span>' + esc(banTime)],
+    ['游戏实际军团', '<span style="color:' + guildColor + '">' + esc(guildText) + '</span>' + esc(guildTime)],
+  ].forEach(([k, html]) => {
+    const div = document.createElement('div');
+    div.innerHTML = '<span class="k">' + esc(k) + '：</span><span class="v">' + html + '</span>';
+    grid2.appendChild(div);
+  });
+  sec2.appendChild(grid2);
+
+  // 双服真实信息（点「军团同步」后填充）
+  const dual = document.createElement('div');
+  dual.id = 'accDualInfo';
+  dual.style.cssText = 'margin-top:10px;font-size:13px;color:#6b7280;line-height:1.7';
+  dual.textContent = 'Q服 / K服 真实角色信息：点下方「军团同步」查询';
+  sec2.appendChild(dual);
+  body.appendChild(sec2);
+
+  // ---- 操作区 ----
+  const ops = document.createElement('div');
+  ops.className = 'drawer-section';
+  ops.innerHTML = '<h4>操作</h4>';
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+
+  const checkBtn = document.createElement('button');
+  checkBtn.className = 'btn';
+  checkBtn.textContent = '查状态';
+  checkBtn.title = '查询游戏管理后台的真实封禁状态并保存';
+  checkBtn.addEventListener('click', () => accCheckStatus(item, checkBtn));
+  bar.appendChild(checkBtn);
+
+  if (state.role === 'super') {
+    if (item.gm_status === 1) {
+      const banBtn = document.createElement('button');
+      banBtn.className = 'btn btn-danger';
+      banBtn.textContent = '封禁';
+      banBtn.title = '永久封禁（执行后飞书通知）';
+      banBtn.addEventListener('click', () => accExec(item, 'ban'));
+      bar.appendChild(banBtn);
+    } else if (item.gm_status === 0 || item.gm_status === 2) {
+      const unbanBtn = document.createElement('button');
+      unbanBtn.className = 'btn';
+      unbanBtn.textContent = '解封';
+      unbanBtn.title = '解除封禁（执行后飞书通知）';
+      unbanBtn.addEventListener('click', () => accExec(item, 'unban'));
+      bar.appendChild(unbanBtn);
+    }
+  }
+
+  const guildBtn = document.createElement('button');
+  guildBtn.className = 'btn';
+  guildBtn.textContent = '军团同步';
+  guildBtn.title = '查询游戏中的实际军团并同步到本地「所属军团」，同时按服同步昵称';
+  guildBtn.addEventListener('click', () => accGuildSync(item, guildBtn));
+  bar.appendChild(guildBtn);
+
+  const editBtn = document.createElement('button');
+  editBtn.className = 'btn btn-write';
+  editBtn.textContent = '编辑';
+  editBtn.addEventListener('click', () => openFormModal('accounts', item));
+  bar.appendChild(editBtn);
+
+  ops.appendChild(bar);
+  body.appendChild(ops);
+}
+
+// 查封禁状态（落库缓存，成功后重绘抽屉以按新状态显示封禁/解封）
+async function accCheckStatus(item, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '查询中…'; }
   try {
-    if (cell) { cell.textContent = '查询中…'; cell.style.color = '#94a3b8'; }
     const d = await api('accounts/' + item.id + '/gm-status', { method: 'POST', json: {} });
-    if (cell) {
-      cell.textContent = d.gm_status_label;
-      cell.style.color = d.banned ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
-    }
+    item.gm_status = d.gm_status;
+    item.gm_status_label = d.gm_status_label;
+    item.gm_status_checked_at = d.gm_status_checked_at;
     if (d.differs) {
-      showToast('游戏实际封禁状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考）', 'error');
+      showToast('封禁状态「' + d.gm_status_label + '」与本地「' + (d.local_status || '空') + '」不一致（本地仅供参考）', 'error');
     } else {
-      showToast('游戏实际封禁状态：' + d.gm_status_label, 'success');
+      showToast('封禁状态：' + d.gm_status_label, 'success');
     }
-    loadList('accounts'); // 刷新以按新状态显示封禁/解封按钮
+    openAccountDrawer(item);
+    loadList('accounts');
   } catch (e) {
-    if (cell) { cell.textContent = old || '查询失败'; }
+    if (btn) { btn.disabled = false; btn.textContent = '查状态'; }
     showToast(e.message, 'error');
   }
 }
 
+// 封禁 / 解封（仅 super 可见入口）
+async function accExec(item, action) {
+  const label = action === 'ban' ? '永久封禁' : '解封';
+  const name = item.nickname || item.game_uid;
+  if (!confirm('确认对「' + name + '」(UID ' + item.game_uid + ') 执行「' + label + '」？\n\n执行后立即调用 GM 接口生效（封禁会踢线），并发送飞书通知。')) return;
+  try {
+    const r = await api('accounts/' + item.id + '/gm-ban', { method: 'POST', json: { action: action } });
+    showToast('已' + r.action_label + '（UID ' + r.game_uid + '，原状态 ' + r.gm_status_label + '）' +
+      (r.push_ok ? '，飞书已通知' : '，飞书通知失败：' + (r.push_err || '')), 'success');
+    item.gm_status = (action === 'ban') ? 2 : 1;
+    item.gm_status_label = (action === 'ban') ? '永久封禁' : '正常';
+    openAccountDrawer(item);
+    loadList('accounts');
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+// 军团归属查询 + 同步（同时按服回写昵称）
+async function accGuildSync(item, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '查询中…'; }
+  const dual = $('#accDualInfo');
+  try {
+    const d = await api('accounts/' + item.id + '/gm-guild', { method: 'POST', json: {} });
+    const cands = d.candidates || [];
+    if (dual) {
+      dual.innerHTML = '';
+      cands.forEach(c => {
+        const gid = Number(c.gm_guild_id) || 0;
+        const line = document.createElement('div');
+        line.textContent = c.server + '：' + (c.player_name || '（无角色）') + ' · ' +
+          (gid > 0 ? ('军团 #' + gid + (c.local_guild_name ? ' → ' + c.local_guild_name : ' → 本地未建档')) : '无军团') +
+          (c.name_match ? ' ✔昵称匹配' : '');
+        dual.appendChild(line);
+      });
+      if (!cands.length) dual.textContent = 'Q服 / K服 均无该 UID 角色';
+    }
+    if (item.nickname !== undefined && d.nickname_synced) {
+      showToast('昵称已按' + d.decided.server + '同步：' + d.nickname_new, 'success', 5000);
+    }
+
+    if (d.decided) {
+      const c = d.decided;
+      const gmGid = Number(c.gm_guild_id) || 0;
+      if (gmGid <= 0) {
+        showToast(c.server + ' 无军团', '', 4000);
+      } else {
+        const localName = c.local_guild_name || '（本地军团表未建档）';
+        const same = String(item.guild_id || '') === String(c.local_guild_id || '');
+        showToast('游戏实际军团：' + c.server + ' #' + gmGid + ' → ' + localName, same ? 'success' : '', 6000);
+        if (!same && c.local_guild_id) {
+          if (confirm('游戏实际军团：' + c.server + ' #' + gmGid + '（玩家名 ' + c.player_name +
+            '）\n本地对应：' + localName + '\n\n本地与游戏不一致，是否同步？\n（确定 = 同步；取消 = 不同步）')) {
+            const r = await api('accounts/' + item.id + '/gm-guild-sync',
+              { method: 'POST', json: { server: c.server, gm_guild_id: gmGid } });
+            showToast('已同步军团：' + r.guild_name, 'success');
+            item.guild_id = r.guild_id;
+          }
+        } else if (!c.local_guild_id) {
+          showToast('本地军团表无 ' + c.server + ' #' + gmGid + '，无法同步', 'error', 6000);
+        }
+      }
+    } else if (d.conclusion === 'no_guild') {
+      showToast('Q服 / K服 均无军团', '', 4000);
+    } else if (d.conclusion === 'not_found') {
+      showToast('Q服 / K服 均无该 UID 角色', 'error', 6000);
+    } else {
+      const lines2 = cands.map(c => c.server + '：' + (c.player_name || '（无角色）') + '（' +
+        (Number(c.gm_guild_id) > 0 ? ('军团 #' + c.gm_guild_id) : '无军团') + '）').join('\n');
+      const sel = prompt('游戏双服都查到该 UID（本地昵称「' + (d.nickname || '空') + '」），需人工判服：\n\n' +
+        lines2 + '\n\n请输入要同步的服务器（Q 或 K；留空取消）：', '');
+      if (sel === null) { openAccountDrawer(item); return; }
+      const sv = sel.trim().toUpperCase();
+      if (sv !== 'Q' && sv !== 'K') { openAccountDrawer(item); return; }
+      const target = cands.find(c => c.server === (sv === 'Q' ? 'Q服' : 'K服'));
+      if (!target) { showToast('该服无查询结果', 'error'); openAccountDrawer(item); return; }
+      const tgid = Number(target.gm_guild_id) || 0;
+      if (tgid <= 0) { showToast(target.server + ' 无军团', '', 4000); openAccountDrawer(item); return; }
+      if (!target.local_guild_id) {
+        showToast('本地军团表无 ' + target.server + ' #' + tgid + '，无法同步', 'error', 6000);
+        openAccountDrawer(item);
+        return;
+      }
+      const r = await api('accounts/' + item.id + '/gm-guild-sync',
+        { method: 'POST', json: { server: target.server, gm_guild_id: tgid } });
+      showToast('已同步军团：' + r.guild_name, 'success');
+      item.guild_id = r.guild_id;
+    }
+    // 回填缓存字段，重绘后抽屉显示最新状态
+    item.gm_guild_id = d.decided ? d.decided.gm_guild_id : (d.conclusion === 'no_guild' ? 0 : item.gm_guild_id);
+    item.gm_server = d.decided ? d.decided.server : (d.conclusion === 'no_guild' ? '' : item.gm_server);
+    item.gm_guild_checked_at = d.checked_at;
+    if (d.nickname_synced) item.nickname = d.nickname_new;
+    openAccountDrawer(item);
+    loadList('accounts');
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = '军团同步'; }
+    showToast(e.message, 'error');
+  }
+}
+
+// ==================== 列表页批量队列 ====================
 // 一键刷新封禁状态：按当前筛选条件拉取本页账号（不依赖 DOM，避免列隐藏时误判无账号）
 async function gbBatchCheck() {
   const ls = getListState('accounts');
@@ -8784,113 +8962,22 @@ async function gbBatchCheck() {
   }
   const items = data.items || [];
   if (!items.length) return showToast('当前筛选条件下本页无账号（共 ' + (data.total || 0) + ' 条），请检查筛选条件', 'error', 5000);
-  if (!confirm('按队列依次刷新本页 ' + items.length + ' 个账号的封禁状态（每个约 1 秒，共约 ' + items.length + ' 秒）？\n\n结果会存入本地，列表直接展示。')) return;
+  if (!confirm('按队列依次刷新本页 ' + items.length + ' 个账号的封禁状态（每个约 1 秒，共约 ' + items.length + ' 秒）？\n\n结果会存入本地，详情页直接展示。')) return;
   const btn = $('#gmBatchBtn');
   if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + items.length; }
   let ok = 0, fail = 0;
   for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const cell = document.querySelector('#listTableWrap .gb-gm-state[data-account-id="' + item.id + '"]');
-    if (cell) { cell.textContent = '查询中(' + (i + 1) + '/' + items.length + ')…'; cell.style.color = '#94a3b8'; }
     if (btn) btn.textContent = '查询中 ' + (i + 1) + '/' + items.length;
     try {
-      const d = await api('accounts/' + item.id + '/gm-status', { method: 'POST', json: {} });
-      if (cell) {
-        cell.textContent = d.gm_status_label;
-        cell.style.color = d.banned ? '#dc2626' : (d.gm_status === null ? '#2563eb' : '#16a34a');
-      }
+      await api('accounts/' + items[i].id + '/gm-status', { method: 'POST', json: {} });
       ok++;
     } catch (e) {
-      if (cell) { cell.textContent = '查询失败'; cell.style.color = '#dc2626'; }
       fail++;
     }
   }
   if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键刷新封禁状态'; }
   showToast('封禁状态刷新完成：成功 ' + ok + ' 个' + (fail ? '，失败 ' + fail + ' 个' : ''), fail ? 'error' : 'success', 5000);
   loadList('accounts');
-}
-
-async function gbExecRow(item, action) {
-  const label = action === 'ban' ? '永久封禁' : '解封';
-  const name = item.nickname || item.game_uid;
-  if (!confirm('确认对「' + name + '」(UID ' + item.game_uid + ') 执行「' + label + '」？\n\n执行后立即调用 GM 接口生效（封禁会踢线），并发送飞书通知。')) return;
-  try {
-    const r = await api('accounts/' + item.id + '/gm-ban', { method: 'POST', json: { action: action } });
-    showToast('已' + r.action_label + '（UID ' + r.game_uid + '，原状态 ' + r.gm_status_label + '）' +
-      (r.push_ok ? '，飞书已通知' : '，飞书通知失败：' + (r.push_err || '')), 'success');
-    loadList('accounts');
-  } catch (e) {
-    showToast(e.message, 'error');
-  }
-}
-
-// ==================== 军团归属查询/同步（Q/K 双服独立）====================
-// 已填军团的账号按本地 server 查；未填的查双服返回候选，人工选服后同步
-async function gbGuildRow(btn, item) {
-  const tr = btn.closest('tr');
-  const cell = tr ? tr.querySelector('.gb-gm-guild') : null;
-  const old = cell ? cell.textContent : '';
-  try {
-    if (cell) { cell.textContent = '查询中…'; cell.style.color = '#94a3b8'; }
-    const d = await api('accounts/' + item.id + '/gm-guild', { method: 'POST', json: {} });
-    const cands = d.candidates || [];
-    const fmtCand = c => c.server + '：' + (c.player_name || '（无角色）') +
-      '（' + (Number(c.gm_guild_id) > 0
-        ? ('军团 #' + c.gm_guild_id + (c.local_guild_name ? ' → ' + c.local_guild_name : ' → 本地未建档'))
-        : '无军团') + '）' + (c.name_match ? ' ✔昵称匹配' : '');
-    if (d.decided) {
-      const c = d.decided;
-      const gmGid = Number(c.gm_guild_id) || 0;
-      if (gmGid <= 0) {
-        showToast(c.server + ' 无军团', '', 4000);
-      } else {
-        const localName = c.local_guild_name || '（本地军团表未建档）';
-        const same = String(item.guild_id || '') === String(c.local_guild_id || '');
-        showToast('游戏实际军团：' + c.server + ' #' + gmGid + ' → ' + localName, same ? 'success' : '', 6000);
-        if (!same && c.local_guild_id) {
-          if (confirm('游戏实际军团：' + c.server + ' #' + gmGid + '（玩家名 ' + c.player_name +
-            '）\n本地对应：' + localName + '\n\n本地与游戏不一致，是否同步？\n（确定 = 同步；取消 = 不同步）')) {
-            const r = await api('accounts/' + item.id + '/gm-guild-sync',
-              { method: 'POST', json: { server: c.server, gm_guild_id: gmGid } });
-            showToast('已同步军团：' + r.guild_name, 'success');
-          }
-        } else if (!c.local_guild_id) {
-          showToast('本地军团表无 ' + c.server + ' #' + gmGid + '，无法同步', 'error', 6000);
-        }
-      }
-    } else if (d.conclusion === 'no_guild') {
-      showToast('Q服 / K服 均无军团', '', 4000);
-    } else if (d.conclusion === 'not_found') {
-      showToast('Q服 / K服 均无该 UID 角色', 'error', 6000);
-    } else {
-      const lines2 = cands.map(fmtCand).join('\n');
-      const sel = prompt('游戏双服都查到该 UID（本地昵称「' + (d.nickname || '空') + '」），需人工判服：\n\n' +
-        lines2 + '\n\n请输入要同步的服务器（Q 或 K；留空取消）：', '');
-      if (sel === null) { if (cell) cell.textContent = old; return; }
-      const sv = sel.trim().toUpperCase();
-      if (sv !== 'Q' && sv !== 'K') { if (cell) cell.textContent = old; return; }
-      const target = cands.find(c => c.server === (sv === 'Q' ? 'Q服' : 'K服'));
-      if (!target) { showToast('该服无查询结果', 'error'); if (cell) cell.textContent = old; return; }
-      const tgid = Number(target.gm_guild_id) || 0;
-      if (tgid <= 0) {
-        showToast(target.server + ' 无军团', '', 4000);
-        if (cell) cell.textContent = old;
-        return;
-      }
-      if (!target.local_guild_id) {
-        showToast('本地军团表无 ' + target.server + ' #' + tgid + '，无法同步', 'error', 6000);
-        if (cell) cell.textContent = old;
-        return;
-      }
-      const r = await api('accounts/' + item.id + '/gm-guild-sync',
-        { method: 'POST', json: { server: target.server, gm_guild_id: tgid } });
-      showToast('已同步军团：' + r.guild_name, 'success');
-    }
-    loadList('accounts');
-  } catch (e) {
-    if (cell) cell.textContent = old || '查询失败';
-    showToast(e.message, 'error');
-  }
 }
 
 // 一键刷新军团归属：按当前筛选条件拉取本页账号（不依赖 DOM）
@@ -8914,36 +9001,24 @@ async function gbGuildBatch() {
   const btn = $('#ggBatchBtn');
   if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + items.length; }
   let ok = 0, amb = 0, nog = 0, fail = 0;
+  let nickSynced = 0;
   for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const cell = document.querySelector('#listTableWrap .gb-gm-guild[data-account-id="' + item.id + '"]');
-    if (cell) { cell.textContent = '查询中(' + (i + 1) + '/' + items.length + ')…'; cell.style.color = '#94a3b8'; }
     if (btn) btn.textContent = '查询中 ' + (i + 1) + '/' + items.length;
     try {
-      const d = await api('accounts/' + item.id + '/gm-guild', { method: 'POST', json: {} });
+      const d = await api('accounts/' + items[i].id + '/gm-guild', { method: 'POST', json: {} });
+      if (d.nickname_synced) nickSynced++;
       if (d.decided) {
-        const gid = Number(d.decided.gm_guild_id) || 0;
-        if (cell) {
-          cell.textContent = gid > 0 ? (d.decided.server + ' #' + gid) : (d.decided.server + ' 无军团');
-          cell.style.color = gid > 0 ? '#2563eb' : '#94a3b8';
-        }
         ok++;
       } else if (d.conclusion === 'no_guild' || d.conclusion === 'not_found') {
-        if (cell) {
-          cell.textContent = d.conclusion === 'no_guild' ? '双服无军团' : '两服无角色';
-          cell.style.color = '#94a3b8';
-        }
         nog++;
       } else {
-        if (cell) { cell.textContent = '双服歧义待选'; cell.style.color = '#f59e0b'; }
         amb++;
       }
     } catch (e) {
-      if (cell) { cell.textContent = '查询失败'; cell.style.color = '#dc2626'; }
       fail++;
     }
   }
   if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键刷新军团归属'; }
-  showToast('军团归属刷新完成：有军团 ' + ok + ' 个' + (nog ? '，无军团 ' + nog + ' 个' : '') + (amb ? '，歧义待选 ' + amb + ' 个' : '') + (fail ? '，失败 ' + fail + ' 个' : ''), (amb || fail) ? 'error' : 'success', 6000);
+  showToast('军团归属刷新完成：有军团 ' + ok + ' 个' + (nog ? '，无军团 ' + nog + ' 个' : '') + (amb ? '，歧义待选 ' + amb + ' 个' : '') + (fail ? '，失败 ' + fail + ' 个' : '') + (nickSynced ? '；昵称同步 ' + nickSynced + ' 个' : ''), (amb || fail) ? 'error' : 'success', 6000);
   loadList('accounts');
 }
