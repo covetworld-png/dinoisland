@@ -4308,5 +4308,109 @@ def account_gm_ban(acc_id):
         "push_ok": ok, "push_err": "" if ok else (err or "飞书推送失败")}})
 
 
+# ---------- 军团归属查询/同步（Q/K 双服独立，同一 UID 可能是不同玩家）----------
+GM_SERVERS = [("Q服", "750748016054341"), ("K服", "768538488131653")]
+
+
+def _local_guild_by_gm(conn, server, gm_guild_id):
+    """GM 军团 ID → 本地 guilds 行（按 server + game_guild_id 联合定位）"""
+    if not gm_guild_id:
+        return None
+    return conn.execute(
+        "SELECT id, name FROM guilds WHERE server=? AND CAST(game_guild_id AS TEXT)=?",
+        (server, str(gm_guild_id))).fetchone()
+
+
+@app.post("/api/accounts/<int:acc_id>/gm-guild")
+@login_required
+def account_gm_guild(acc_id):
+    """查询账号 GM 真实所属军团。已填军团的按本地 server 查；未填的查双服返回候选（歧义不落库）"""
+    if session.get("role") not in ("super", "admin", "operator"):
+        return jsonify({"ok": False, "error": "无查询权限"}), 403
+    conn = get_db()
+    acc = _gameban_account(conn, acc_id)
+    if not acc:
+        conn.close()
+        return jsonify({"ok": False, "error": "账号不存在"}), 404
+    nick = (acc["nickname"] or "").strip()
+    candidates = []
+    for label, sid in GM_SERVERS:
+        try:
+            d = gm_client.query_player(sid, acc["game_uid"])
+        except gm_client.GmError as e:
+            conn.close()
+            return jsonify({"ok": False, "error": "GM 查询失败：%s" % e}), 502
+        if not d:
+            continue
+        gm_gid = d.get("guildId") or 0
+        lg = _local_guild_by_gm(conn, label, gm_gid)
+        candidates.append({
+            "server": label, "player_name": d.get("playerName") or "",
+            "gm_guild_id": gm_gid,
+            "local_guild_id": lg["id"] if lg else None,
+            "local_guild_name": lg["name"] if lg else "",
+            "name_match": bool(nick) and d.get("playerName") == nick})
+    # 服务器判定：本地已有军团取该服；否则取昵称唯一匹配的服；都不行则为歧义
+    decided = None
+    local_server = (acc["server_id"] or "").strip()
+    if local_server:
+        decided = next((c for c in candidates if c["server"] == local_server), None)
+    if not decided:
+        matched = [c for c in candidates if c["name_match"]]
+        decided = matched[0] if len(matched) == 1 else None
+    checked_at = models.now()
+    if decided:
+        conn.execute("UPDATE game_accounts SET gm_guild_id=?, gm_server=?, "
+                     "gm_guild_checked_at=? WHERE id=?",
+                     (decided["gm_guild_id"], decided["server"], checked_at, acc_id))
+    else:
+        conn.execute("UPDATE game_accounts SET gm_guild_id=NULL, gm_server='', "
+                     "gm_guild_checked_at=? WHERE id=?", (checked_at, acc_id))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "data": {
+        "account_id": acc_id, "game_uid": acc["game_uid"], "nickname": nick,
+        "local_guild_id": acc["guild_id"], "local_guild_name": acc["guild_name"] or "",
+        "candidates": candidates, "decided": decided,
+        "ambiguous": decided is None,
+        "checked_at": checked_at}})
+
+
+@app.post("/api/accounts/<int:acc_id>/gm-guild-sync")
+@write_required
+def account_gm_guild_sync(acc_id):
+    """将 GM 真实军团同步到本地 guild_id。入参 {server, gm_guild_id}（前端选定候选）"""
+    data = request.get_json(force=True, silent=True) or {}
+    server = (data.get("server") or "").strip()
+    gm_guild_id = data.get("gm_guild_id")
+    if server not in dict(GM_SERVERS):
+        return jsonify({"ok": False, "error": "server 必须为 Q服 或 K服"}), 400
+    conn = get_db()
+    acc = _gameban_account(conn, acc_id)
+    if not acc:
+        conn.close()
+        return jsonify({"ok": False, "error": "账号不存在"}), 404
+    lg = _local_guild_by_gm(conn, server, gm_guild_id)
+    if not lg:
+        conn.close()
+        return jsonify({"ok": False, "error": "本地军团表无 %s 的军团 ID %s，请先在「军团」模块建档" %
+                        (server, gm_guild_id)}), 400
+    before = {"guild_id": acc["guild_id"], "guild_name": acc["guild_name"] or ""}
+    now = models.now()
+    conn.execute("UPDATE game_accounts SET guild_id=?, gm_guild_id=?, gm_server=?, "
+                 "gm_guild_checked_at=?, updated_at=? WHERE id=?",
+                 (lg["id"], gm_guild_id, server, now, now, acc_id))
+    conn.commit()
+    conn.close()
+    audit.log_change(session["user"], "update", "game_account", acc_id,
+                     entity_label="uid=%s 军团同步" % acc["game_uid"],
+                     before=before,
+                     after={"guild_id": lg["id"], "guild_name": lg["name"],
+                            "gm_server": server, "gm_guild_id": gm_guild_id},
+                     ip=client_ip())
+    return jsonify({"ok": True, "data": {"guild_id": lg["id"], "guild_name": lg["name"],
+                                         "server": server, "gm_guild_id": gm_guild_id}})
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)

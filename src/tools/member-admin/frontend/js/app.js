@@ -652,6 +652,15 @@ const MODULES = {
       { key: 'game_uid', label: '游戏 UID' },
       { key: 'nickname', label: '昵称' },
       { key: 'guild_id', label: '所属军团', render: v => esc(optionLabel('guilds', v)) },
+      { key: 'gm_guild_id', label: 'GM 真实军团', render: (v, item) => {
+          if (item.gm_guild_id === null || item.gm_guild_id === undefined) {
+            if (item.gm_guild_checked_at) return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#f59e0b">双服歧义待选</span>';
+            return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>';
+          }
+          const tt = item.gm_guild_checked_at ? ' title="查询于 ' + esc(item.gm_guild_checked_at) + '"' : '';
+          return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#2563eb"' + tt + '>' +
+            esc((item.gm_server || '') + ' #' + item.gm_guild_id) + '</span>';
+        } },
       { key: 'status', label: '状态' },
       { key: 'tiktok_account', label: 'TikTok 账号' },
       { key: 'remark', label: '备注' },
@@ -1063,6 +1072,14 @@ async function renderListPage(moduleKey) {
     gmBatchBtn.textContent = '⟳ 一键查询全部 GM 状态';
     gmBatchBtn.addEventListener('click', gbBatchCheck);
     bar.appendChild(gmBatchBtn);
+
+    const ggBatchBtn = document.createElement('button');
+    ggBatchBtn.className = 'btn';
+    ggBatchBtn.id = 'ggBatchBtn';
+    ggBatchBtn.title = '按队列依次查询当前页所有账号的 GM 真实军团（已填军团的按本地服查；未填的查双服）';
+    ggBatchBtn.textContent = '⟳ 一键查询全部军团';
+    ggBatchBtn.addEventListener('click', gbGuildBatch);
+    bar.appendChild(ggBatchBtn);
   }
 
   main.appendChild(bar);
@@ -1227,6 +1244,12 @@ async function loadList(moduleKey) {
           actions.appendChild(unbanBtn);
         }
       }
+      const ggBtn = document.createElement('button');
+      ggBtn.className = 'btn btn-sm';
+      ggBtn.textContent = '查/同步军团';
+      ggBtn.title = '查询 GM 真实所属军团并同步到本地「所属军团」';
+      ggBtn.addEventListener('click', () => gbGuildRow(ggBtn, item));
+      actions.appendChild(ggBtn);
     }
 
     tdOp.appendChild(actions);
@@ -8723,4 +8746,94 @@ async function gbExecRow(item, action) {
   } catch (e) {
     showToast(e.message, 'error');
   }
+}
+
+// ==================== 军团归属查询/同步（Q/K 双服独立）====================
+// 已填军团的账号按本地 server 查；未填的查双服返回候选，人工选服后同步
+async function gbGuildRow(btn, item) {
+  const tr = btn.closest('tr');
+  const cell = tr ? tr.querySelector('.gb-gm-guild') : null;
+  const old = cell ? cell.textContent : '';
+  try {
+    if (cell) { cell.textContent = '查询中…'; cell.style.color = '#94a3b8'; }
+    const d = await api('accounts/' + item.id + '/gm-guild', { method: 'POST', json: {} });
+    const cands = d.candidates || [];
+    if (d.decided) {
+      const c = d.decided;
+      const localName = c.local_guild_name || '（本地军团表未建档）';
+      const same = String(item.guild_id || '') === String(c.local_guild_id || '');
+      const msg = 'GM 真实军团：' + c.server + ' #' + c.gm_guild_id +
+        '（玩家名 ' + c.player_name + '）\n本地对应：' + localName +
+        (same ? '\n\n已一致，无需同步。' : '\n\n本地与 GM 不一致，是否同步？');
+      showToast('GM 军团：' + c.server + ' #' + c.gm_guild_id + ' → ' + localName, same ? 'success' : '', 6000);
+      if (!same && c.local_guild_id) {
+        if (confirm(msg + '\n\n（确定 = 同步到本地；取消 = 不同步）')) {
+          const r = await api('accounts/' + item.id + '/gm-guild-sync',
+            { method: 'POST', json: { server: c.server, gm_guild_id: c.gm_guild_id } });
+          showToast('已同步军团：' + r.guild_name, 'success');
+        }
+      } else if (!c.local_guild_id) {
+        showToast('GM 军团 ' + c.server + ' #' + c.gm_guild_id + ' 本地未建档，请先在「军团」模块新增', 'error', 8000);
+      }
+    } else {
+      // 双服歧义：列出候选让用户输入选择
+      const lines = cands.map(c => c.server + '：' + c.player_name + '（军团 ' + c.gm_guild_id + '）' +
+        (c.local_guild_name ? ' → ' + c.local_guild_name : ' → 本地未建档')).join('\n');
+      const sel = prompt('GM 双服查询结果（UID ' + d.game_uid + '，本地昵称「' + (d.nickname || '空') + '」）：\n\n' +
+        lines + '\n\n请输入要同步的服务器（Q 或 K；留空取消）：', '');
+      if (sel === null) { if (cell) cell.textContent = old; return; }
+      const s = sel.trim().toUpperCase();
+      if (s !== 'Q' && s !== 'K') { if (cell) cell.textContent = old; return; }
+      const target = cands.find(c => c.server === (s === 'Q' ? 'Q服' : 'K服'));
+      if (!target) { showToast('该服无查询结果', 'error'); if (cell) cell.textContent = old; return; }
+      if (!target.local_guild_id) {
+        showToast(target.server + ' 军团 #' + target.gm_guild_id + ' 本地未建档，请先新增军团', 'error', 8000);
+        if (cell) cell.textContent = old;
+        return;
+      }
+      const r = await api('accounts/' + item.id + '/gm-guild-sync',
+        { method: 'POST', json: { server: target.server, gm_guild_id: target.gm_guild_id } });
+      showToast('已同步军团：' + r.guild_name, 'success');
+    }
+    loadList('accounts');
+  } catch (e) {
+    if (cell) cell.textContent = old || '查询失败';
+    showToast(e.message, 'error');
+  }
+}
+
+// 一键队列查询全部账号 GM 军团（串行，结果落库）
+async function gbGuildBatch() {
+  const cells = Array.from(document.querySelectorAll('#listTableWrap .gb-gm-guild'));
+  if (!cells.length) return showToast('当前页无账号', 'error');
+  if (!confirm('按队列依次查询当前页 ' + cells.length + ' 个账号的 GM 真实军团？\n\n每个约 1 秒（未填军团的查双服，约 2 秒），结果存库；歧义的会标记「双服歧义待选」。')) return;
+  const btn = $('#ggBatchBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '查询中 0/' + cells.length; }
+  let ok = 0, amb = 0, fail = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const cell = cells[i];
+    const id = +cell.dataset.accountId;
+    cell.textContent = '查询中(' + (i + 1) + '/' + cells.length + ')…';
+    cell.style.color = '#94a3b8';
+    if (btn) btn.textContent = '查询中 ' + (i + 1) + '/' + cells.length;
+    try {
+      const d = await api('accounts/' + id + '/gm-guild', { method: 'POST', json: {} });
+      if (d.decided) {
+        cell.textContent = d.decided.server + ' #' + d.decided.gm_guild_id;
+        cell.style.color = '#2563eb';
+        ok++;
+      } else {
+        cell.textContent = '双服歧义待选';
+        cell.style.color = '#f59e0b';
+        amb++;
+      }
+    } catch (e) {
+      cell.textContent = '查询失败';
+      cell.style.color = '#dc2626';
+      fail++;
+    }
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '⟳ 一键查询全部军团'; }
+  showToast('军团查询完成：成功 ' + ok + ' 个' + (amb ? '，歧义待选 ' + amb + ' 个' : '') + (fail ? '，失败 ' + fail + ' 个' : ''), (amb || fail) ? 'error' : 'success', 6000);
+  loadList('accounts');
 }

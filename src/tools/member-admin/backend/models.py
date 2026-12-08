@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS guilds (
     gm_status INTEGER DEFAULT NULL,     -- GM 真实封禁状态：1正常 / 2永久封禁 / 0旧数据封禁 / NULL未查
     gm_status_label TEXT DEFAULT '',     -- GM 状态文本（含全局限时/单服限时）
     gm_status_checked_at TEXT DEFAULT '', -- 最近查询时间
+    gm_guild_id INTEGER DEFAULT NULL,   -- GM 真实所属军团 ID（分服）
+    gm_server TEXT DEFAULT '',           -- GM 查询服务器（Q服/K服）；空=歧义待人工选
+    gm_guild_checked_at TEXT DEFAULT '', -- 军团最近查询时间
     created_at TEXT,
     updated_at TEXT
 );
@@ -439,6 +442,12 @@ def init_db():
         conn.execute("ALTER TABLE game_accounts ADD COLUMN gm_status_label TEXT DEFAULT ''")
     if "gm_status_checked_at" not in ga_cols:
         conn.execute("ALTER TABLE game_accounts ADD COLUMN gm_status_checked_at TEXT DEFAULT ''")
+    if "gm_guild_id" not in ga_cols:
+        conn.execute("ALTER TABLE game_accounts ADD COLUMN gm_guild_id INTEGER DEFAULT NULL")
+    if "gm_server" not in ga_cols:
+        conn.execute("ALTER TABLE game_accounts ADD COLUMN gm_server TEXT DEFAULT ''")
+    if "gm_guild_checked_at" not in ga_cols:
+        conn.execute("ALTER TABLE game_accounts ADD COLUMN gm_guild_checked_at TEXT DEFAULT ''")
     conn.execute("""CREATE TABLE IF NOT EXISTS pay_batches (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         created_at TEXT,
