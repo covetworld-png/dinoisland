@@ -638,13 +638,27 @@ const MODULES = {
   accounts: {
     title: '账号',
     table: 'game_accounts',
-    // 精简列：其余字段（封禁状态/游戏实际军团/TikTok/备注/时间）与全部操作都在行点击打开的详情抽屉
+    // 操作列只留编辑/删除；查状态、封禁/解封、军团同步、编辑入口都在行点击打开的详情抽屉
     columns: [
+      { key: 'employee_id', label: '所属员工', render: v => esc(optionLabel('employees', v)) },
       { key: 'game_uid', label: '游戏 UID' },
       { key: 'nickname', label: '昵称' },
-      { key: 'employee_id', label: '所属员工', render: v => esc(optionLabel('employees', v)) },
       { key: 'guild_id', label: '所属军团', render: v => esc(optionLabel('guilds', v)) },
+      { key: 'gm_guild_id', label: '游戏实际军团', render: (v, item) => {
+          if (item.gm_guild_id === null || item.gm_guild_id === undefined) {
+            if (item.gm_guild_checked_at) return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#f59e0b">双服歧义待选</span>';
+            return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:#94a3b8">未查询</span>';
+          }
+          const tt = item.gm_guild_checked_at ? ' title="查询于 ' + esc(item.gm_guild_checked_at) + '"' : '';
+          const hasGuild = Number(item.gm_guild_id) > 0;
+          return '<span class="gb-gm-guild" data-account-id="' + item.id + '" style="color:' +
+            (hasGuild ? '#2563eb' : '#94a3b8') + '"' + tt + '>' +
+            esc(hasGuild ? (item.gm_server || '') + ' #' + item.gm_guild_id : '无军团') + '</span>';
+        } },
       { key: 'status', label: '状态' },
+      { key: 'tiktok_account', label: 'TikTok 账号' },
+      { key: 'remark', label: '备注' },
+      { key: 'updated_at', label: '修改时间' },
     ],
     filters: [
       { key: 'status', label: '全部状态', metaKey: 'account_statuses', default: '正常' },
