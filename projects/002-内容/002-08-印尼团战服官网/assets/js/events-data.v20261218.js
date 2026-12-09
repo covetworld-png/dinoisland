@@ -1,9 +1,10 @@
 /* 活动数据单一数据源（events.html / events-detail.html / index.html 共用）
  * 修改活动只需改本文件；e 字段对应 events-detail.html?e=N；数组顺序即展示顺序
+ * 顶部置顶条取 pinned:true 的活动（未标记则取数组第一条）
  * 站点隔离：id=印尼站，vn=越南站 */
 window.EVENTS_DATA = {
   id: [
-  { e:1, img:'assets/scene-topup-bg-dark.webp', st:'live', m:'DEC', d:'03', period:'12.03 — 12.31',
+  { e:1, pinned:true, img:'assets/scene-topup-bg-dark.webp', st:'live', m:'DEC', d:'03', period:'12.03 — 12.31',
     title:{zh:'单笔充值返利活动',en:'Single Top-up Rebate',vi:'Sự kiện Hoàn Xu Nạp Một Lần',id:'Event Cashback Top Up Sekali'},
     desc:{zh:'单笔直充 1000 兽币以上开始参与赠送，最高 13% 返利。',en:'Single top-up of 1,000+ beast coins earns up to 13% rebate.',vi:'Nạp một lần từ 1000 xu thú trở lên bắt đầu được hoàn, cao nhất 13%.',id:'Top up sekali 1000+ koin binatang mulai dapat cashback, hingga 13%.'},
     periodFull:{zh:'2026-12-03 00:00 — 12-31 23:59',en:'2026-12-03 00:00 – 12-31 23:59'},
