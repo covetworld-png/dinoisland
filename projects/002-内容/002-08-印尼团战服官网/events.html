@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>活动中心 · Events</title>
   <script src="assets/js/core.v20261213.js?v=20261213"></script>
+  <script src="assets/js/events-data.v20261214.js?v=20261214"></script>
   <link rel="stylesheet" href="assets/css/site.v20261212.css?v=20261212">
   <style>
     /* ================= EVENTS 页特有（模块化迁移后保留） ================= */
@@ -174,28 +175,7 @@
     });
 
     /* ---------- 数据（后台配置预留：统一 window.CMS 入口） ---------- */
-    var EVENTS = [
-      { st:'live', m:'MAY', d:'01', period:'05.01 — 05.07',
-        title:{zh:'限时双倍充值返利',en:'Double Top-up Bonus',vi:'Hoàn Xu Gấp Đôi Có Hạn',id:'Cashback Top Up 2x'},
-        desc:{zh:'活动期间单笔充值满 130K 即返双倍金币，多充多返。',en:'Single top-up ≥ 130K returns double coins.',vi:'Nạp một lần từ 130K trong thời gian sự kiện sẽ được hoàn gấp đôi xu.',id:'Top up sekali ≥ 130K selama event dapat cashback koin 2x.'},
-        href:'events-detail.html?e=1' },
-      { st:'live', m:'APR', d:'28', period:'04.28 — 05.10',
-        title:{zh:'恐龙竞技大赛',en:'Dino Arena Championship',vi:'Đại Hội Đấu Khủng Long',id:'Turnamen Dinosaurus'},
-        desc:{zh:'全服 PVP 争霸赛，登顶排行榜赢取限定坐骑与稀有称号。',en:'Server-wide PVP race. Top rank wins limited mounts & titles.',vi:'Giải đấu PVP toàn server, leo đỉnh bảng xếp hạng nhận thú cưỡi giới hạn và danh hiệu hiếm.',id:'Turnamen PVP seluruh server, raih puncak leaderboard untuk mount eksklusif dan gelar langka.'},
-        href:'events-detail.html?e=2' },
-      { st:'upcoming', m:'MAY', d:'08', period:'05.08 — 05.15',
-        title:{zh:'新服开荒冲榜活动',en:'New Server Rush Event',vi:'Sự kiện Phá Đảo Server Mới',id:'Event Balapan Server Baru'},
-        desc:{zh:'S15 开服 7 日内等级/战力冲榜，前十名获得豪华奖励。',en:'Top 10 by level/power within 7 days of S15 opening.',vi:'Trong 7 ngày mở server S15, top 10 cấp độ/sức mạnh nhận phần thưởng hạng sang.',id:'Top 10 level/power dalam 7 hari server S15 dibuka, dapat hadiah mewah.'},
-        href:'events-detail.html?e=3' },
-      { st:'upcoming', m:'MAY', d:'12', period:'05.12 — 05.19',
-        title:{zh:'公会战预告：巨龙争霸',en:'Guild War: Dragon Supremacy',vi:'Chiến Công: Long Vương Tranh Bá',id:'Perang Guild: Supremasi Naga'},
-        desc:{zh:'跨服公会战即将开启，胜者获得专属公会旗帜。',en:'Cross-server guild war. Winners get exclusive banner.',vi:'Chiến công liên server sắp mở, chiến thắng nhận cờ hội độc quyền.',id:'Perang guild lintas server, pemenang dapat bendera guild eksklusif.'},
-        href:'events-detail.html?e=4' },
-      { st:'ended', m:'APR', d:'15', period:'04.01 — 04.15',
-        title:{zh:'愚人节彩蛋活动',en:'April Fools Egg Hunt',vi:'Sự kiện Trứng Cá Tháng Tư',id:'Event Telur April Fools'},
-        desc:{zh:'活动已结束，感谢参与。奖励已结算发放。',en:'Event ended. Rewards settled and sent.',vi:'Sự kiện đã kết thúc, cảm ơn đã tham gia. Phần thưởng đã được phát.',id:'Event selesai, terima kasih. Hadiah sudah dibagikan.'},
-        href:'events-detail.html?e=5' },
-    ];
+    var EVENTS = window.EVENTS_DATA;
     window.CMS = window.CMS || {};
     window.CMS.events = EVENTS;
 
@@ -205,7 +185,7 @@
     var stTag = { live: 'tag.live', upcoming: 'tag.upcoming', ended: 'tag.ended' };
 
     function cardHTML(n) {
-      return '<a class="row-card" href="' + DKL.esc(n.href) + '">' +
+      return '<a class="row-card" href="events-detail.html?e=' + n.e + '">' +
         '<div class="row-date"><div class="m">' + DKL.esc(n.m) + '</div><div class="d">' + DKL.esc(n.d) + '</div></div>' +
         '<div class="row-main">' +
           '<div class="row-tags">' +

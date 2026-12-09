@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ĐẢO KHỦNG LONG · Nạp Xu</title>
   <script src="assets/js/core.v20261213.js?v=20261213"></script>
+  <script src="assets/js/events-data.v20261214.js?v=20261214"></script>
   <script src="assets/js/news-data.v20261214.js?v=20261214"></script>
   <link rel="stylesheet" href="assets/css/site.v20261212.css?v=20261212">
   <style>
@@ -596,32 +597,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
           </a>
         </div>
-        <div class="more-grid">
-          <div class="event-card-sm">
-            <div class="event-thumb"><img src="assets/scene-arena.webp" alt="Dinosaur Arena" width="300" height="300" loading="lazy"></div>
-            <div class="event-content">
-              <span class="event-tag-sm blue" data-i18n="calendar.badge.upcoming">即将开启</span>
-              <h4 data-i18n="arena.title">恐龙竞技大赛</h4>
-              <p data-i18n="arena.desc">全服PVP争霸赛即将打响，登顶排行榜赢取限定坐骑与稀有称号。</p>
-              <div class="event-meta">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
-                <span>2026.05.01 – 05.07</span>
-              </div>
-            </div>
-          </div>
-          <div class="event-card-sm">
-            <div class="event-thumb"><img src="assets/scene-newserver.webp" alt="New Server" width="300" height="300" loading="lazy"></div>
-            <div class="event-content">
-              <span class="event-tag-sm" data-i18n="calendar.badge.new">新服</span>
-              <h4 data-i18n="newserver.title">新服开启庆典</h4>
-              <p data-i18n="newserver.desc">S15新服「烈焰峡谷」正式开放，开服前7日登录即送SSR级战龙。</p>
-              <div class="event-meta">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
-                <span>2026.04.20 – 04.30</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <div class="more-grid" id="home-events"></div>
       </div>
     </section>
 
@@ -767,7 +743,7 @@
         'tier.bonus.tip': '相对最低档的兑率提升',
         'tier.loading': '正在加载商品…', 'tier.error': '商品加载失败', 'tier.retry': '重新加载', 'tier.empty': '暂无可售商品',
         'featured.tag': '进行中', 'featured.title': '限时双倍充值返利', 'featured.cta': '查看详情',
-        'calendar.badge.upcoming': '即将开启', 'calendar.badge.new': '新服',
+        'calendar.badge.upcoming': '即将开启', 'calendar.badge.new': '新服', 'calendar.badge.live': '进行中', 'calendar.badge.ended': '已结束',
         'arena.title': '恐龙竞技大赛', 'arena.desc': '全服PVP争霸赛即将打响，登顶排行榜赢取限定坐骑与稀有称号。',
         'newserver.title': '新服开启庆典', 'newserver.desc': 'S15新服「烈焰峡谷」正式开放，开服前7日登录即送SSR级战龙。',
         'world.eyebrow': 'World Preview', 'world.title': '重返史前世界',
@@ -797,7 +773,7 @@
         'tier.bonus.tip': 'Tỷ lệ quy đổi cao hơn gói thấp nhất',
         'tier.loading': 'Đang tải sản phẩm…', 'tier.error': 'Tải sản phẩm thất bại', 'tier.retry': 'Tải lại', 'tier.empty': 'Chưa có sản phẩm',
         'featured.tag': 'Đang diễn ra', 'featured.title': 'Hoàn Xu Gấp Đôi Có Hạn', 'featured.cta': 'Xem chi tiết',
-        'calendar.badge.upcoming': 'Sắp mở', 'calendar.badge.new': 'Server mới',
+        'calendar.badge.upcoming': 'Sắp mở', 'calendar.badge.new': 'Server mới', 'calendar.badge.live': 'Đang diễn ra', 'calendar.badge.ended': 'Đã kết thúc',
         'arena.title': 'Đại Hội Đấu Khủng Long', 'arena.desc': 'Giải đấu PVP toàn server sắp bắt đầu, leo lên đỉnh bảng xếp hạng để nhận thú cưỡi giới hạn và danh hiệu hiếm.',
         'newserver.title': 'Lễ Khai Mở Server Mới', 'newserver.desc': 'Server mới S15 「Hẻm Núi Liệt Diệm」 chính thức mở, đăng nhập 7 ngày đầu nhận ngay Chiến Long SSR.',
         'world.eyebrow': 'Giới thiệu thế giới', 'world.title': 'Trở về thế giới tiền sử',
@@ -827,7 +803,7 @@
         'tier.bonus.tip': 'Better rate than the lowest tier',
         'tier.loading': 'Loading products…', 'tier.error': 'Failed to load products', 'tier.retry': 'Reload', 'tier.empty': 'No products available',
         'featured.tag': 'Live', 'featured.title': 'Limited-Time 2x Recharge Rebate', 'featured.cta': 'View Details',
-        'calendar.badge.upcoming': 'Upcoming', 'calendar.badge.new': 'New Server',
+        'calendar.badge.upcoming': 'Upcoming', 'calendar.badge.new': 'New Server', 'calendar.badge.live': 'Live', 'calendar.badge.ended': 'Ended',
         'arena.title': 'Dino Arena Championship', 'arena.desc': 'The all-server PVP championship is about to begin. Top the leaderboard to win limited mounts and rare titles.',
         'newserver.title': 'New Server Celebration', 'newserver.desc': 'New server S15 "Flame Canyon" is now open. Log in during the first 7 days to get an SSR War Dragon.',
         'world.eyebrow': 'World Preview', 'world.title': 'Explore the Prehistoric World',
@@ -857,7 +833,7 @@
         'tier.bonus.tip': 'Rasio lebih baik dari paket terendah',
         'tier.loading': 'Memuat produk…', 'tier.error': 'Gagal memuat produk', 'tier.retry': 'Muat ulang', 'tier.empty': 'Belum ada produk',
         'featured.tag': 'Berlangsung', 'featured.title': 'Cashback Top Up 2x Terbatas', 'featured.cta': 'Lihat Detail',
-        'calendar.badge.upcoming': 'Segera', 'calendar.badge.new': 'Server Baru',
+        'calendar.badge.upcoming': 'Segera', 'calendar.badge.new': 'Server Baru', 'calendar.badge.live': 'Berlangsung', 'calendar.badge.ended': 'Selesai',
         'arena.title': 'Turnamen Dinosaurus', 'arena.desc': 'Turnamen PVP seluruh server akan segera dimulai, raih puncak leaderboard untuk mount eksklusif dan gelar langka.',
         'newserver.title': 'Perayaan Server Baru', 'newserver.desc': 'Server baru S15 "Ngarai Api" resmi dibuka, login 7 hari pertama gratis Naga Perang SSR.',
         'world.eyebrow': 'Pratinjau Dunia', 'world.title': 'Kembali ke Dunia Prasejarah',
@@ -1294,6 +1270,27 @@
       }
     }
 
+    /* ---------- 首页活动：与 events.html 共用 EVENTS_DATA ---------- */
+    function renderHomeEvents() {
+      var el = document.getElementById('home-events');
+      if (!el || !window.EVENTS_DATA) return;
+      var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+      el.innerHTML = window.EVENTS_DATA.slice(0, 2).map(function (n) {
+        return '<div class="event-card-sm">' +
+          '<div class="event-thumb"><img src="' + DKL.esc(n.img) + '" alt="" width="300" height="300" loading="lazy"></div>' +
+          '<div class="event-content">' +
+            '<span class="event-tag-sm' + (n.st === 'live' ? ' blue' : '') + '">' + DKL.esc(DKL.t('calendar.badge.' + n.st)) + '</span>' +
+            '<h4>' + DKL.esc(PICK(n.title)) + '</h4>' +
+            '<p>' + DKL.esc(PICK(n.desc)) + '</p>' +
+            '<div class="event-meta">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>' +
+              '<span>' + DKL.esc(n.period) + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
     /* ---------- 首页公告：与 news.html 共用 NEWS_DATA ---------- */
     function renderHomeNews() {
       var el = document.getElementById('home-news');
@@ -1316,14 +1313,14 @@
     DKL.refreshExt = function () {
       renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
       renderPromo(); renderSheen(); syncAnnounceArt(); syncPvToggles();
-      renderHomeNews();
+      renderHomeNews(); renderHomeEvents();
       refreshApiData();
     };
 
     /* ---------- 就绪 ---------- */
     DKL.onReady(function () {
       renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
-      renderPromo(); renderSheen(); syncPvToggles(); renderHomeNews();
+      renderPromo(); renderSheen(); syncPvToggles(); renderHomeNews(); renderHomeEvents();
       bindPreview(); bindTierClick(); bindPayModal(); bindQrModal(); bindLogout();
       window.addEventListener('resize', syncAnnounceArt);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncAnnounceArt);
