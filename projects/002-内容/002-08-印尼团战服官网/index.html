@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ĐẢO KHỦNG LONG · Nạp Xu</title>
   <script src="assets/js/core.v20261213.js?v=20261213"></script>
-  <script src="assets/js/events-data.v20261214.js?v=20261214"></script>
+  <script src="assets/js/events-data.v20261215.js?v=20261215"></script>
   <script src="assets/js/news-data.v20261214.js?v=20261214"></script>
   <link rel="stylesheet" href="assets/css/site.v20261212.css?v=20261212">
   <style>
@@ -1277,7 +1277,7 @@
       var n = window.EVENTS_DATA[0];
       var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
       inner.innerHTML =
-        '<span class="event-tag live">' + DKL.esc(DKL.t('featured.tag')) + '</span>' +
+        '<span class="event-tag ' + n.st + '">' + DKL.esc(DKL.t('calendar.badge.' + n.st)) + '</span>' +
         '<strong class="promo-title">' + DKL.esc(PICK(n.title)) + '</strong>' +
         '<span class="promo-date">' + DKL.esc(n.period) + '</span>' +
         '<a class="btn btn-primary btn-sm" href="events-detail.html?e=' + n.e + '">' + DKL.esc(DKL.t('featured.cta')) + '</a>';
