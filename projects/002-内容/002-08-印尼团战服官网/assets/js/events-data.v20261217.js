@@ -1,8 +1,18 @@
 /* 活动数据单一数据源（events.html / events-detail.html / index.html 共用）
- * 修改活动只需改本文件；e 字段对应 events-detail.html?e=N；数组顺序即展示顺序 */
+ * 修改活动只需改本文件；e 字段对应 events-detail.html?e=N；数组顺序即展示顺序
+ * 站点隔离：id=印尼站，vn=越南站 */
 window.EVENTS_DATA = {
   id: [
-  { e:1, img:'assets/scene-wasteland.webp', st:'upcoming', m:'DEC', d:'05', period:'12.05 — 12.11',
+  { e:1, img:'assets/scene-topup-bg-dark.webp', st:'live', m:'DEC', d:'03', period:'12.03 — 12.31',
+    title:{zh:'单笔充值返利活动',en:'Single Top-up Rebate',vi:'Sự kiện Hoàn Xu Nạp Một Lần',id:'Event Cashback Top Up Sekali'},
+    desc:{zh:'单笔直充 1000 兽币以上开始参与赠送，最高 13% 返利。',en:'Single top-up of 1,000+ beast coins earns up to 13% rebate.',vi:'Nạp một lần từ 1000 xu thú trở lên bắt đầu được hoàn, cao nhất 13%.',id:'Top up sekali 1000+ koin binatang mulai dapat cashback, hingga 13%.'},
+    periodFull:{zh:'2026-12-03 00:00 — 12-31 23:59',en:'2026-12-03 00:00 – 12-31 23:59'},
+    rules: {zh:[['活动时间','2026 年 12 月 3 日 — 12 月 31 日 23:59'],['参与门槛','单笔直充 1000 兽币以上开始参与赠送；首充活动、满赠活动不参与本赠送'],['赠送内容','只返还兽币；不送龙（特爆、幼爆、机械、镰刀等均不赠送）'],['赠送比例','1000→4% / 5000→8% / 10000→10% / 20000→13%']],
+            en:[['Duration','Dec 3 – Dec 31, 2026, 23:59'],['Threshold','Single direct top-up of 1,000+ beast coins; first-charge and tiered gift events excluded'],['Reward','Beast coins only; no dragons (Tyrant, Juvenile, Mechanical, Scythe, etc.)'],['Rates','1,000→4% / 5,000→8% / 10,000→10% / 20,000→13%']]},
+    rewards: [['🪙','1000 档','返 40 兽币'],['🪙','5000 档','返 400 兽币'],['🪙','10000 档','返 1000 兽币'],['🪙','20000 档','返 2600 兽币']],
+    body: {zh:'<h2>参与门槛</h2><ul><li>单笔直充 1000 兽币以上开始参与赠送</li><li>首充活动、满赠活动不参与本赠送</li></ul><h2>赠送内容</h2><ul><li>只返还兽币</li><li>不送龙（特爆、幼爆、机械、镰刀等均不赠送）</li></ul><h2>赠送比例</h2><ul><li>单笔充值 1000 兽币 → 赠送 40 兽币（4%）</li><li>单笔充值 5000 兽币 → 赠送 400 兽币（8%）</li><li>单笔充值 10000 兽币 → 赠送 1000 兽币（10%）</li><li>单笔充值 20000 兽币 → 赠送 2600 兽币（13%）</li></ul>',
+           en:'<h2>Threshold</h2><ul><li>Single direct top-up of 1,000+ beast coins</li><li>First-charge and tiered gift events are excluded</li></ul><h2>Reward</h2><ul><li>Beast coins only</li><li>No dragons (Tyrant, Juvenile, Mechanical, Scythe, etc.)</li></ul><h2>Rebate Rates</h2><ul><li>1,000 coins → 40 coins (4%)</li><li>5,000 coins → 400 coins (8%)</li><li>10,000 coins → 1,000 coins (10%)</li><li>20,000 coins → 2,600 coins (13%)</li></ul>'} },
+  { e:2, img:'assets/scene-wasteland.webp', st:'upcoming', m:'DEC', d:'05', period:'12.05 — 12.11',
     title:{zh:'工厂占领争夺战',en:'Factory Occupation Battle',vi:'Chiến Dịch Chiếm Nhà Máy',id:'Pertempuran Rebut Pabrik'},
     desc:{zh:'每晚 17:00—22:00 整点统计工厂占领，军团累计礼盒奖励。',en:'Hourly factory control checks 17:00–22:00 nightly; guilds earn cumulative gift boxes.',vi:'Mỗi tối 17:00–22:00 kiểm tra chiếm nhà máy mỗi giờ, bang hội nhận hộp quà tích lũy.',id:'Penghitungan pabrik tiap jam 17:00–22:00 malam, guild dapat kotak hadiah kumulatif.'},
     periodFull:{zh:'2026-12-05 17:00 — 12-11 22:00',en:'2026-12-05 17:00 – 12-11 22:00'},
