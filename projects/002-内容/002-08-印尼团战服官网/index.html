@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ĐẢO KHỦNG LONG · Nạp Xu</title>
   <script src="assets/js/core.v20261213.js?v=20261213"></script>
+  <script src="assets/js/news-data.v20261214.js?v=20261214"></script>
   <link rel="stylesheet" href="assets/css/site.v20261212.css?v=20261212">
   <style>
     /* ================= INDEX 页特有（模块化迁移后保留） ================= */
@@ -255,12 +256,12 @@
       gap: var(--gap-md); align-items: center;
       padding: 18px 0; border-bottom: 1px solid var(--border);
       transition: background .15s; cursor: pointer;
+      color: inherit; text-decoration: none;
     }
     .announce-item:hover { background: var(--fg-soft); margin-inline: -16px; padding-inline: 16px; border-radius: var(--radius); }
     .tag { padding: 3px 10px; border-radius: 4px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; font-weight: 700; }
-    .tag.notice { background: color-mix(in oklch, var(--info) 15%, transparent); color: var(--info-soft); }
-    .tag.event { background: var(--accent-soft); color: var(--accent); }
-    .tag.maintenance { background: color-mix(in oklch, var(--warn) 15%, transparent); color: var(--warn-soft); }
+    .tag.update { background: color-mix(in oklch, #4ac97e 15%, transparent); color: #5fd48f; }
+    .tag.rule { background: color-mix(in oklch, #a78bfa 15%, transparent); color: #b9a4ff; }
     .date { font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
     .title { font-size: 15px; }
     .arrow { color: var(--muted); font-size: 12px; }
@@ -631,24 +632,7 @@
         <h2 data-i18n="section.news">官方公告</h2>
         <div class="announce-wrap">
           <div class="announce-list">
-            <div class="announce-item">
-              <span class="tag maintenance" data-i18n="announce.tag.maintenance">维护</span>
-              <span class="date">2026-05-01</span>
-              <span class="title" data-i18n="announce.i1">5月1日服务器维护通知</span>
-              <span class="arrow">→</span>
-            </div>
-            <div class="announce-item">
-              <span class="tag event" data-i18n="announce.tag.event">活动</span>
-              <span class="date">2026-04-28</span>
-              <span class="title" data-i18n="announce.i2">五一登录有礼活动开启公告</span>
-              <span class="arrow">→</span>
-            </div>
-            <div class="announce-item">
-              <span class="tag notice" data-i18n="announce.tag.notice">公告</span>
-              <span class="date">2026-04-25</span>
-              <span class="title" data-i18n="announce.i3">v2.5.0版本更新内容一览</span>
-              <span class="arrow">→</span>
-            </div>
+            <div id="home-news"></div>
             <a class="announce-more nav-orders" href="news.html">
               <span data-i18n="announce.more">查看全部公告</span>
               <span class="arrow">→</span>
@@ -794,9 +778,7 @@
         'dl.tagline': '点燃篝火，召唤你的战龙。',
         'dl.req.title': '游戏配置要求', 'dl.req.min': '最低配置', 'dl.req.rec': '推荐配置',
         'dl.req.network': '网络：宽带互联网连接',
-        'announce.tag.maintenance': '维护', 'announce.tag.event': '活动', 'announce.tag.notice': '公告',
-        'announce.i1': '5月1日服务器维护通知', 'announce.i2': '五一登录有礼活动开启公告',
-        'announce.i3': 'v2.5.0版本更新内容一览', 'announce.i4': 'S15新服「烈焰峡谷」开启预告',
+        'announce.tag.update': '更新', 'announce.tag.rule': '规则',
         'announce.more': '查看全部公告',
         'download.link': '游戏下载链接 {n}',
         'buy.needlogin': '请先登录后充值',
@@ -826,9 +808,7 @@
         'dl.tagline': 'Thắp lửa, triệu hồi chiến long của bạn.',
         'dl.req.title': 'Yêu cầu cấu hình', 'dl.req.min': 'Cấu hình tối thiểu', 'dl.req.rec': 'Cấu hình đề xuất',
         'dl.req.network': 'Mạng: kết nối Internet băng thông rộng',
-        'announce.tag.maintenance': 'Bảo trì', 'announce.tag.event': 'Sự kiện', 'announce.tag.notice': 'Thông báo',
-        'announce.i1': 'Thông báo bảo trì máy chủ ngày 1/5', 'announce.i2': 'Thông báo sự kiện quà đăng nhập 1/5',
-        'announce.i3': 'Tổng quan nội dung cập nhật v2.5.0', 'announce.i4': 'Thông báo mở server mới S15 「Hẻm Núi Liệt Diệm」',
+        'announce.tag.update': 'Cập nhật', 'announce.tag.rule': 'Quy tắc',
         'announce.more': 'Xem tất cả thông báo',
         'download.link': 'Link tải game {n}',
         'buy.needlogin': 'Vui lòng đăng nhập trước khi nạp',
@@ -858,9 +838,7 @@
         'dl.tagline': 'Light the fire. Summon your war dragon.',
         'dl.req.title': 'System Requirements', 'dl.req.min': 'Minimum', 'dl.req.rec': 'Recommended',
         'dl.req.network': 'Network: Broadband internet connection',
-        'announce.tag.maintenance': 'Maintenance', 'announce.tag.event': 'Event', 'announce.tag.notice': 'Notice',
-        'announce.i1': 'Server Maintenance Notice — May 1', 'announce.i2': 'May Day Login Gift Event Announcement',
-        'announce.i3': 'v2.5.0 Update Overview', 'announce.i4': 'S15 New Server "Flame Canyon" Preview',
+        'announce.tag.update': 'Update', 'announce.tag.rule': 'Rules',
         'announce.more': 'View all news',
         'download.link': 'Game Download Link {n}',
         'buy.needlogin': 'Please sign in before top-up',
@@ -890,9 +868,7 @@
         'dl.tagline': 'Nyalakan api, panggil naga perangmu.',
         'dl.req.title': 'Persyaratan Sistem', 'dl.req.min': 'Minimum', 'dl.req.rec': 'Direkomendasikan',
         'dl.req.network': 'Jaringan: koneksi internet broadband',
-        'announce.tag.maintenance': 'Maintenance', 'announce.tag.event': 'Event', 'announce.tag.notice': 'Info',
-        'announce.i1': 'Pengumuman maintenance server 1 Mei', 'announce.i2': 'Event hadiah login 1 Mei dimulai',
-        'announce.i3': 'Ringkasan update v2.5.0', 'announce.i4': 'Preview server baru S15 "Ngarai Api"',
+        'announce.tag.update': 'Pembaruan', 'announce.tag.rule': 'Aturan',
         'announce.more': 'Lihat semua pengumuman',
         'download.link': 'Link download game {n}',
         'buy.needlogin': 'Silakan masuk sebelum top up',
@@ -1318,17 +1294,36 @@
       }
     }
 
+    /* ---------- 首页公告：与 news.html 共用 NEWS_DATA ---------- */
+    function renderHomeNews() {
+      var el = document.getElementById('home-news');
+      if (!el || !window.NEWS_DATA) return;
+      var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+      var catLabel = { update: 'announce.tag.update', rule: 'announce.tag.rule' };
+      el.innerHTML = window.NEWS_DATA.slice(0, 3).map(function (n, i) {
+        return '<a class="announce-item" href="news-detail.html?n=' + (i + 1) + '">' +
+          n.tags.map(function (x) {
+            return '<span class="tag ' + x + '">' + DKL.esc(DKL.t(catLabel[x])) + '</span>';
+          }).join('') +
+          '<span class="date">' + DKL.esc(n.date.split(' ')[0]) + '</span>' +
+          '<span class="title">' + DKL.esc(PICK(n.title)) + '</span>' +
+          '<span class="arrow">→</span>' +
+        '</a>';
+      }).join('');
+    }
+
     /* ---------- 全量刷新扩展（core refreshAll 调用） ---------- */
     DKL.refreshExt = function () {
       renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
       renderPromo(); renderSheen(); syncAnnounceArt(); syncPvToggles();
+      renderHomeNews();
       refreshApiData();
     };
 
     /* ---------- 就绪 ---------- */
     DKL.onReady(function () {
       renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
-      renderPromo(); renderSheen(); syncPvToggles();
+      renderPromo(); renderSheen(); syncPvToggles(); renderHomeNews();
       bindPreview(); bindTierClick(); bindPayModal(); bindQrModal(); bindLogout();
       window.addEventListener('resize', syncAnnounceArt);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncAnnounceArt);
