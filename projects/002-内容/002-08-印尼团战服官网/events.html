@@ -186,7 +186,7 @@
     var stTag = { live: 'tag.live', upcoming: 'tag.upcoming', ended: 'tag.ended' };
 
     function cardHTML(n) {
-      return '<a class="row-card" href="events-detail.html?e=' + n.e + '">' +
+      return '<a class="row-card" href="events-detail.html?e=' + n.e + '&site=' + DKL.state.site + '&lang=' + DKL.state.lang + '">' +
         '<div class="row-date"><div class="m">' + DKL.esc(n.m) + '</div><div class="d">' + DKL.esc(n.d) + '</div></div>' +
         '<div class="row-main">' +
           '<div class="row-tags">' +

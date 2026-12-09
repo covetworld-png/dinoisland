@@ -172,7 +172,7 @@
     var NEWS = [];
     function loadNews() {
       NEWS = ((window.NEWS_DATA || {})[DKL.state.site] || []).map(function (x, i) {
-        return { m: x.m, d: x.d, tags: x.tags, title: x.title, desc: x.desc, href: 'news-detail.html?n=' + (i + 1) };
+        return { m: x.m, d: x.d, tags: x.tags, title: x.title, desc: x.desc, href: 'news-detail.html?n=' + (i + 1) + '&site=' + DKL.state.site + '&lang=' + DKL.state.lang };
       });
     }
     window.CMS = window.CMS || {};

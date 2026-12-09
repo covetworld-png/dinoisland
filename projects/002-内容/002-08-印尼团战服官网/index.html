@@ -222,6 +222,7 @@
       border-radius: var(--radius-lg); padding: 24px;
       display: flex; gap: var(--gap-md); align-items: flex-start;
       transition: border-color .2s; cursor: pointer; position: relative; overflow: hidden;
+      color: inherit; text-decoration: none;
     }
     .event-card-sm::after {
       content: ''; position: absolute; bottom: -60px; left: -60px; width: 180px; height: 180px;
@@ -1287,7 +1288,7 @@
         '<span class="event-tag ' + n.st + '">' + DKL.esc(DKL.t('calendar.badge.' + n.st)) + '</span>' +
         '<strong class="promo-title">' + DKL.esc(PICK(n.title)) + '</strong>' +
         '<span class="promo-date">' + DKL.esc(n.period) + '</span>' +
-        '<a class="btn btn-primary btn-sm" href="events-detail.html?e=' + n.e + '">' + DKL.esc(DKL.t('featured.cta')) + '</a>';
+        '<a class="btn btn-primary btn-sm" href="events-detail.html?e=' + n.e + '&site=' + DKL.state.site + '&lang=' + DKL.state.lang + '">' + DKL.esc(DKL.t('featured.cta')) + '</a>';
     }
 
     /* ---------- 首页活动：与 events.html 共用 EVENTS_DATA ---------- */
@@ -1300,7 +1301,7 @@
       if (!list.length) { el.innerHTML = ''; return; }
       var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
       el.innerHTML = list.slice(0, 2).map(function (n) {
-        return '<div class="event-card-sm">' +
+        return '<a class="event-card-sm" href="events-detail.html?e=' + n.e + '&site=' + DKL.state.site + '&lang=' + DKL.state.lang + '">' +
           '<div class="event-thumb"><img src="' + DKL.esc(n.img) + '" alt="" width="300" height="300" loading="lazy"></div>' +
           '<div class="event-content">' +
             '<span class="event-tag-sm' + (n.st === 'live' ? ' blue' : '') + '">' + DKL.esc(DKL.t('calendar.badge.' + n.st)) + '</span>' +
@@ -1311,7 +1312,7 @@
               '<span>' + DKL.esc(n.period) + '</span>' +
             '</div>' +
           '</div>' +
-        '</div>';
+        '</a>';
       }).join('');
     }
 
@@ -1326,7 +1327,7 @@
       var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
       var catLabel = { update: 'announce.tag.update', rule: 'announce.tag.rule' };
       el.innerHTML = list.slice(0, 3).map(function (n, i) {
-        return '<a class="announce-item" href="news-detail.html?n=' + (i + 1) + '">' +
+        return '<a class="announce-item" href="news-detail.html?n=' + (i + 1) + '&site=' + DKL.state.site + '&lang=' + DKL.state.lang + '">' +
           n.tags.map(function (x) {
             return '<span class="tag ' + x + '">' + DKL.esc(DKL.t(catLabel[x])) + '</span>';
           }).join('') +
