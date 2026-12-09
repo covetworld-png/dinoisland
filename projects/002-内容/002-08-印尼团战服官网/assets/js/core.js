@@ -35,7 +35,7 @@
       currency: 'IDR', langs: ['id', 'zh', 'en'], defaultLang: 'id',
       country: 'ID',
       links: [
-        { key: 'footer.link.vnsite',   url: 'https://www.daokhunglong.vn' },
+        { key: 'footer.link.vnsite',   url: 'https://daokhunglong.vn' },
         { key: 'footer.link.recruit2', url: 'https://www.dinoraid.com/talent/recruitment-v2.html' }
       ],
       note: '⚠️ IDR 价格 / 品牌名为占位示例'
@@ -235,7 +235,7 @@
 
   /* ---------- 官网首页链接按站点域名（VN→daokhunglong.vn；其余→dinoraid.com） ---------- */
   function syncDomainLinks() {
-    var home = 'https://www.' + SITES[state.site].domain + '/';
+    var home = (state.site === 'vn' ? 'https://' : 'https://www.') + SITES[state.site].domain + '/';
     $$('a[href*="daokhunglong.vn"], a[href*="dinoraid.com"]').forEach(function (a) {
       if (a.closest('.foot-links-row')) return;      // 友链保持原样
       if (a.href.indexOf('/talent/') >= 0) return;   // 招聘链接保持原样
