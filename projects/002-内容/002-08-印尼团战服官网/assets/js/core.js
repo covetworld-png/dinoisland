@@ -6,6 +6,13 @@
 (function () {
   'use strict';
 
+  /* ---------- 设计预览条开关（默认关闭；?preview=1 或 ?pv=1 开启） ---------- */
+  try {
+    var pvq = new URLSearchParams(location.search);
+    var pvOn = pvq.get('preview') || pvq.get('pv');
+    if (pvOn && pvOn !== '0' && pvOn !== 'false') document.documentElement.classList.add('pv-on');
+  } catch (e) {}
+
   /* ---------- 本地存储封装 ---------- */
   var store = {
     get: function (k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } },
