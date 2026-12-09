@@ -47,7 +47,7 @@
   /* ---------- 全站公共文案（导航/页脚/用户菜单/浮动件/空态） ---------- */
   var CORE_I18N = {
     zh: {
-      'nav.home': '回到首页', 'nav.intro': '游戏介绍', 'nav.orders': '订单列表', 'nav.war': '宣战', 'nav.daily': '日报',
+      'nav.home': '回到首页', 'nav.intro': '游戏介绍', 'nav.orders': '订单列表',
       'user.account': '登录账号', 'user.gameid': '游戏账号', 'user.center': '个人中心',
       'uc.verify': '认证手机', 'uc.change': '修改密码', 'uc.logout': '退出登录',
       'guest.login': '登录', 'guest.register': '注册',
@@ -60,7 +60,7 @@
       'state.loading': '加载中…', 'state.error': '加载失败，请重试', 'state.retry': '重试'
     },
     vi: {
-      'nav.home': 'Trang chủ', 'nav.intro': 'Giới thiệu game', 'nav.orders': 'Đơn hàng', 'nav.war': 'Tuyên chiến', 'nav.daily': 'Nhật báo',
+      'nav.home': 'Trang chủ', 'nav.intro': 'Giới thiệu game', 'nav.orders': 'Đơn hàng',
       'user.account': 'Tài khoản', 'user.gameid': 'ID Game', 'user.center': 'Cá nhân',
       'uc.verify': 'Xác minh SĐT', 'uc.change': 'Đổi mật khẩu', 'uc.logout': 'Đăng xuất',
       'guest.login': 'Đăng nhập', 'guest.register': 'Đăng ký',
@@ -73,7 +73,7 @@
       'state.loading': 'Đang tải…', 'state.error': 'Tải không thành công, thử lại', 'state.retry': 'Thử lại'
     },
     en: {
-      'nav.home': 'Home', 'nav.intro': 'Game Intro', 'nav.orders': 'Orders', 'nav.war': 'War', 'nav.daily': 'Daily Report',
+      'nav.home': 'Home', 'nav.intro': 'Game Intro', 'nav.orders': 'Orders',
       'user.account': 'Account', 'user.gameid': 'Game ID', 'user.center': 'Profile',
       'uc.verify': 'Verify phone', 'uc.change': 'Change password', 'uc.logout': 'Log out',
       'guest.login': 'Sign in', 'guest.register': 'Sign up',
@@ -86,7 +86,7 @@
       'state.loading': 'Loading…', 'state.error': 'Failed to load, please retry', 'state.retry': 'Retry'
     },
     id: {
-      'nav.home': 'Beranda', 'nav.intro': 'Pengenalan Game', 'nav.orders': 'Pesanan', 'nav.war': 'Perang', 'nav.daily': 'Laporan',
+      'nav.home': 'Beranda', 'nav.intro': 'Pengenalan Game', 'nav.orders': 'Pesanan',
       'user.account': 'Akun', 'user.gameid': 'ID Game', 'user.center': 'Profil',
       'uc.verify': 'Verifikasi HP', 'uc.change': 'Ganti sandi', 'uc.logout': 'Keluar',
       'guest.login': 'Masuk', 'guest.register': 'Daftar',
