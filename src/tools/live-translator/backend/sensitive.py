@@ -40,13 +40,16 @@ VI_RUDE = ('gà', 'ngốc', 'noob', 'điên', 'dở hơi', 'ngu', 'óc chó', 'p
            'bẩn thỉu', 'mặt bẩn', 'đồ hèn', 'thằng hèn', 'con hèn', 'hèn hạ',
            'đồ rác', 'rác rưởi')
 VI_PROFANITY = ('địt', 'lồn', 'cặc', 'đụ', 'đĩ', 'buồi', 'dái',
-                'thằng ngu', 'con ngu', 'đồ ngu', 'mẹ mày', 'bố mày', 'địt mẹ',
-                'con cặc', 'con đĩ', 'thằng điên', 'con điên',
-                'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật', 'chó đẻ',
+                'địt mẹ', 'con cặc', 'con đĩ',
                 # 群体蔑称：动物化指代群体（国籍/种族/地域，红；裸词 khỉ/lợn 不收防误伤）
                 'đồ khỉ', 'thằng khỉ', 'con khỉ', 'đồ lợn', 'thằng lợn', 'con lợn',
                 'đồ trâu', 'thằng trâu', 'con trâu', 'đồ bò', 'thằng bò',
                 'fuck', 'bitch', 'cunt', 'slut', 'dick')
+# 个体贬损/辱骂（2026-12-07 校准：与中文同档对齐=黄；原 VI_PROFANITY 红词降档，
+# 本类均为个体对骂，非性脏字/非群体蔑称）
+VI_RUDE += ('thằng ngu', 'con ngu', 'đồ ngu', 'mẹ mày', 'bố mày',
+            'thằng điên', 'con điên',
+            'đồ khốn', 'khốn nạn', 'đồ chó', 'thằng chó', 'con chó', 'súc vật', 'chó đẻ')
 
 # 敏感词（政治/色情暴力）：直播间严禁 → 别发
 VI_SENSITIVE = (
