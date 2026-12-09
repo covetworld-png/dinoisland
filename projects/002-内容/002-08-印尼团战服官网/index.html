@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ĐẢO KHỦNG LONG · Nạp Xu</title>
   <script src="assets/js/core.v20261213.js?v=20261213"></script>
-  <script src="assets/js/events-data.v20261215.js?v=20261215"></script>
-  <script src="assets/js/news-data.v20261214.js?v=20261214"></script>
+  <script src="assets/js/events-data.v20261216.js?v=20261216"></script>
+  <script src="assets/js/news-data.v20261216.js?v=20261216"></script>
   <link rel="stylesheet" href="assets/css/site.v20261212.css?v=20261212">
   <style>
     /* ================= INDEX 页特有（模块化迁移后保留） ================= */
@@ -1271,10 +1271,17 @@
     }
 
     /* ---------- 顶部活动横幅：取 EVENTS_DATA[0]（置顶活动） ---------- */
+    function siteEvents() { return ((window.EVENTS_DATA || {})[DKL.state.site] || []); }
+    function siteNews() { return ((window.NEWS_DATA || {})[DKL.state.site] || []); }
+
     function renderPromoBar() {
-      var inner = document.querySelector('#promo-strip .promo-inner');
-      if (!inner || !window.EVENTS_DATA || !window.EVENTS_DATA.length) return;
-      var n = window.EVENTS_DATA[0];
+      var strip = document.getElementById('promo-strip');
+      var inner = strip && strip.querySelector('.promo-inner');
+      if (!strip || !inner) return;
+      var list = siteEvents();
+      if (!list.length) { strip.style.display = 'none'; inner.innerHTML = ''; return; }
+      strip.style.display = '';
+      var n = list[0];
       var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
       inner.innerHTML =
         '<span class="event-tag ' + n.st + '">' + DKL.esc(DKL.t('calendar.badge.' + n.st)) + '</span>' +
@@ -1286,9 +1293,13 @@
     /* ---------- 首页活动：与 events.html 共用 EVENTS_DATA ---------- */
     function renderHomeEvents() {
       var el = document.getElementById('home-events');
-      if (!el || !window.EVENTS_DATA) return;
+      var sec = document.getElementById('more-events');
+      if (!el) return;
+      var list = siteEvents();
+      if (sec) sec.style.display = list.length ? '' : 'none';
+      if (!list.length) { el.innerHTML = ''; return; }
       var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
-      el.innerHTML = window.EVENTS_DATA.slice(0, 2).map(function (n) {
+      el.innerHTML = list.slice(0, 2).map(function (n) {
         return '<div class="event-card-sm">' +
           '<div class="event-thumb"><img src="' + DKL.esc(n.img) + '" alt="" width="300" height="300" loading="lazy"></div>' +
           '<div class="event-content">' +
@@ -1307,10 +1318,14 @@
     /* ---------- 首页公告：与 news.html 共用 NEWS_DATA ---------- */
     function renderHomeNews() {
       var el = document.getElementById('home-news');
-      if (!el || !window.NEWS_DATA) return;
+      if (!el) return;
+      var list = siteNews();
+      var sec = el.closest('section');
+      if (sec) sec.style.display = list.length ? '' : 'none';
+      if (!list.length) { el.innerHTML = ''; return; }
       var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
       var catLabel = { update: 'announce.tag.update', rule: 'announce.tag.rule' };
-      el.innerHTML = window.NEWS_DATA.slice(0, 3).map(function (n, i) {
+      el.innerHTML = list.slice(0, 3).map(function (n, i) {
         return '<a class="announce-item" href="news-detail.html?n=' + (i + 1) + '">' +
           n.tags.map(function (x) {
             return '<span class="tag ' + x + '">' + DKL.esc(DKL.t(catLabel[x])) + '</span>';

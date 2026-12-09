@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>活动中心 · Events</title>
   <script src="assets/js/core.v20261213.js?v=20261213"></script>
-  <script src="assets/js/events-data.v20261215.js?v=20261215"></script>
+  <script src="assets/js/events-data.v20261216.js?v=20261216"></script>
   <link rel="stylesheet" href="assets/css/site.v20261212.css?v=20261212">
   <style>
     /* ================= EVENTS 页特有（模块化迁移后保留） ================= */
@@ -175,9 +175,10 @@
     });
 
     /* ---------- 数据（后台配置预留：统一 window.CMS 入口） ---------- */
-    var EVENTS = window.EVENTS_DATA;
+    var EVENTS = [];
+    function loadEvents() { EVENTS = (window.EVENTS_DATA || {})[DKL.state.site] || []; }
     window.CMS = window.CMS || {};
-    window.CMS.events = EVENTS;
+    Object.defineProperty(window.CMS, 'events', { get: function () { return EVENTS; }, configurable: true });
 
     var ef = 'ALL';
     var listEl = document.getElementById('list');
@@ -200,6 +201,7 @@
     }
 
     function renderList() {
+      loadEvents();
       if (!EVENTS.length) { listEl.innerHTML = DKL.emptyState('empty.default'); return; }
       var rows = EVENTS.filter(function (n) { return ef === 'ALL' || n.st === ef; });
       listEl.innerHTML = rows.length

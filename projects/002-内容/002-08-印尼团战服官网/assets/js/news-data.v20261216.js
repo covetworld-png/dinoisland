@@ -1,6 +1,7 @@
 /* 公告数据单一数据源（news.html / news-detail.html / index.html 共用）
  * 修改公告只需改本文件；索引 i 对应 news-detail.html?n=(i+1) */
-window.NEWS_DATA = [
+window.NEWS_DATA = {
+  id: [
   { m:'DEC', d:'10', tags:['rule'],
         title:{zh:'聊天行为规范与禁言规则',en:'Chat Conduct & Mute Rules',vi:'Quy định trò chuyện và hình phạt cấm chat',id:'Aturan Obrolan & Larangan Chat'},
         desc:{zh:'辱骂他人禁言 3 天，刷屏禁言 1 天。请共同营造文明的游戏环境。',en:'Insulting others results in a 3-day chat ban; spamming results in a 1-day chat ban.',vi:'Lăng mạ người khác bị cấm chat 3 ngày, spam chat bị cấm chat 1 ngày.',id:'Menghina orang lain dikenakan larangan chat 3 hari; spam chat dikenakan larangan chat 1 hari.'},
@@ -28,4 +29,6 @@ window.NEWS_DATA = [
                vi:'<h2>1. Hệ thống mới</h2><ul><li>Hệ thống thời tiết ngẫu nhiên</li><li>Loa thông báo toàn server (10 giây), hỗ trợ tùy chỉnh màu chữ bằng thẻ HTML</li><li>Hệ thống biểu cảm: biểu cảm thường miễn phí cho tất cả người chơi, biểu cảm khủng long tím mua qua gói quà</li><li>Cửa hàng hiệu ứng, sẽ cập nhật dần các hiệu ứng (gồm hiệu ứng dòng V)</li><li>Ghi nhớ hiệu ứng và ghi nhớ trang phục, tương tự ghi nhớ skin</li><li>Ghim điểm, người chơi tự do sắp xếp thứ tự điểm</li></ul><h2>2. Nội dung mới</h2><ul><li>Bạo Long Cơ Khí Đột Biến · Sưu Tầm: lực cắn 4300, HP 198 nghìn, tiêu diệt ngẫu nhiên nhận 5 cơ khí / 3 cơ khí / 200 xu thú</li><li>Thêm nhiều skin chất lượng</li><li>Cửa hàng thêm thú cưng Thỏ Trắng Nhỏ</li></ul><h2>3. Quy tắc & Tối ưu</h2><ul><li>Không hỗ trợ điểm trên cây, điểm trên cây đã đặt sẽ bị hủy và hoàn thẻ</li><li>Không thể dịch chuyển khi đang trượt</li><li>Nhiệm vụ tân thủ tặng Skin Bạo Long Cổ Đại giới hạn, tân thủ tặng 18888 điểm</li><li>Thuộc tính Khủng Long Bò: tốc độ di chuyển +100, thời gian gãy chân 15 giây</li><li>Quy tắc bảo vệ lớn: ngoài lãnh thổ không thể gây sát thương lên khủng long trong lãnh thổ</li><li>Lưu rồng sẽ xóa tổ</li><li>Trang tử vong đóng bằng phím cách, menu Tab đóng bằng phím Tab</li></ul>',
                id:'<h2>1. Sistem Baru</h2><ul><li>Sistem cuaca acak</li><li>Terompet pengumuman seluruh server (10 detik), mendukung warna font kustom via tag HTML</li><li>Sistem emoji: emoji biasa gratis untuk semua pemain, emoji dinosaurus ungu dapat dibeli via paket hadiah</li><li>Toko Efek, akan memperbarui berbagai efek (termasuk efek seri V)</li><li>Memori efek dan memori pakaian, mirip memori skin</li><li>Fitur pin titik, pemain bebas mengatur urutan titik</li></ul><h2>2. Konten Baru</h2><ul><li>Tyrannosaurus Mekanik Mutan · Edisi Kolektor: kekuatan gigit 4300, HP 198 ribu, membunuh secara acak mendapat 5 mekanik / 3 mekanik / 200 koin binatang</li><li>Lebih banyak skin berkualitas</li><li>Toko menambah hewan peliharaan Kelinci Putih</li></ul><h2>3. Aturan & Optimasi</h2><ul><li>Tidak mendukung titik di pohon, titik di pohon yang sudah dipasang akan dibatalkan dan kartu dikembalikan</li><li>Tidak dapat teleport saat meluncur</li><li>Misi pemula memberi Skin Tyrannosaurus Kuno terbatas, pemula mendapat 18888 poin</li><li>Atribut Carnotaurus: kecepatan gerak +100, durasi kaki patah 15 detik</li><li>Aturan perlindungan besar: di luar wilayah tidak dapat melukai dinosaurus di dalam wilayah</li><li>Menyimpan naga akan menghapus sarang</li><li>Halaman kematian ditutup dengan spasi, menu Tab ditutup dengan Tab</li></ul>'},
         att:[] },
-];
+  ],
+  vn: []
+};

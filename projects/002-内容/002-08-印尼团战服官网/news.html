@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tin tức · Official News</title>
   <script src="assets/js/core.v20261213.js?v=20261213"></script>
-  <script src="assets/js/news-data.v20261214.js?v=20261214"></script>
+  <script src="assets/js/news-data.v20261216.js?v=20261216"></script>
   <link rel="stylesheet" href="assets/css/site.v20261212.css?v=20261212">
   <style>
     /* ================= NEWS 页特有（模块化迁移后保留） ================= */
@@ -169,11 +169,14 @@
     });
 
     /* ---------- 数据（后台配置预留：统一 window.CMS 入口） ---------- */
-    var NEWS = window.NEWS_DATA.map(function (x, i) {
-      return { m: x.m, d: x.d, tags: x.tags, title: x.title, desc: x.desc, href: 'news-detail.html?n=' + (i + 1) };
-    });
+    var NEWS = [];
+    function loadNews() {
+      NEWS = ((window.NEWS_DATA || {})[DKL.state.site] || []).map(function (x, i) {
+        return { m: x.m, d: x.d, tags: x.tags, title: x.title, desc: x.desc, href: 'news-detail.html?n=' + (i + 1) };
+      });
+    }
     window.CMS = window.CMS || {};
-    window.CMS.news = NEWS;
+    Object.defineProperty(window.CMS, 'news', { get: function () { return NEWS; }, configurable: true });
 
     var nf = 'ALL';
     var listEl = document.getElementById('list');
@@ -195,6 +198,7 @@
     }
 
     function renderList() {
+      loadNews();
       if (!NEWS.length) { listEl.innerHTML = DKL.emptyState('empty.default'); return; }
       var rows = NEWS.filter(function (n) { return nf === 'ALL' || n.tags.indexOf(nf) >= 0; });
       listEl.innerHTML = rows.length

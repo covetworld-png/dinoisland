@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>公告详情 · News Detail</title>
   <script src="assets/js/core.v20261213.js?v=20261213"></script>
-  <script src="assets/js/news-data.v20261214.js?v=20261214"></script>
+  <script src="assets/js/news-data.v20261216.js?v=20261216"></script>
   <link rel="stylesheet" href="assets/css/site.v20261212.css?v=20261212">
   <style>
     /* ================= NEWS-DETAIL 页特有（模块化迁移后保留） ================= */
@@ -163,9 +163,12 @@
 
     /* ---------- 数据（与 news.html window.CMS.news 对齐，含详情扩展字段） ---------- */
     var NEWS = {};
-    window.NEWS_DATA.forEach(function (x, i) { NEWS[i + 1] = x; });
+    function loadNews() {
+      NEWS = {};
+      ((window.NEWS_DATA || {})[DKL.state.site] || []).forEach(function (x, i) { NEWS[i + 1] = x; });
+    }
     window.CMS = window.CMS || {};
-    window.CMS.news = NEWS;
+    Object.defineProperty(window.CMS, 'news', { get: function () { return NEWS; }, configurable: true });
 
     var articleEl = document.getElementById('article');
     var ndCur = document.getElementById('nd-cur');
@@ -182,6 +185,7 @@
     }
 
     function renderArt() {
+      loadNews();
       var q = new URLSearchParams(location.search);
       var n = q.get('n') || '1';
       var art = NEWS[+n] || null;

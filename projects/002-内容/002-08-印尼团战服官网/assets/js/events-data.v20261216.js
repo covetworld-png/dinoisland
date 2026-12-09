@@ -1,6 +1,7 @@
 /* 活动数据单一数据源（events.html / events-detail.html / index.html 共用）
  * 修改活动只需改本文件；e 字段对应 events-detail.html?e=N；数组顺序即展示顺序 */
-window.EVENTS_DATA = [
+window.EVENTS_DATA = {
+  id: [
   { e:1, img:'assets/scene-wasteland.webp', st:'upcoming', m:'DEC', d:'05', period:'12.05 — 12.11',
     title:{zh:'工厂占领争夺战',en:'Factory Occupation Battle',vi:'Chiến Dịch Chiếm Nhà Máy',id:'Pertempuran Rebut Pabrik'},
     desc:{zh:'每晚 17:00—22:00 整点统计工厂占领，军团累计礼盒奖励。',en:'Hourly factory control checks 17:00–22:00 nightly; guilds earn cumulative gift boxes.',vi:'Mỗi tối 17:00–22:00 kiểm tra chiếm nhà máy mỗi giờ, bang hội nhận hộp quà tích lũy.',id:'Penghitungan pabrik tiap jam 17:00–22:00 malam, guild dapat kotak hadiah kumulatif.'},
@@ -12,4 +13,6 @@ window.EVENTS_DATA = [
            en:'<h2>Duration</h2><p>Dec 5 – Dec 11, 2026, nightly 17:00 – 22:00</p><h2>Details</h2><ul><li>The top two guilds controlling the factory each day receive Gift Box ×2 (cumulative)</li><li>Only evening hours count; control is checked on the hour, 5 times per night</li><li>Reward slots are registered by the number of occupation wins</li></ul><h2>Criteria</h2><ul><li>On each hour, players inside the factory are counted; the two guilds with the most players win</li></ul><h2>Eligibility</h2><ul><li>All players in a guild on the Vietnam server</li></ul><h2>Reward Delivery</h2><ul><li>All cumulative rewards are delivered during the small protection window on the final night (Dec 11)</li></ul>',
            vi:'<h2>Thời gian</h2><p>5/12 – 11/12/2026, mỗi tối 17:00 – 22:00</p><h2>Nội dung</h2><ul><li>Hai bang hội chiếm nhà máy nhiều nhất mỗi ngày nhận Hộp Quà ×2 (cộng dồn)</li><li>Chỉ tính thời gian buổi tối, mỗi giờ đúng kiểm tra một lần bang hội có nhiều người chơi nhất trong nhà máy, tổng cộng 5 lần</li><li>Căn cứ số lần chiếm nhiều nhất để đăng ký suất thưởng</li></ul><h2>Tiêu chí đánh giá</h2><ul><li>Trong giờ đúng, thống kê người chơi trong nhà máy, hai bang hội có nhiều người chơi nhất sẽ thắng</li></ul><h2>Đối tượng</h2><ul><li>Tất cả người chơi đã tham gia bang hội tại server Việt Nam</li></ul><h2>Thời gian phát thưởng</h2><ul><li>Vào thời gian bảo vệ nhỏ tối ngày cuối (11/12), phát toàn bộ phần thưởng cộng dồn trong tuần</li></ul>',
            id:'<h2>Waktu</h2><p>5 Des – 11 Des 2026, setiap malam 17:00 – 22:00</p><h2>Detail</h2><ul><li>Dua guild yang paling banyak menguasai pabrik setiap hari mendapat Kotak Hadiah ×2 (akumulatif)</li><li>Hanya jam malam yang dihitung; pengecekan dilakukan setiap jam tepat, total 5 kali</li><li>Slot hadiah didaftarkan berdasarkan jumlah kemenangan penguasaan</li></ul><h2>Kriteria</h2><ul><li>Setiap jam tepat, pemain di dalam pabrik dihitung; dua guild dengan pemain terbanyak menang</li></ul><h2>Peserta</h2><ul><li>Semua pemain yang sudah bergabung dengan guild di server Vietnam</li></ul><h2>Penyerahan Hadiah</h2><ul><li>Semua hadiah akumulatif diberikan pada waktu perlindungan kecil malam hari terakhir (11 Des)</li></ul>'} },
-];
+  ],
+  vn: []
+};
