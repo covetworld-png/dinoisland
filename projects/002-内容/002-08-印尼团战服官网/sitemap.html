@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>页面导航 · Sitemap</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    /* ================= SITEMAP 页特有（模块化迁移后保留） ================= */
+    .head { padding-block: 48px 8px; }
+    .head h1 { font-family: var(--font-display); font-size: clamp(30px, 4vw, 46px); margin: 0; font-weight: 600; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 8px; }
+    .count { font-family: var(--font-num); font-size: 20px; color: var(--accent-2); margin-top: 14px; }
+    .group { margin-top: 40px; }
+    .group-title {
+      display: flex; align-items: center; gap: 12px;
+      font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 16px;
+    }
+    .group-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+    .card {
+      position: relative; display: flex; flex-direction: column; gap: 8px;
+      padding: 18px 20px; border-radius: var(--radius-lg);
+      background: var(--surface); border: 1px solid var(--border);
+      transition: transform .15s, border-color .15s, box-shadow .15s;
+    }
+    a.card:hover { transform: translateY(-2px); border-color: color-mix(in oklch, var(--accent) 40%, var(--border)); box-shadow: 0 14px 40px color-mix(in oklch, var(--accent) 8%, transparent); }
+    .card.st-planned { opacity: .55; pointer-events: none; }
+    .card .nm { font-size: 15px; font-weight: 600; line-height: 1.35; }
+    .card .dm { font-size: 12px; color: var(--muted); line-height: 1.6; flex: 1; }
+    .card .fl { font-family: var(--font-mono); font-size: 10px; color: var(--muted); word-break: break-all; }
+    .st-badge {
+      position: absolute; top: 14px; right: 14px;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 999px; font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+    }
+    .st-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .st-badge.ok { color: var(--ok); background: color-mix(in oklch, var(--ok) 14%, transparent); }
+    .st-badge.ext { color: var(--info); background: color-mix(in oklch, var(--info) 14%, transparent); }
+    .st-badge.no { color: var(--muted); background: var(--fg-soft); }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 18px; font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot.ok { background: var(--ok); } .dot.ext { background: var(--info); } .dot.no { background: var(--muted); }
+    @media (max-width: 720px) { .container { padding-inline: 18px; } }
+  </style>
+</head>
+<body>
+
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn" href="news.html">公告</a>
+      <a class="pv-btn" href="events.html">活动</a>
+      <a class="pv-btn on" href="sitemap.html">导航</a>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="head">
+      <p class="eyebrow" data-i18n="site.eyebrow">Site Map</p>
+      <h1 data-i18n="site.title">页面导航</h1>
+      <p class="sub" data-i18n="site.sub">官网充值站全部静态页面 · 均支持语言 / 主题 / 国家切换</p>
+      <div class="count"><span id="cnt-ok">0</span> / <span id="cnt-total">0</span> <span data-i18n="site.ready">已产出</span></div>
+    </div>
+
+    <div id="groups"></div>
+
+    <div class="legend">
+      <span><i class="dot ok"></i><b data-i18n="leg.ok">已产出 · 可预览</b></span>
+      <span><i class="dot ext"></i><b data-i18n="leg.ext">生产源页面 · 视觉统一另行排期</b></span>
+      <span><i class="dot no"></i><b data-i18n="leg.no">规划中</b></span>
+    </div>
+  </main>
+
+  <footer class="pagefoot">
+    <div class="container">
+      <div class="foot-main">
+        <div>
+          <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+          <div class="foot-brand-tag" data-i18n="footer.tagline">恐龙岛 · 充值中心</div>
+          <div class="foot-nav">
+            <a href="index.html" data-i18n="nav.home">回到首页</a>
+            <a href="orders-page.html" data-i18n="nav.orders">订单列表</a>
+            <a href="#" data-i18n="nav.war">宣战</a>
+            <a href="#" data-i18n="nav.daily">日报</a>
+          </div>
+        </div>
+        <div class="foot-links">
+          <span class="foot-links-title" data-i18n="footer.links">友情链接</span>
+          <div class="foot-links-row" id="footer-links"></div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 站点地图页逻辑（模块化迁移 v2）
+     * 变更：共享内核迁移 core.js；GROUPS 挂 window.CMS.sitemap 统一入口；
+     *       渲染走 DKL.esc()；语言切换由 core 全量刷新触发（refreshExt）。
+     * ===================================================================== */
+
+    DKL.regI18n({
+      zh: {
+        'site.eyebrow': 'Site Map', 'site.title': '页面导航', 'site.sub': '官网充值站全部静态页面 · 均支持语言 / 主题 / 国家切换', 'site.ready': '已产出',
+        'leg.ok': '已产出 · 可预览', 'leg.ext': '生产源页面 · 视觉统一另行排期', 'leg.no': '规划中',
+        'g.topup': '充值交易', 'g.content': '内容资讯', 'g.system': '系统状态', 'g.brand': '官网品牌页'
+      },
+      vi: {
+        'site.eyebrow': 'Sơ đồ trang', 'site.title': 'Điều hướng trang', 'site.sub': 'Tất cả trang tĩnh của trang nạp · hỗ trợ ngôn ngữ / chủ đề / quốc gia', 'site.ready': 'đã làm',
+        'leg.ok': 'Đã làm · Xem được', 'leg.ext': 'Trang sản xuất · thống nhất sau', 'leg.no': 'Kế hoạch',
+        'g.topup': 'Giao dịch nạp', 'g.content': 'Nội dung', 'g.system': 'Trạng thái hệ thống', 'g.brand': 'Trang thương hiệu'
+      },
+      en: {
+        'site.eyebrow': 'Site Map', 'site.title': 'Page Navigation', 'site.sub': 'All static pages of the top-up site · support language / theme / country switching', 'site.ready': 'done',
+        'leg.ok': 'Ready · Preview', 'leg.ext': 'Production source · visual unification later', 'leg.no': 'Planned',
+        'g.topup': 'Top-up & Payment', 'g.content': 'Content', 'g.system': 'System States', 'g.brand': 'Official Brand Pages'
+      },
+      id: {
+        'site.eyebrow': 'Peta Situs', 'site.title': 'Navigasi Halaman', 'site.sub': 'Semua halaman statis situs top-up · mendukung bahasa / tema / negara', 'site.ready': 'selesai',
+        'leg.ok': 'Selesai · Pratinjau', 'leg.ext': 'Sumber produksi · diseragamkan nanti', 'leg.no': 'Direncanakan',
+        'g.topup': 'Top-up & Bayar', 'g.content': 'Konten', 'g.system': 'Status Sistem', 'g.brand': 'Halaman Brand'
+      }
+    });
+
+    /* ---------- 数据（后台配置预留：统一 window.CMS 入口） ---------- */
+    var GROUPS = [
+      { key: 'topup', items: [
+        { href: 'index.html',         name: { zh: '首页 · 充值中心', vi: 'Trang chủ · Nạp', en: 'Home · Top-up', id: 'Beranda · Top-up' },        desc: { zh: '档位 / 活动横幅 / 公告 / 下载 CTA', en: 'Tiers / promo strip / news / download CTA' }, st: 'ok' },
+        { href: 'login.html',         name: { zh: '登录', vi: 'Đăng nhập', en: 'Login', id: 'Masuk' },                                           desc: { zh: '账号密码（越南印尼统一）', en: 'Username & password (VN & ID unified)' }, st: 'ok' },
+        { href: 'auth-register.html', name: { zh: '注册', vi: 'Đăng ký', en: 'Register', id: 'Daftar' },                                         desc: { zh: '手机验证码三步：账号 → 验证 → 完成', en: 'Phone OTP 3-step: account → verify → done' }, st: 'ok' },
+        { href: 'auth-forgot.html',   name: { zh: '找回密码', vi: 'Quên mật khẩu', en: 'Forgot password', id: 'Lupa sandi' },                   desc: { zh: '用户名 + 手机号 → 验证码 → 新密码', en: 'Username + phone → OTP → new password' }, st: 'ok' },
+        { href: 'auth-change.html',   name: { zh: '修改密码', vi: 'Đổi mật khẩu', en: 'Change password', id: 'Ganti sandi' },                    desc: { zh: '已登录 · 验证码发到绑定手机', en: 'Logged in · OTP to bound phone' }, st: 'ok' },
+        { href: 'orders-page.html',   name: { zh: '订单列表', vi: 'Danh sách đơn', en: 'Order list', id: 'Daftar pesanan' },                     desc: { zh: '独立整页 · 5 态过滤 + 分页', en: 'Full page · 5-state filter + pager' }, st: 'ok' }
+      ]},
+      { key: 'content', items: [
+        { href: 'news.html',        name: { zh: '公告列表', vi: 'Danh sách thông báo', en: 'News list', id: 'Daftar pengumuman' },              desc: { zh: '维护 / 活动 / 公告 分类列表', en: 'Maintenance / event / notice categories' }, st: 'ok' },
+        { href: 'news-detail.html', name: { zh: '公告详情', vi: 'Chi tiết thông báo', en: 'News detail', id: 'Detail pengumuman' },             desc: { zh: '正文排版 + 附件/日期', en: 'Article layout + date/attachment' }, st: 'ok' },
+        { href: 'events.html',      name: { zh: '活动列表', vi: 'Danh sách sự kiện', en: 'Events list', id: 'Daftar event' },                   desc: { zh: '进行中 / 即将开启 / 已结束', en: 'Live / upcoming / ended' }, st: 'ok' },
+        { href: 'events-detail.html', name: { zh: '活动详情', vi: 'Chi tiết sự kiện', en: 'Event detail', id: 'Detail event' },                 desc: { zh: '活动规则 + 时间 + 奖励', en: 'Rules + period + rewards' }, st: 'ok' },
+        { href: 'support.html',     name: { zh: '客服帮助', vi: 'Hỗ trợ', en: 'Support', id: 'Bantuan' },                                       desc: { zh: 'FAQ / Zalo 客服 / 表单', en: 'FAQ / Zalo CS / contact form' }, st: 'ok' }
+      ]},
+      { key: 'system', items: [
+        { href: '404.html',        name: { zh: '404', vi: '404', en: '404', id: '404' },                                                          desc: { zh: '页面不存在 + 返回入口', en: 'Not found + recovery links' }, st: 'ok' },
+        { href: 'maintenance.html', name: { zh: '维护中', vi: 'Bảo trì', en: 'Maintenance', id: 'Pemeliharaan' },                                desc: { zh: '停机维护整页', en: 'Scheduled maintenance full page' }, st: 'ok' }
+      ]},
+      { key: 'brand', items: [
+        { href: '../../src/official/pages/game-intro/index.html', name: { zh: '游戏介绍', vi: 'Giới thiệu game', en: 'Game intro', id: 'Pengenalan game' }, desc: { zh: '生产源 · 待视觉统一', en: 'Production source · unification pending' }, st: 'ext' },
+        { href: '../../src/official/pages/game-intro/recruitment.html', name: { zh: '主播招聘', vi: 'Tuyển streamer', en: 'Recruitment', id: 'Rekrutmen' }, desc: { zh: '生产源 · 待统一 + 补 footer', en: 'Production · pending + footer' }, st: 'ext' },
+        { href: '../../src/official/pages/game-intro/global-recruit.html', name: { zh: '全球招聘', vi: 'Tuyển toàn cầu', en: 'Global recruit', id: 'Rekrut global' }, desc: { zh: '生产源 · 待统一 + 补 footer', en: 'Production · pending + footer' }, st: 'ext' },
+        { href: '#', name: { zh: '企业官网', vi: 'Trang doanh nghiệp', en: 'Enterprise', id: 'Perusahaan' }, desc: { zh: 'React 产物 · 排除', en: 'React build · excluded' }, st: 'no' }
+      ]}
+    ];
+    window.CMS = window.CMS || {};
+    window.CMS.sitemap = GROUPS;
+
+    var groupsEl = document.getElementById('groups');
+    var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+
+    function renderGroups() {
+      var okCount = 0, total = 0;
+      var html = GROUPS.map(function (g) {
+        return '<section class="group">' +
+          '<h2 class="group-title">' + DKL.esc(DKL.t('g.' + g.key)) + '</h2>' +
+          '<div class="grid">' + g.items.map(function (i) {
+            total++;
+            if (i.st === 'ok') okCount++;
+            return '<a class="card st-' + DKL.esc(i.st) + '" href="' + DKL.esc(i.href) + '">' +
+              '<span class="st-badge ' + DKL.esc(i.st) + '">' + (i.st === 'ok' ? 'OK' : i.st === 'ext' ? 'EXT' : '—') + '</span>' +
+              '<div class="nm">' + DKL.esc(PICK(i.name)) + '</div>' +
+              '<div class="dm">' + DKL.esc(PICK(i.desc)) + '</div>' +
+              '<div class="fl">' + DKL.esc(i.href.replace('../../src/official/pages/game-intro/', 'game-intro/')) + '</div>' +
+            '</a>';
+          }).join('') + '</div>' +
+        '</section>';
+      }).join('');
+      groupsEl.innerHTML = html;
+      document.getElementById('cnt-ok').textContent = okCount;
+      document.getElementById('cnt-total').textContent = total;
+    }
+    window.PAGE_RENDER = renderGroups;
+
+    /* ---------- 事件 ---------- */
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    DKL.refreshExt = renderGroups;
+
+    DKL.onReady(function () {
+      bindLogout();
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', 'sitemap');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+      renderGroups();
+    });
+  })();
+  </script>
+</body>
+</html>

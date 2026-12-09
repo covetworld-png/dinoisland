@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>活动中心 · Events</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <style>
+    /* ================= EVENTS 页特有（模块化迁移后保留） ================= */
+    .content-head { padding-block: 36px 20px; }
+    .content-head h1 { font-family: var(--font-display); font-size: 32px; margin: 6px 0 4px; font-weight: 600; }
+    .content-sub { color: var(--muted); font-size: 13px; font-family: var(--font-mono); }
+    .crumb { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); padding-top: 22px; font-family: var(--font-mono); }
+    .crumb a:hover { color: var(--accent); }
+    .crumb .cur { color: var(--fg); }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+    .fil { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 13px; }
+    .fil:hover { border-color: var(--accent); color: var(--fg); }
+    .fil.on { background: var(--accent); border-color: var(--accent); color: #0b0a07; font-weight: 600; }
+    .list { display: flex; flex-direction: column; gap: 12px; padding-bottom: 44px; }
+    .row-card {
+      display: flex; gap: 16px; align-items: flex-start; padding: 16px 18px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      transition: border-color .15s; cursor: pointer;
+    }
+    .row-card:hover { border-color: var(--accent); }
+    .row-date { flex-shrink: 0; width: 64px; text-align: center; padding: 10px 4px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+    .row-date .m { font-size: 11px; color: var(--muted); font-family: var(--font-mono); text-transform: uppercase; }
+    .row-date .d { font-family: var(--font-num); font-size: 26px; line-height: 1.1; }
+    .row-main { flex: 1; min-width: 0; }
+    .row-tags { display: flex; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
+    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+    .tag.live { background: color-mix(in oklch, #3ecf6e 14%, transparent); color: #6fdc95; }
+    .tag.upcoming { background: color-mix(in oklch, #4a9eff 14%, transparent); color: #7cb4ff; }
+    .tag.ended { background: color-mix(in oklch, #8a8691 14%, transparent); color: #9a96a2; }
+    .tag.notice { background: color-mix(in oklch, #4a9eff 14%, transparent); color: #7cb4ff; }
+    .row-title { font-size: 15px; font-weight: 700; line-height: 1.4; }
+    .row-desc { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.55; }
+    .row-arrow { flex-shrink: 0; color: var(--muted); margin-top: 8px; font-size: 18px; }
+    .row-card:hover .row-arrow { color: var(--accent); }
+    @media (max-width: 640px) { .row-card { flex-direction: column; } .row-date { width: 100%; display: flex; align-items: center; gap: 8px; } .row-date .m { font-size: 11px; } }
+  </style>
+</head>
+<body>
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn" href="orders-page.html">订单列表</a>
+      <a class="pv-btn" href="news.html">公告</a>
+      <a class="pv-btn on" href="events.html">活动</a>
+      <a class="pv-btn" href="support.html">客服</a>
+      <a class="pv-btn" href="sitemap.html">导航</a>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="crumb"><a href="index.html">Home · 首页</a><span>/</span><span class="cur" data-i18n="crumb">活动中心</span></div>
+      <div class="content-head">
+        <p class="eyebrow" data-i18n="eyebrow">Events</p>
+        <h1 data-i18n="title">活动中心</h1>
+        <p class="content-sub" data-i18n="sub">限定活动 · 充值返利 · 竞技赛事</p>
+      </div>
+      <div class="filters" id="filters">
+        <button class="fil on" data-f="ALL" data-i18n="f.all">全部</button>
+        <button class="fil" data-f="live" data-i18n="f.live">进行中</button>
+        <button class="fil" data-f="upcoming" data-i18n="f.upcoming">即将开启</button>
+        <button class="fil" data-f="ended" data-i18n="f.ended">已结束</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+  </main>
+
+  <footer class="pagefoot">
+    <div class="container">
+      <div class="foot-main">
+        <div>
+          <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+          <div class="foot-brand-tag" data-i18n="footer.tagline">恐龙岛 · 充值中心</div>
+          <div class="foot-nav">
+            <a href="index.html" data-i18n="nav.home">回到首页</a>
+            <a href="orders-page.html" data-i18n="nav.orders">订单列表</a>
+            <a href="#" data-i18n="nav.war">宣战</a>
+            <a href="#" data-i18n="nav.daily">日报</a>
+          </div>
+        </div>
+        <div class="foot-links">
+          <span class="foot-links-title" data-i18n="footer.links">友情链接</span>
+          <div class="foot-links-row" id="footer-links"></div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 活动列表页逻辑（模块化迁移 v2）
+     * 变更：共享内核迁移 core.js；筛选空态 + 清除筛选（§4.5 空态策略）。
+     * ===================================================================== */
+
+    DKL.regI18n({
+      zh: { 'crumb':'活动中心','eyebrow':'Events','title':'活动中心','sub':'限定活动 · 充值返利 · 竞技赛事',
+        'f.all':'全部','f.live':'进行中','f.upcoming':'即将开启','f.ended':'已结束',
+        'tag.live':'进行中','tag.upcoming':'即将开启','tag.ended':'已结束' },
+      vi: { 'crumb':'Sự kiện','eyebrow':'Sự kiện','title':'Trung tâm sự kiện','sub':'Sự kiện giới hạn · Hoàn xu · Đấu trường',
+        'f.all':'Tất cả','f.live':'Đang diễn ra','f.upcoming':'Sắp mở','f.ended':'Đã kết thúc',
+        'tag.live':'Đang diễn ra','tag.upcoming':'Sắp mở','tag.ended':'Đã kết thúc' },
+      en: { 'crumb':'Events','eyebrow':'Events','title':'Event Center','sub':'Limited events · Top-up bonus · Arena',
+        'f.all':'All','f.live':'Live','f.upcoming':'Upcoming','f.ended':'Ended',
+        'tag.live':'LIVE','tag.upcoming':'UPCOMING','tag.ended':'ENDED' },
+      id: { 'crumb':'Event','eyebrow':'Event','title':'Pusat Event','sub':'Event terbatas · Bonus top-up · Arena',
+        'f.all':'Semua','f.live':'Berjalan','f.upcoming':'Akan datang','f.ended':'Selesai',
+        'tag.live':'BERJALAN','tag.upcoming':'SEGERA','tag.ended':'SELESAI' }
+    });
+
+    /* ---------- 数据（后台配置预留：统一 window.CMS 入口） ---------- */
+    var EVENTS = [
+      { st:'live', m:'MAY', d:'01', period:'05.01 — 05.07',
+        title:{zh:'限时双倍充值返利',en:'Double Top-up Bonus',vi:'Hoàn Xu Gấp Đôi Có Hạn',id:'Cashback Top Up 2x'},
+        desc:{zh:'活动期间单笔充值满 130K 即返双倍金币，多充多返。',en:'Single top-up ≥ 130K returns double coins.',vi:'Nạp một lần từ 130K trong thời gian sự kiện sẽ được hoàn gấp đôi xu.',id:'Top up sekali ≥ 130K selama event dapat cashback koin 2x.'},
+        href:'events-detail.html?e=1' },
+      { st:'live', m:'APR', d:'28', period:'04.28 — 05.10',
+        title:{zh:'恐龙竞技大赛',en:'Dino Arena Championship',vi:'Đại Hội Đấu Khủng Long',id:'Turnamen Dinosaurus'},
+        desc:{zh:'全服 PVP 争霸赛，登顶排行榜赢取限定坐骑与稀有称号。',en:'Server-wide PVP race. Top rank wins limited mounts & titles.',vi:'Giải đấu PVP toàn server, leo đỉnh bảng xếp hạng nhận thú cưỡi giới hạn và danh hiệu hiếm.',id:'Turnamen PVP seluruh server, raih puncak leaderboard untuk mount eksklusif dan gelar langka.'},
+        href:'events-detail.html?e=2' },
+      { st:'upcoming', m:'MAY', d:'08', period:'05.08 — 05.15',
+        title:{zh:'新服开荒冲榜活动',en:'New Server Rush Event',vi:'Sự kiện Phá Đảo Server Mới',id:'Event Balapan Server Baru'},
+        desc:{zh:'S15 开服 7 日内等级/战力冲榜，前十名获得豪华奖励。',en:'Top 10 by level/power within 7 days of S15 opening.',vi:'Trong 7 ngày mở server S15, top 10 cấp độ/sức mạnh nhận phần thưởng hạng sang.',id:'Top 10 level/power dalam 7 hari server S15 dibuka, dapat hadiah mewah.'},
+        href:'events-detail.html?e=3' },
+      { st:'upcoming', m:'MAY', d:'12', period:'05.12 — 05.19',
+        title:{zh:'公会战预告：巨龙争霸',en:'Guild War: Dragon Supremacy',vi:'Chiến Công: Long Vương Tranh Bá',id:'Perang Guild: Supremasi Naga'},
+        desc:{zh:'跨服公会战即将开启，胜者获得专属公会旗帜。',en:'Cross-server guild war. Winners get exclusive banner.',vi:'Chiến công liên server sắp mở, chiến thắng nhận cờ hội độc quyền.',id:'Perang guild lintas server, pemenang dapat bendera guild eksklusif.'},
+        href:'events-detail.html?e=4' },
+      { st:'ended', m:'APR', d:'15', period:'04.01 — 04.15',
+        title:{zh:'愚人节彩蛋活动',en:'April Fools Egg Hunt',vi:'Sự kiện Trứng Cá Tháng Tư',id:'Event Telur April Fools'},
+        desc:{zh:'活动已结束，感谢参与。奖励已结算发放。',en:'Event ended. Rewards settled and sent.',vi:'Sự kiện đã kết thúc, cảm ơn đã tham gia. Phần thưởng đã được phát.',id:'Event selesai, terima kasih. Hadiah sudah dibagikan.'},
+        href:'events-detail.html?e=5' },
+    ];
+    window.CMS = window.CMS || {};
+    window.CMS.events = EVENTS;
+
+    var ef = 'ALL';
+    var listEl = document.getElementById('list');
+    var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+    var stTag = { live: 'tag.live', upcoming: 'tag.upcoming', ended: 'tag.ended' };
+
+    function cardHTML(n) {
+      return '<a class="row-card" href="' + DKL.esc(n.href) + '">' +
+        '<div class="row-date"><div class="m">' + DKL.esc(n.m) + '</div><div class="d">' + DKL.esc(n.d) + '</div></div>' +
+        '<div class="row-main">' +
+          '<div class="row-tags">' +
+            '<span class="tag ' + DKL.esc(n.st) + '">' + DKL.esc(DKL.t(stTag[n.st])) + '</span>' +
+            '<span class="tag notice">' + DKL.esc(n.period) + '</span>' +
+          '</div>' +
+          '<div class="row-title">' + DKL.esc(PICK(n.title)) + '</div>' +
+          '<div class="row-desc">' + DKL.esc(PICK(n.desc)) + '</div>' +
+        '</div>' +
+        '<div class="row-arrow">→</div>' +
+      '</a>';
+    }
+
+    function renderList() {
+      if (!EVENTS.length) { listEl.innerHTML = DKL.emptyState('empty.default'); return; }
+      var rows = EVENTS.filter(function (n) { return ef === 'ALL' || n.st === ef; });
+      listEl.innerHTML = rows.length
+        ? rows.map(cardHTML).join('')
+        : DKL.emptyState('empty.filter') +
+          '<div style="text-align:center;padding-bottom:40px"><button class="btn btn-outline btn-sm" id="clear-filter">' + DKL.t('empty.filter.clear') + '</button></div>';
+    }
+    window.PAGE_RENDER = renderList;
+
+    /* ---------- 事件 ---------- */
+    function bind() {
+      var fw = document.getElementById('filters');
+      if (fw) fw.addEventListener('click', function (e) {
+        var b = e.target.closest('.fil');
+        if (!b) return;
+        ef = b.dataset.f;
+        document.querySelectorAll('#filters .fil').forEach(function (x) {
+          x.classList.toggle('on', x === b);
+        });
+        renderList();
+      });
+      listEl.addEventListener('click', function (e) {
+        if (e.target.id !== 'clear-filter') return;
+        ef = 'ALL';
+        document.querySelectorAll('#filters .fil').forEach(function (x) {
+          x.classList.toggle('on', x.dataset.f === ef);
+        });
+        renderList();
+      });
+    }
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    DKL.refreshExt = renderList;
+
+    DKL.onReady(function () {
+      bind(); bindLogout();
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', 'events');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+      renderList();
+    });
+  })();
+  </script>
+</body>
+</html>

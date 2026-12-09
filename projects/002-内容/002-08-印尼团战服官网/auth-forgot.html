@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>找回密码 · Forgot Password</title>
+<script src="assets/js/core.js?v=20261218"></script>
+<link rel="stylesheet" href="assets/css/site.css?v=20261218">
+<style>
+  /* ===== 找回密码页特有：独立认证卡片页 ===== */
+  body {
+    padding-top: var(--pv-h-real, var(--pv-h)); min-height: 100vh;
+    display: flex; flex-direction: column;
+    background-color: #07090d;
+    background-image:
+      linear-gradient(180deg, rgb(5 7 11 / .70) 0%, rgb(5 7 11 / .38) 42%, rgb(5 7 11 / .76) 100%),
+      image-set(url("assets/auth-bg.webp") type("image/webp"), url("assets/auth-bg.jpg") type("image/jpeg"));
+    background-size: cover, cover;
+    background-position: center, 34% 46%;
+    background-repeat: no-repeat, no-repeat;
+    background-attachment: fixed, fixed;
+  }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; padding: 40px 20px; }
+  .card { width: 100%; max-width: 440px; }
+  .brand { text-align: center; margin-bottom: 24px; }
+  .brand .bn { font-family: var(--font-display); font-size: 24px; font-weight: 600; letter-spacing: .02em; color: #fff; text-shadow: 0 2px 16px rgb(0 0 0 / .65); }
+  .brand .bt { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgb(255 255 255 / .62); margin-top: 4px; }
+  .box {
+    background: color-mix(in oklch, var(--surface) 86%, transparent);
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 28px 26px; box-shadow: 0 24px 64px rgba(0,0,0,.45);
+    backdrop-filter: blur(20px) saturate(1.15);
+  }
+  [data-theme="light"] .box { border-color: rgb(255 255 255 / .55); }
+
+  .field { margin-bottom: 16px; gap: 8px; }
+  .foot-note { text-align: center; margin-top: 18px; font-size: 13px; color: var(--muted); }
+  .foot-note a { color: var(--accent-2); }
+
+  /* 成功态 */
+  .done-box { text-align: center; }
+  .done-box .ic {
+    width: 60px; height: 60px; margin: 4px auto 14px; border-radius: 50%;
+    background: color-mix(in oklch, var(--ok) 14%, transparent);
+    border: 1px solid color-mix(in oklch, var(--ok) 35%, transparent);
+    color: var(--ok); display: grid; place-items: center;
+  }
+  .done-box .ic svg { width: 28px; height: 28px; }
+  .done-box h2 { font-family: var(--font-display); font-size: 22px; margin: 0 0 6px; font-weight: 600; }
+  .done-box .ds { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .tip { display: flex; gap: 8px; align-items: flex-start; padding: 11px 13px; border-radius: 10px; font-size: 12px; margin-bottom: 18px; }
+  .tip.warn { background: color-mix(in oklch, var(--accent) 10%, transparent); color: var(--accent-2); border: 1px solid color-mix(in oklch, var(--accent) 22%, transparent); }
+  .tip svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+  @media (max-width: 720px) {
+    .pv-tag { display: none; }
+    .box { padding: 22px 18px; }
+    .phone-row { grid-template-columns: 96px 1fr; }
+    .brand .bt { font-size: 9px; letter-spacing: .06em; }
+  }
+</style>
+</head>
+<body>
+  <div class="pv-bar">
+    <span class="pv-tag">AUTH · FORGOT PASSWORD</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">🇻🇳 VN</button>
+      <button class="pv-btn" data-pv-site="id">🇮🇩 ID</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>语言</span>
+      <button class="pv-btn" data-pv-lang="vi">VI</button>
+      <button class="pv-btn" data-pv-lang="zh">中</button>
+      <button class="pv-btn" data-pv-lang="en">EN</button>
+      <button class="pv-btn" data-pv-lang="id">ID</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>主题</span>
+      <button class="pv-btn" data-pv-theme="dark">暗</button>
+      <button class="pv-btn" data-pv-theme="light">亮</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group">
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn" href="sitemap.html">导航</a>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>状态</span>
+      <button class="pv-btn on" data-state="form">表单</button>
+      <button class="pv-btn" data-state="done">成功</button>
+    </div>
+  </div>
+
+  <main>
+    <div class="card">
+      <div class="brand">
+        <div class="bn">ĐẢO KHỦNG LONG</div>
+        <div class="bt">Quên mật khẩu · 找回密码 · Forgot Password · Lupa Sandi</div>
+      </div>
+
+      <div class="box">
+        <!-- ===== 单页表单（§5 审计：FIND_PASSWORD 必传 username+phone） ===== -->
+        <form id="fp-form" novalidate>
+          <div class="tip warn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            <span data-i18n="note">请输入账号与绑定手机号，验证码将发送至绑定手机。</span>
+          </div>
+
+          <div class="field">
+            <div class="f-label">
+              <span><span data-i18n="u.label">用户名</span><span class="req">*</span></span>
+              <span class="hint" data-i18n="u.hint">6-20 位字母数字</span>
+            </div>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <input class="input" id="username" maxlength="20" autocomplete="username" data-i18n-ph="u.ph" placeholder="输入用户名">
+            </div>
+            <div class="err-msg" id="usernameError"></div>
+          </div>
+
+          <div class="field">
+            <div class="f-label">
+              <span><span data-i18n="ph.label">手机号</span><span class="req">*</span></span>
+              <span class="hint" data-i18n="ph.hint">9-12 位数字</span>
+            </div>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+              <input class="input" id="phone" type="tel" inputmode="numeric" maxlength="12" autocomplete="tel" data-i18n-ph="ph.ph" placeholder="手机号码">
+            </div>
+            <div class="err-msg" id="phoneError"></div>
+          </div>
+
+          <div class="field">
+            <div class="f-label"><span><span data-i18n="code.label">验证码</span><span class="req">*</span></span></div>
+            <div class="sms-row">
+              <input class="input" id="code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" data-i18n-ph="code.ph" placeholder="输入 6 位验证码" style="padding-left:14px">
+              <button class="send-code" id="send" type="button" data-i18n="code.send">获取验证码</button>
+            </div>
+            <div class="err-msg" id="codeError"></div>
+            <div class="code-sent" id="codeSent" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 13 4 4L19 7"/></svg>
+              <span id="codeSentTxt"></span>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="f-label">
+              <span><span data-i18n="np.label">新密码</span><span class="req">*</span></span>
+              <span class="hint" data-i18n="np.hint">6-20 位</span>
+            </div>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input class="input pw-input" id="np" type="password" maxlength="20" autocomplete="new-password" data-i18n-ph="np.ph" placeholder="设置新密码">
+              <button class="pw-toggle" type="button" data-state="off" aria-label="显示密码">
+                <svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.5-7 10-7 10 7 10 7"/><path d="m4 4 16 16"/><path d="M8.5 9.2A4 4 0 0 0 8 12c0 2.2 1.8 4 4 4a4 4 0 0 0 2.8-1.2"/></svg>
+              </button>
+            </div>
+            <div class="err-msg" id="npError"></div>
+          </div>
+
+          <div class="field">
+            <div class="f-label"><span><span data-i18n="np2.label">确认新密码</span><span class="req">*</span></span></div>
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 17 2 2 4-4"/></svg>
+              <input class="input pw-input" id="np2" type="password" maxlength="20" autocomplete="new-password" data-i18n-ph="np2.ph" placeholder="再次输入新密码">
+              <button class="pw-toggle" type="button" data-state="off" aria-label="显示密码">
+                <svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.5-7 10-7 10 7 10 7"/><path d="m4 4 16 16"/><path d="M8.5 9.2A4 4 0 0 0 8 12c0 2.2 1.8 4 4 4a4 4 0 0 0 2.8-1.2"/></svg>
+              </button>
+            </div>
+            <div class="err-msg" id="np2Error"></div>
+          </div>
+
+          <button class="btn btn-primary" id="submit" type="submit" disabled><span data-i18n="submit">重置密码</span></button>
+        </form>
+
+        <div class="foot-note" id="foot-form">
+          <span data-i18n="remember">记起密码了？</span> <a href="login.html" data-i18n="toLogin">返回登录</a>
+        </div>
+
+        <!-- ===== 成功态 ===== -->
+        <div class="done-box" id="done" hidden>
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 13 4 4L19 7"/></svg></div>
+          <h2 data-i18n="done.title">密码已重置</h2>
+          <div class="ds" data-i18n="done.sub">请使用新密码登录。会话已全部失效。</div>
+          <button class="btn btn-primary" id="go-login" data-i18n="done.go">去登录</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  /* =====================================================================
+   * 找回密码：sendPhoneCodeFindPwd → resetToken → changePassword（resetToken 放 AuthToken 头）
+   * §5 审计：FIND_PASSWORD 必传 username+phone，返回 resetToken
+   * ===================================================================== */
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+    var $ = DKL.$, $$ = DKL.$$;
+    var t = DKL.t;
+
+    DKL.regI18n({
+      zh: {
+        'note':'请输入账号与绑定手机号，验证码将发送至绑定手机。',
+        'u.label':'用户名','u.hint':'6-20 位字母数字','u.ph':'输入用户名',
+        'ph.label':'手机号','ph.hint':'9-12 位数字','ph.ph':'手机号码',
+        'code.label':'验证码','code.ph':'输入 6 位验证码','code.send':'获取验证码','code.wait':'s 后重发','code.sent':'验证码已发送，请在 {app} 上查看',
+        'np.label':'新密码','np.hint':'6-20 位字母数字及 _ + @ # $ % ^ & * -','np.ph':'设置新密码',
+        'np2.label':'确认新密码','np2.ph':'再次输入新密码',
+        'submit':'重置密码','submitting':'提交中…',
+        'e.u.req':'请输入用户名','e.u.fmt':'用户名需为 6-20 位字母或数字',
+        'e.ph.req':'请输入手机号','e.ph.fmt':'请输入 9-12 位手机号',
+        'e.code.req':'请输入 6 位验证码',
+        'e.np.req':'请输入新密码','e.np.fmt':'密码需为 6-20 位，可含 _ + @ # $ % ^ & * -',
+        'e.np2.req':'请再次输入新密码','e.np2.mismatch':'两次输入的密码不一致',
+        'remember':'记起密码了？','toLogin':'返回登录',
+        'done.title':'密码已重置','done.sub':'请使用新密码登录。会话已全部失效。','done.go':'去登录',
+        'err.sendcode':'验证码发送失败，请稍后重试','err.network':'网络异常，请检查网络后重试','err.general':'请求失败，请稍后重试'
+      },
+      vi: {
+        'note':'Nhập tài khoản và SĐT đã liên kết, mã sẽ gửi tới SĐT đó.',
+        'u.label':'Tên đăng nhập','u.hint':'6-20 ký tự chữ/số','u.ph':'Nhập tên đăng nhập',
+        'ph.label':'Số điện thoại','ph.hint':'9-12 chữ số','ph.ph':'Số điện thoại',
+        'code.label':'Mã xác minh','code.ph':'Nhập 6 chữ số','code.send':'Gửi mã','code.wait':'s sau gửi lại','code.sent':'Đã gửi mã xác minh, vui lòng kiểm tra trên {app}',
+        'np.label':'Mật khẩu mới','np.hint':'6-20 ký tự, cho phép _ + @ # $ % ^ & * -','np.ph':'Đặt mật khẩu mới',
+        'np2.label':'Xác nhận mật khẩu','np2.ph':'Nhập lại mật khẩu mới',
+        'submit':'Đặt lại mật khẩu','submitting':'Đang xử lý…',
+        'e.u.req':'Vui lòng nhập tên đăng nhập','e.u.fmt':'Tên đăng nhập phải 6-20 ký tự chữ/số',
+        'e.ph.req':'Vui lòng nhập số điện thoại','e.ph.fmt':'Số điện thoại phải 9-12 chữ số',
+        'e.code.req':'Vui lòng nhập mã xác minh 6 chữ số',
+        'e.np.req':'Vui lòng nhập mật khẩu mới','e.np.fmt':'Mật khẩu 6-20 ký tự, cho phép _ + @ # $ % ^ & * -',
+        'e.np2.req':'Vui lòng nhập lại mật khẩu','e.np2.mismatch':'Mật khẩu xác nhận không khớp',
+        'remember':'Nhớ mật khẩu?','toLogin':'Về đăng nhập',
+        'done.title':'Đã đặt lại mật khẩu','done.sub':'Đăng nhập bằng mật khẩu mới. Phiên cũ đã hết.','done.go':'Đăng nhập ngay',
+        'err.sendcode':'Gửi mã thất bại, thử lại sau','err.network':'Lỗi mạng, kiểm tra kết nối','err.general':'Yêu cầu thất bại, thử lại sau'
+      },
+      en: {
+        'note':'Enter your account and the bound phone — the OTP will be sent there.',
+        'u.label':'Username','u.hint':'6-20 letters or digits','u.ph':'Enter username',
+        'ph.label':'Phone number','ph.hint':'9-12 digits','ph.ph':'Phone number',
+        'code.label':'Verification code','code.ph':'Enter 6-digit code','code.send':'Get code','code.wait':'s to resend','code.sent':'Code sent, please check it on {app}',
+        'np.label':'New password','np.hint':'6-20 chars, _ + @ # $ % ^ & * - allowed','np.ph':'Set new password',
+        'np2.label':'Confirm new password','np2.ph':'Re-enter new password',
+        'submit':'Reset password','submitting':'Submitting…',
+        'e.u.req':'Please enter a username','e.u.fmt':'Username must be 6-20 letters or digits',
+        'e.ph.req':'Please enter a phone number','e.ph.fmt':'Phone must be 9-12 digits',
+        'e.code.req':'Please enter the 6-digit code',
+        'e.np.req':'Please enter a new password','e.np.fmt':'Password must be 6-20 chars (_ + @ # $ % ^ & * - allowed)',
+        'e.np2.req':'Please re-enter new password','e.np2.mismatch':'Passwords do not match',
+        'remember':'Remembered it?','toLogin':'Back to login',
+        'done.title':'Password reset','done.sub':'Sign in with your new password. All sessions were invalidated.','done.go':'Go to login',
+        'err.sendcode':'Failed to send code, try again','err.network':'Network error, check your connection','err.general':'Request failed, try again'
+      },
+      id: {
+        'note':'Masukkan akun dan HP yang terhubung — OTP akan dikirim ke sana.',
+        'u.label':'Nama pengguna','u.hint':'6-20 huruf/angka','u.ph':'Masukkan nama pengguna',
+        'ph.label':'No. HP','ph.hint':'9-12 digit','ph.ph':'Nomor HP',
+        'code.label':'Kode verifikasi','code.ph':'Masukkan 6 digit','code.send':'Kirim kode','code.wait':'d kirim ulang','code.sent':'Kode terkirim, cek di {app}',
+        'np.label':'Sandi baru','np.hint':'6-20 karakter, boleh _ + @ # $ % ^ & * -','np.ph':'Atur sandi baru',
+        'np2.label':'Konfirmasi sandi','np2.ph':'Ulangi sandi baru',
+        'submit':'Reset sandi','submitting':'Memproses…',
+        'e.u.req':'Masukkan nama pengguna','e.u.fmt':'Nama harus 6-20 huruf/angka',
+        'e.ph.req':'Masukkan nomor HP','e.ph.fmt':'Nomor HP harus 9-12 digit',
+        'e.code.req':'Masukkan kode 6 digit',
+        'e.np.req':'Masukkan sandi baru','e.np.fmt':'Sandi 6-20 karakter (_ + @ # $ % ^ & * - diperbolehkan)',
+        'e.np2.req':'Ulangi sandi','e.np2.mismatch':'Kata sandi tidak sama',
+        'remember':'Ingat sandi?','toLogin':'Kembali ke masuk',
+        'done.title':'Sandi direset','done.sub':'Masuk dengan sandi baru. Semua sesi telah berakhir.','done.go':'Masuk sekarang',
+        'err.sendcode':'Gagal kirim kode, coba lagi','err.network':'Gangguan jaringan, periksa koneksi','err.general':'Permintaan gagal, coba lagi'
+      }
+    });
+
+    var RE = {
+      username: /^[a-zA-Z0-9]{6,20}$/,
+      phone: /^\d{9,12}$/,
+      password: /^[a-zA-Z0-9_+@#$%^&*-]{6,20}$/
+    };
+    var REQUIRED = ['username', 'phone', 'code', 'np', 'np2'];
+    var resetToken = null;
+
+    function setErr(id, key) {
+      var box = $('#' + id + 'Error');
+      var inp = $('#' + id);
+      if (key) { box.textContent = t(key); box.classList.add('show'); }
+      else { box.textContent = ''; box.classList.remove('show'); }
+      if (inp) inp.classList.toggle('error', !!key);
+    }
+    function fieldVal(id) {
+      var el = $('#' + id);
+      return el ? el.value.trim().replace(/\D/g, '') : '';
+    }
+    function validate(name, show) {
+      var ok = true, isAll = name === 'all';
+      var uv = $('#username').value.trim(), phv = fieldVal('phone');
+      var cv = $('#code').value.trim(), nv = $('#np').value, n2v = $('#np2').value;
+      var mark = function (id, key) { if (key) ok = false; if (show) setErr(id, key); };
+      if (name === 'username' || isAll) {
+        if (!uv) mark('username', 'e.u.req');
+        else if (!RE.username.test(uv)) mark('username', 'e.u.fmt');
+        else mark('username', '');
+      }
+      if (name === 'phone' || isAll) {
+        if (!phv) mark('phone', 'e.ph.req');
+        else if (!RE.phone.test(phv)) mark('phone', 'e.ph.fmt');
+        else mark('phone', '');
+      }
+      if (name === 'code' || isAll) {
+        if (cv.length !== 6) mark('code', 'e.code.req');
+        else mark('code', '');
+      }
+      if (name === 'np' || isAll) {
+        if (!nv) mark('np', 'e.np.req');
+        else if (!RE.password.test(nv)) mark('np', 'e.np.fmt');
+        else mark('np', '');
+      }
+      if (name === 'np2' || isAll) {
+        if (!n2v) mark('np2', 'e.np2.req');
+        else if (n2v !== nv) mark('np2', 'e.np2.mismatch');
+        else mark('np2', '');
+      }
+      return ok;
+    }
+    function updateSubmit() { $('#submit').disabled = !validate('all', false); }
+
+    function syncSiteUI() {
+      var bn = $('.brand .bn');
+      if (bn) bn.textContent = DKL.SITES[DKL.state.site].brand;
+    }
+    DKL.refreshExt = syncSiteUI;
+
+    var curState = new URLSearchParams(location.search).get('state') === 'done' ? 'done' : 'form';
+    function showState(s) {
+      curState = s;
+      $('#fp-form').hidden = s === 'done';
+      $('#foot-form').hidden = s === 'done';
+      $('#done').hidden = s !== 'done';
+      $$('.pv-btn[data-state]').forEach(function (b) { b.classList.toggle('on', b.dataset.state === s); });
+    }
+
+    /* ---- 发送验证码（FIND_PASSWORD：username+phone 必传，返回 resetToken） ---- */
+    var cdTimer = null;
+    function startCountdown(n) {
+      var btn = $('#send');
+      btn.disabled = true;
+      var box = $('#codeError'); if (box) { box.textContent = ''; box.classList.remove('show'); }
+      var app = DKL.state.site === 'vn' ? 'Zalo' : 'WhatsApp';
+      $('#codeSentTxt').textContent = t('code.sent').replace('{app}', app);
+      $('#codeSent').hidden = false;
+      cdTimer = setInterval(function () {
+        n--;
+        if (n <= 0) {
+          clearInterval(cdTimer);
+          btn.disabled = false; btn.textContent = t('code.send');
+          $('#codeSent').hidden = true;
+          return;
+        }
+        btn.textContent = n + t('code.wait');
+      }, 1000);
+    }
+    function onSendCode() {
+      var uv = $('#username').value.trim(), ph = fieldVal('phone');
+      if (!uv || !RE.username.test(uv)) { validate('username', true); $('#username').focus(); return; }
+      if (!ph || !RE.phone.test(ph)) { validate('phone', true); $('#phone').focus(); return; }
+      if (window.Analytics) Analytics.track('send_code', { purpose: 'FIND_PASSWORD' });
+      $('#send').disabled = true;
+      DKL.api.sendPhoneCodeFindPwd({ username: uv, phone: ph, countryCode: DKL.SITES[DKL.state.site].dialCode }).then(function (r) {
+        if (r.ok) {
+          resetToken = (r.data && r.data.resetToken) || null;
+          startCountdown(60);
+        } else {
+          $('#send').disabled = false;
+          $('#codeSent').hidden = true;
+          var box = $('#codeError');
+          box.textContent = DKL.api.errMessage(r) || t('err.sendcode');
+          box.classList.add('show');
+        }
+      }).catch(function () {
+        $('#send').disabled = false;
+        $('#codeSent').hidden = true;
+        var box = $('#codeError');
+        box.textContent = t('err.network');
+        box.classList.add('show');
+      });
+    }
+
+    /* ---- 提交重置 ---- */
+    function onSubmit(e) {
+      e.preventDefault();
+      if (!validate('all', true)) {
+        var first = REQUIRED.find(function (id) { return $('#' + id + 'Error').classList.contains('show'); });
+        if (first) $('#' + first).focus();
+        return;
+      }
+      if (!resetToken) { showWarn(t('err.sendcode')); $('#send').focus(); return; }
+      var btn = $('#submit'), span = btn.querySelector('span');
+      btn.disabled = true; span.textContent = t('submitting');
+      if (window.Analytics) Analytics.track('reset_submit', {});
+      DKL.api.changePassword({ verificationCode: $('#code').value.trim(), newPassword: $('#np').value }, { token: resetToken }).then(function (r) {
+        if (r.ok) {
+          if (window.Analytics) Analytics.track('reset_success', {});
+          // sessionInvalidated：本地会话一并清除
+          DKL.api.logoutLocal();
+          showState('done');
+        } else {
+          if (window.Analytics) Analytics.track('reset_fail', { status: r.status });
+          span.textContent = t('submit'); btn.disabled = false;
+          showWarn(DKL.api.errMessage(r) || t('err.general'));
+        }
+      }).catch(function () {
+        if (window.Analytics) Analytics.track('reset_fail', { error: 'network' });
+        span.textContent = t('submit'); btn.disabled = false;
+        showWarn(t('err.network'));
+      });
+    }
+    function showWarn(msg) {
+      var box = $('#codeError');
+      box.textContent = msg; box.classList.add('show');
+      var inp = $('#code'); if (inp) inp.classList.add('error');
+    }
+
+    /* ---- 事件 ---- */
+    REQUIRED.forEach(function (id) {
+      var el = $('#' + id);
+      el.addEventListener('blur', function () { if (el.value.trim()) validate(id, true); updateSubmit(); });
+      el.addEventListener('input', function () { setErr(id, ''); updateSubmit(); });
+    });
+    $$('.pw-toggle').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var inp = btn.closest('.input-wrap').querySelector('.input');
+        var show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.setAttribute('data-state', show ? 'on' : 'off');
+        inp.focus();
+      });
+    });
+    $('#send').addEventListener('click', onSendCode);
+    $('#fp-form').addEventListener('submit', onSubmit);
+    $$('.pv-btn[data-state]').forEach(function (b) { b.addEventListener('click', function () { showState(b.dataset.state); }); });
+    $('#go-login').addEventListener('click', function () { location.href = 'login.html'; });
+
+    var card = $('.card');
+    function syncPvH() {
+      var bar = $('.pv-bar');
+      var h = bar ? bar.offsetHeight : 0;
+      card.style.setProperty('--pv-h-real', h + 'px');
+    }
+    if (typeof ResizeObserver !== 'undefined' && $('.pv-bar')) new ResizeObserver(syncPvH).observe($('.pv-bar'));
+    window.addEventListener('load', syncPvH);
+
+    DKL.onReady(function () {
+      syncSiteUI();
+      updateSubmit();
+      showState(curState);
+      if (window.Analytics) {
+        Analytics.init('', 'auth-forgot');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme });
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

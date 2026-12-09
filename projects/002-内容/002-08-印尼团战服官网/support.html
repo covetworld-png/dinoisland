@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>客服帮助 · Support</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <style>
+    /* ================= SUPPORT 页特有（模块化迁移后保留） ================= */
+    .content-head { padding-block: 36px 20px; }
+    .content-head h1 { font-family: var(--font-display); font-size: 32px; margin: 6px 0 4px; font-weight: 600; }
+    .content-sub { color: var(--muted); font-size: 13px; font-family: var(--font-mono); }
+    .crumb { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); padding-top: 22px; font-family: var(--font-mono); }
+    .crumb a:hover { color: var(--accent); }
+    .crumb .cur { color: var(--fg); }
+    /* 客服卡片 */
+    .support-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; padding-bottom: 44px; }
+    .sup-card { padding: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+    .sup-card .si { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-2); margin-bottom: 14px; }
+    .sup-card .si svg { width: 22px; height: 22px; }
+    .sup-card h3 { font-size: 15px; margin: 0 0 6px; font-family: var(--font-display); font-weight: 600; }
+    .sup-card p { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0 0 12px; }
+    .sup-card .lnk { font-size: 13px; color: var(--accent-2); font-family: var(--font-mono); }
+    /* FAQ 手风琴 */
+    .faq { padding-bottom: 44px; }
+    .faq-item { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-bottom: 10px; overflow: hidden; }
+    .faq-q { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 18px; cursor: pointer; font-size: 14px; font-weight: 600; }
+    .faq-q .fx { transition: transform .2s; color: var(--muted); font-family: var(--font-mono); }
+    .faq-item.open .fx { transform: rotate(45deg); color: var(--accent); }
+    .faq-a { padding: 0 18px 15px; font-size: 13.5px; color: var(--muted); line-height: 1.7; display: none; }
+    .faq-item.open .faq-a { display: block; }
+  </style>
+</head>
+<body>
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn" href="orders-page.html">订单列表</a>
+      <a class="pv-btn" href="news.html">公告</a>
+      <a class="pv-btn" href="events.html">活动</a>
+      <a class="pv-btn on" href="support.html">客服</a>
+      <a class="pv-btn" href="sitemap.html">导航</a>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="crumb"><a href="index.html">Home · 首页</a><span>/</span><span class="cur" data-i18n="crumb">客服帮助</span></div>
+      <div class="content-head">
+        <p class="eyebrow" data-i18n="eyebrow">Support Center</p>
+        <h1 data-i18n="title">客服帮助</h1>
+        <p class="content-sub" data-i18n="sub">常见问题与联系方式 · 工作时间 09:00—22:00 (GMT+7)</p>
+      </div>
+      <div class="support-grid">
+        <div class="sup-card">
+          <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 20v-8a9 9 0 0 1 18 0v8"/><path d="M21 16a2 2 0 0 1-2 2h-1v-6h2"/><path d="M3 16a2 2 0 0 0 2 2h1v-6H3"/><path d="M7 18v2h5v-2"/></svg></div>
+          <h3 data-i18n="c.zalo.t">Zalo 客服</h3>
+          <p data-i18n="c.zalo.d">扫码或搜索官方 Zalo 号，充值/账号问题优先走此通道。</p>
+          <div style="display:flex;align-items:center;gap:12px;margin-top:6px;">
+            <div style="width:56px;height:56px;border:1px dashed var(--accent);border-radius:10px;display:grid;place-items:center;color:var(--muted);font-size:10px;text-align:center;background:var(--surface-2);">QR<br>占位</div>
+            <div style="font-size:13px;" class="lnk">zalo.me/dinoraid</div>
+          </div>
+        </div>
+        <div class="sup-card">
+          <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15v-2h6v2M9 18h4"/></svg></div>
+          <h3 data-i18n="c.form.t">提交工单</h3>
+          <p data-i18n="c.form.d">描述你的问题并提交，客服将在工作时间内回复。</p>
+          <div style="display:grid;gap:10px;margin-top:6px;">
+            <select class="sel" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--fg);font-size:13px;">
+              <option data-i18n="f.t1">充值问题</option>
+              <option data-i18n="f.t2">账号问题</option>
+              <option data-i18n="f.t3">游戏问题</option>
+              <option data-i18n="f.t4">其他</option>
+            </select>
+            <textarea style="width:100%;min-height:72px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--fg);font-size:13px;resize:vertical;" data-i18n-ph="f.ph" placeholder="请描述问题"></textarea>
+            <button class="btn btn-primary btn-sm" style="width:100%;" data-i18n="f.submit">提交工单</button>
+          </div>
+        </div>
+        <div class="sup-card">
+          <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>
+          <h3 data-i18n="c.mail.t">客服邮箱</h3>
+          <p data-i18n="c.mail.d">适合文档/截图类问题反馈，通常 24 小时内回复。</p>
+          <div class="lnk">support@dinoraid.com</div>
+        </div>
+      </div>
+      <h2 style="font-family:var(--font-display);font-size:20px;margin:6px 0 16px;" data-i18n="faq.t">常见问题</h2>
+      <div class="faq" id="faq"></div>
+    </div>
+  </main>
+
+  <footer class="pagefoot">
+    <div class="container">
+      <div class="foot-main">
+        <div>
+          <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+          <div class="foot-brand-tag" data-i18n="footer.tagline">恐龙岛 · 充值中心</div>
+          <div class="foot-nav">
+            <a href="index.html" data-i18n="nav.home">回到首页</a>
+            <a href="orders-page.html" data-i18n="nav.orders">订单列表</a>
+            <a href="#" data-i18n="nav.war">宣战</a>
+            <a href="#" data-i18n="nav.daily">日报</a>
+          </div>
+        </div>
+        <div class="foot-links">
+          <span class="foot-links-title" data-i18n="footer.links">友情链接</span>
+          <div class="foot-links-row" id="footer-links"></div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 客服页逻辑（模块化迁移 v2）
+     * 变更：共享内核迁移 core.js；FAQ 手风琴改为事件委托（防重复绑定）；
+     *       静态卡片文案由 core.js applyI18n 统一翻译。
+     * ===================================================================== */
+
+    DKL.regI18n({
+      zh: { 'crumb':'客服帮助','eyebrow':'Support Center','title':'客服帮助','sub':'常见问题与联系方式 · 工作时间 09:00—22:00 (GMT+7)',
+        'c.zalo.t':'Zalo 客服','c.zalo.d':'扫码或搜索官方 Zalo 号，充值/账号问题优先走此通道。',
+        'c.form.t':'提交工单','c.form.d':'描述你的问题并提交，客服将在工作时间内回复。',
+        'f.t1':'充值问题','f.t2':'账号问题','f.t3':'游戏问题','f.t4':'其他','f.ph':'请描述问题（可附订单号）','f.submit':'提交工单',
+        'c.mail.t':'客服邮箱','c.mail.d':'适合文档/截图类问题反馈，通常 24 小时内回复。','faq.t':'常见问题' },
+      vi: { 'crumb':'Hỗ trợ','eyebrow':'Trung tâm hỗ trợ','title':'Hỗ trợ','sub':'Câu hỏi thường gặp · 09:00—22:00 (GMT+7)',
+        'c.zalo.t':'CSKH Zalo','c.zalo.d':'Quét mã hoặc tìm Zalo chính thức. Vấn đề nạp/tài khoản ưu tiên kênh này.',
+        'c.form.t':'Gửi phiếu','c.form.d':'Mô tả vấn đề, CSKH sẽ phản hồi trong giờ làm việc.',
+        'f.t1':'Vấn đề nạp','f.t2':'Vấn đề tài khoản','f.t3':'Vấn đề game','f.t4':'Khác','f.ph':'Mô tả vấn đề (kèm mã đơn nếu có)','f.submit':'Gửi phiếu',
+        'c.mail.t':'Email hỗ trợ','c.mail.d':'Phù hợp phản hồi tài liệu/ảnh, phản hồi trong 24h.','faq.t':'Câu hỏi thường gặp' },
+      en: { 'crumb':'Support','eyebrow':'Support Center','title':'Support','sub':'FAQ & contact · 09:00—22:00 (GMT+7)',
+        'c.zalo.t':'Zalo Support','c.zalo.d':'Scan the QR or search the official Zalo. Fastest for top-up/account issues.',
+        'c.form.t':'Submit a ticket','c.form.d':'Describe your issue — we reply within working hours.',
+        'f.t1':'Top-up issue','f.t2':'Account issue','f.t3':'Game issue','f.t4':'Other','f.ph':'Describe your issue (order ID if any)','f.submit':'Submit',
+        'c.mail.t':'Support email','c.mail.d':'For documents/screenshots; replies within 24h.','faq.t':'FAQ' },
+      id: { 'crumb':'Bantuan','eyebrow':'Pusat Bantuan','title':'Bantuan','sub':'FAQ & kontak · 09:00—22:00 (GMT+7)',
+        'c.zalo.t':'CS Zalo','c.zalo.d':'Scan QR atau cari Zalo resmi. Tercepat untuk masalah top-up/akun.',
+        'c.form.t':'Kirim tiket','c.form.d':'Jelaskan masalahmu — kami balas di jam kerja.',
+        'f.t1':'Masalah top-up','f.t2':'Masalah akun','f.t3':'Masalah game','f.t4':'Lainnya','f.ph':'Jelaskan masalah (ID pesanan)','f.submit':'Kirim',
+        'c.mail.t':'Email bantuan','c.mail.d':'Untuk dokumen/screenshot; balas dalam 24 jam.','faq.t':'FAQ' }
+    });
+
+    /* ---------- 数据（FAQ；统一 window.CMS 入口） ---------- */
+    var FAQS = [
+      { q:{zh:'如何充值？支持哪些支付方式？',en:'How to top up? Payment methods?'}, a:{zh:'进入官网首页选择档位 → 确认区服 → 选择支付渠道完成支付。支付渠道以实际可用渠道为准（如 DANA / OVO / QRIS）。',en:'Pick a pack on the homepage → confirm server → pay via available channels (e.g. DANA / OVO / QRIS).'} },
+      { q:{zh:'充值后多久到账？',en:'How fast will coins arrive?'}, a:{zh:'支付成功后通常 1—3 分钟内到账。若超过 10 分钟未到账，请通过订单详情发起查询或联系客服。',en:'Usually 1–3 min after payment. If >10 min, query the order or contact support.'} },
+      { q:{zh:'如何找回密码？',en:'How to reset my password?'}, a:{zh:'点击登录页「忘记密码」，输入用户名与绑定手机号，通过验证码设置新密码。',en:'On the login page tap "Forgot password", enter username + bound phone, then set a new one via OTP.'} },
+      { q:{zh:'订单支付失败/超时怎么办？',en:'Payment failed/expired?'}, a:{zh:'在订单列表找到对应订单点击「重新支付」，或稍后刷新。超时订单不会重复扣款。',en:'Re-pay from your order list. Expired orders are never charged twice.'} },
+      { q:{zh:'如何联系 Zalo 客服？',en:'How to reach Zalo support?'}, a:{zh:'扫描客服卡片二维码，或添加 zalo.me/dinoraid。提供订单号可加速处理。',en:'Scan the QR or add zalo.me/dinoraid. Include your order ID to speed things up.'} },
+      { q:{zh:'充值后游戏内未显示？',en:'Coins not shown in game?'}, a:{zh:'先退出重进游戏；若仍缺失，请携带订单号与支付凭证联系客服核实。',en:'Restart the game first; if still missing, contact support with order ID & payment proof.'} }
+    ];
+    window.CMS = window.CMS || {};
+    window.CMS.faqs = FAQS;
+
+    var faqEl = document.getElementById('faq');
+    var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+
+    function renderFaq() {
+      if (!FAQS.length) { faqEl.innerHTML = DKL.emptyState('empty.default'); return; }
+      faqEl.innerHTML = FAQS.map(function (f, i) {
+        return '<div class="faq-item' + (i === 0 ? ' open' : '') + '">' +
+          '<div class="faq-q"><span>' + DKL.esc(PICK(f.q)) + '</span><span class="fx">+</span></div>' +
+          '<div class="faq-a">' + DKL.esc(PICK(f.a)) + '</div>' +
+        '</div>';
+      }).join('');
+    }
+    window.PAGE_RENDER = renderFaq;
+
+    function bindFaq() {
+      if (!faqEl || faqEl.dataset.bound) return;
+      faqEl.dataset.bound = '1';
+      faqEl.addEventListener('click', function (e) {          // 事件委托，防重复
+        var q = e.target.closest('.faq-q');
+        if (!q || !faqEl.contains(q)) return;
+        var item = q.closest('.faq-item');
+        if (item) item.classList.toggle('open');
+      });
+    }
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    DKL.refreshExt = renderFaq;
+
+    DKL.onReady(function () {
+      bindFaq(); bindLogout();
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', 'support');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+      renderFaq();
+    });
+  })();
+  </script>
+</body>
+</html>

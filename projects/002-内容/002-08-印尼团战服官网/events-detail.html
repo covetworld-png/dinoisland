@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>活动详情 · Event Detail</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <style>
+    /* ================= EVENTS-DETAIL 页特有（模块化迁移后保留） ================= */
+    .crumb { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); padding-top: 22px; font-family: var(--font-mono); }
+    .crumb a:hover { color: var(--accent); }
+    .crumb .cur { color: var(--fg); }
+    .row-tags { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+    .tag.live { background: color-mix(in oklch, #3ecf6e 14%, transparent); color: #6fdc95; }
+    .tag.upcoming { background: color-mix(in oklch, #4a9eff 14%, transparent); color: #7cb4ff; }
+    .tag.ended { background: color-mix(in oklch, #8a8691 14%, transparent); color: #9a96a2; }
+    /* 详情页正文 */
+    .article { max-width: 760px; margin: 0 auto; padding-block: 30px 56px; }
+    .article h1 { font-family: var(--font-display); font-size: 30px; margin: 0 0 10px; font-weight: 600; line-height: 1.3; }
+    .article .meta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12px; font-family: var(--font-mono); padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 26px; }
+    .article .body { font-size: 14.5px; line-height: 1.8; color: var(--fg); }
+    .article .body h2 { font-size: 19px; font-family: var(--font-display); margin: 28px 0 12px; font-weight: 600; }
+    .article .body p { margin: 12px 0; }
+    .article .body .warn-box { background: color-mix(in oklch, #d4a843 10%, transparent); border: 1px solid color-mix(in oklch, #d4a843 25%, transparent); border-radius: var(--radius); padding: 14px 16px; margin: 18px 0; font-size: 13.5px; color: var(--accent-2); }
+    /* 活动规则表 / 奖励 */
+    .rule-table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px; }
+    .rule-table th, .rule-table td { padding: 11px 14px; border: 1px solid var(--border); text-align: left; }
+    .rule-table th { background: var(--surface-2); font-weight: 600; width: 130px; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+    .reward-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
+    .reward-item { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+    .reward-item .ri { width: 34px; height: 34px; border-radius: 9px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; flex-shrink: 0; }
+    .reward-item .rn { font-size: 13px; font-weight: 600; }
+    .reward-item .rc { font-size: 11px; color: var(--muted); }
+    .article .back { display: inline-flex; align-items: center; gap: 8px; margin-top: 30px; font-size: 13px; color: var(--accent-2); }
+    .article .back:hover { text-decoration: underline; }
+    /* 404 空态 */
+    .stat-page { min-height: calc(100vh - var(--pv-h) - 80px); display: grid; place-items: center; text-align: center; padding: 60px 20px; }
+    .stat-page .code { font-family: var(--font-num); font-size: 130px; line-height: 1; color: var(--accent); opacity: .85; letter-spacing: .02em; }
+    .stat-page h1 { font-family: var(--font-display); font-size: 26px; margin: 6px 0; font-weight: 600; }
+    .stat-page p { color: var(--muted); font-size: 14px; max-width: 420px; margin: 0 auto 26px; line-height: 1.7; }
+    .stat-page .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .stat-page .row .btn { font-size: 13px; padding: 10px 20px; }
+  </style>
+</head>
+<body>
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn" href="orders-page.html">订单列表</a>
+      <a class="pv-btn" href="news.html">公告</a>
+      <a class="pv-btn on" href="events.html">活动</a>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="crumb"><a href="index.html">Home · 首页</a><span>/</span><a href="events.html" data-i18n="crumb.list">活动中心</a><span>/</span><span class="cur" id="ed-cur">正文</span></div>
+      <div class="article" id="article"></div>
+    </div>
+  </main>
+
+  <footer class="pagefoot">
+    <div class="container">
+      <div class="foot-main">
+        <div>
+          <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+          <div class="foot-brand-tag" data-i18n="footer.tagline">恐龙岛 · 充值中心</div>
+          <div class="foot-nav">
+            <a href="index.html" data-i18n="nav.home">回到首页</a>
+            <a href="orders-page.html" data-i18n="nav.orders">订单列表</a>
+            <a href="#" data-i18n="nav.war">宣战</a>
+            <a href="#" data-i18n="nav.daily">日报</a>
+          </div>
+        </div>
+        <div class="foot-links">
+          <span class="foot-links-title" data-i18n="footer.links">友情链接</span>
+          <div class="foot-links-row" id="footer-links"></div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 活动详情页逻辑（模块化迁移 v2）
+     * 变更：共享内核迁移 core.js；数据与 events.html 的 window.CMS.events 对齐
+     *       （st/m/d/period/title{zh,en,vi,id}/desc/href 完全一致）；
+     *       查不到条目 → stat-page 404 空态 + 返回活动列表按钮。
+     * ===================================================================== */
+
+    DKL.regI18n({
+      zh: { 'crumb.list':'活动中心','meta.src':'恐龙岛运营团队','rules':'活动规则','rewards':'活动奖励','back':'返回活动列表',
+        'notfound.title':'活动不存在','notfound.sub':'该活动可能已下架或链接有误。',
+        'tag.live':'进行中','tag.upcoming':'即将开启','tag.ended':'已结束' },
+      vi: { 'crumb.list':'Sự kiện','meta.src':'Đội ngũ vận hành','rules':'Thể lệ','rewards':'Phần thưởng','back':'Về danh sách sự kiện',
+        'notfound.title':'Không tìm thấy sự kiện','notfound.sub':'Sự kiện có thể đã gỡ hoặc liên kết sai.',
+        'tag.live':'Đang diễn ra','tag.upcoming':'Sắp mở','tag.ended':'Đã kết thúc' },
+      en: { 'crumb.list':'Events','meta.src':'Dino Island Ops Team','rules':'Rules','rewards':'Rewards','back':'Back to events',
+        'notfound.title':'Event Not Found','notfound.sub':'This event may have been removed or the link is incorrect.',
+        'tag.live':'LIVE','tag.upcoming':'UPCOMING','tag.ended':'ENDED' },
+      id: { 'crumb.list':'Event','meta.src':'Tim Operasional','rules':'Aturan','rewards':'Hadiah','back':'Kembali ke daftar',
+        'notfound.title':'Event Tidak Ada','notfound.sub':'Event mungkin telah dihapus atau tautan salah.',
+        'tag.live':'BERJALAN','tag.upcoming':'SEGERA','tag.ended':'SELESAI' }
+    });
+
+    /* ---------- 数据（与 events.html window.CMS.events 对齐，含详情扩展字段） ---------- */
+    var EVENTS = {
+      1: { st:'live', m:'MAY', d:'01', period:'05.01 — 05.07',
+        title:{zh:'限时双倍充值返利',en:'Double Top-up Bonus',vi:'Hoàn Xu Gấp Đôi Có Hạn',id:'Cashback Top Up 2x'},
+        desc:{zh:'活动期间单笔充值满 130K 即返双倍金币，多充多返。',en:'Single top-up ≥ 130K returns double coins.',vi:'Nạp một lần từ 130K trong thời gian sự kiện sẽ được hoàn gấp đôi xu.',id:'Top up sekali ≥ 130K selama event dapat cashback koin 2x.'},
+        href:'events-detail.html?e=1', periodFull:{zh:'2026-05-01 00:00 — 05-07 23:59',en:'2026-05-01 00:00 – 05-07 23:59'},
+        rules: {zh:[['活动时间','2026 年 5 月 1 日 00:00 — 5 月 7 日 23:59'],['参与条件','全服玩家'],['返利规则','单笔充值 ≥ 130K 即返双倍金币'],['发放方式','支付成功后即时到账']],
+                en:[['Duration','May 1, 00:00 – May 7, 23:59'],['Eligibility','All players'],['Bonus','Double coins for single top-up ≥ 130K'],['Delivery','Instant after payment']]},
+        rewards: [['💰','双倍金币','每单返还'],['💎','钻石 ×100','单日首单额外'],['🐉','战龙碎片 ×5','累计满 3 单']],
+        body: {zh:'<p>活动期间，使用官网充值中心的任一档位完成充值，即可获得 <b>双倍金币返还</b>。多充多返，上不封顶。</p><div class="warn-box">⚠ 返利以实际支付金额为准，取消或超时订单不参与活动。</div>',
+               en:'<p>During the event, any top-up via the official center earns <b>double coins</b>. No cap.</p><div class="warn-box">⚠ Bonus counts actual payments only; cancelled/expired orders are excluded.</div>'} },
+      2: { st:'live', m:'APR', d:'28', period:'04.28 — 05.10',
+        title:{zh:'恐龙竞技大赛',en:'Dino Arena Championship',vi:'Đại Hội Đấu Khủng Long',id:'Turnamen Dinosaurus'},
+        desc:{zh:'全服 PVP 争霸赛，登顶排行榜赢取限定坐骑与稀有称号。',en:'Server-wide PVP race. Top rank wins limited mounts & titles.',vi:'Giải đấu PVP toàn server, leo đỉnh bảng xếp hạng nhận thú cưỡi giới hạn và danh hiệu hiếm.',id:'Turnamen PVP seluruh server, raih puncak leaderboard untuk mount eksklusif dan gelar langka.'},
+        href:'events-detail.html?e=2', periodFull:{zh:'2026-04-28 10:00 — 05-10 22:00',en:'2026-04-28 10:00 – 05-10 22:00'},
+        rules: {zh:[['活动时间','2026 年 4 月 28 日 — 5 月 10 日'],['参与条件','等级 ≥ 30 级玩家'],['玩法','竞技场积分赛，每日 12:00/20:00 刷新']],
+                en:[['Duration','Apr 28 – May 10, 2026'],['Eligibility','Level 30+'],['Format','Arena points race, resets 12:00/20:00 daily']]},
+        rewards: [['🏆','限定坐骑·炎龙','冠军专属'],['🎖️','稀有称号','前 10 名'],['💎','钻石 ×2000','前 100 名']],
+        body: {zh:'<p>全服 PVP 争霸赛正式打响！在竞技场中冲击更高段位，结算时按排名发放奖励。</p>',
+               en:'<p>The server-wide PVP race is on! Push to higher ranks before settlement.</p>'} },
+      3: { st:'upcoming', m:'MAY', d:'08', period:'05.08 — 05.15',
+        title:{zh:'新服开荒冲榜活动',en:'New Server Rush Event',vi:'Sự kiện Phá Đảo Server Mới',id:'Event Balapan Server Baru'},
+        desc:{zh:'S15 开服 7 日内等级/战力冲榜，前十名获得豪华奖励。',en:'Top 10 by level/power within 7 days of S15 opening.',vi:'Trong 7 ngày mở server S15, top 10 cấp độ/sức mạnh nhận phần thưởng hạng sang.',id:'Top 10 level/power dalam 7 hari server S15 dibuka, dapat hadiah mewah.'},
+        href:'events-detail.html?e=3', periodFull:{zh:'2026-05-08 10:00 — 05-15 22:00',en:'2026-05-08 10:00 – 05-15 22:00'},
+        rules: {zh:[['活动时间','开服后 7 日'],['参与条件','S15 新服玩家'],['冲榜内容','等级榜 / 战力榜']],
+                en:[['Duration','7 days after launch'],['Eligibility','S15 players'],['Leaderboards','Level / Power']]},
+        rewards: [['👑','SSR 战龙自选','双榜第 1'],['💎','钻石 ×3000','双榜前 10'],['📦','开荒礼包','全员达标奖']],
+        body: {zh:'<p>S15 新服「烈焰峡谷」开荒冲榜活动即将开启，敬请期待！</p>',
+               en:'<p>S15 "Blazing Canyon" rush event is coming soon!</p>'} },
+      4: { st:'upcoming', m:'MAY', d:'12', period:'05.12 — 05.19',
+        title:{zh:'公会战预告：巨龙争霸',en:'Guild War: Dragon Supremacy',vi:'Chiến Công: Long Vương Tranh Bá',id:'Perang Guild: Supremasi Naga'},
+        desc:{zh:'跨服公会战即将开启，胜者获得专属公会旗帜。',en:'Cross-server guild war. Winners get exclusive banner.',vi:'Chiến công liên server sắp mở, chiến thắng nhận cờ hội độc quyền.',id:'Perang guild lintas server, pemenang dapat bendera guild eksklusif.'},
+        href:'events-detail.html?e=4', periodFull:{zh:'2026-05-12 — 05-19',en:'2026-05-12 – 05-19'},
+        rules: {zh:[['活动时间','2026 年 5 月 12 日 — 5 月 19 日'],['参与条件','2 级以上公会'],['报名方式','会长在公会界面报名']],
+                en:[['Duration','May 12–19, 2026'],['Eligibility','Guild level 2+'],['Sign-up','Via guild leader panel']]},
+        rewards: [['🚩','专属公会旗帜','冠军公会'],['💰','公会资金 ×1M','前 3 公会'],['🎁','全员礼包','参赛公会']],
+        body: {zh:'<p>跨服公会战即将开启，集结你的公会，争夺专属旗帜荣耀！</p>',
+               en:'<p>Cross-server guild war incoming — rally your guild for the exclusive banner!</p>'} },
+      5: { st:'ended', m:'APR', d:'15', period:'04.01 — 04.15',
+        title:{zh:'愚人节彩蛋活动',en:'April Fools Egg Hunt',vi:'Sự kiện Trứng Cá Tháng Tư',id:'Event Telur April Fools'},
+        desc:{zh:'活动已结束，感谢参与。奖励已结算发放。',en:'Event ended. Rewards settled and sent.',vi:'Sự kiện đã kết thúc, cảm ơn đã tham gia. Phần thưởng đã được phát.',id:'Event selesai, terima kasih. Hadiah sudah dibagikan.'},
+        href:'events-detail.html?e=5', periodFull:{zh:'2026-04-01 — 04-15',en:'2026-04-01 – 04-15'},
+        rules: {zh:[['活动时间','2026 年 4 月 1 日 — 4 月 15 日'],['状态','已结束']],
+                en:[['Duration','Apr 1–15, 2026'],['Status','Ended']]},
+        rewards: [['🥚','彩蛋礼包','全员'],['🪙','金币 ×88,888','集齐彩蛋']],
+        body: {zh:'<p>活动已结束，奖励已结算发放至游戏邮箱，感谢参与！</p>',
+               en:'<p>Event ended — rewards have been settled to in-game mail. Thanks for joining!</p>'} }
+    };
+    window.CMS = window.CMS || {};
+    window.CMS.events = EVENTS;
+
+    var articleEl = document.getElementById('article');
+    var edCur = document.getElementById('ed-cur');
+    var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+    var stTag = { live: 'tag.live', upcoming: 'tag.upcoming', ended: 'tag.ended' };
+
+    function notFoundHTML() {
+      return '<div class="stat-page">' +
+        '<div class="code">404</div>' +
+        '<h1>' + DKL.esc(DKL.t('notfound.title')) + '</h1>' +
+        '<p>' + DKL.esc(DKL.t('notfound.sub')) + '</p>' +
+        '<div class="row"><a class="btn btn-primary" href="events.html">' + DKL.esc(DKL.t('back')) + '</a></div>' +
+      '</div>';
+    }
+
+    function rulesTable(rules) {
+      return '<table class="rule-table">' + rules.map(function (r) {
+        return '<tr><th>' + DKL.esc(r[0]) + '</th><td>' + DKL.esc(r[1]) + '</td></tr>';
+      }).join('') + '</table>';
+    }
+
+    function renderEv() {
+      var q = new URLSearchParams(location.search);
+      var e = q.get('e') || '1';
+      var ev = EVENTS[+e] || null;
+      if (!ev) {                     // 查不到 → stat-page 404 空态 + 返回列表
+        if (edCur) edCur.textContent = DKL.t('notfound.title');
+        articleEl.innerHTML = notFoundHTML();
+        return;
+      }
+      if (edCur) edCur.textContent = PICK(ev.title);
+      articleEl.innerHTML =
+        '<div class="row-tags"><span class="tag ' + DKL.esc(ev.st) + '">' + DKL.esc(DKL.t(stTag[ev.st])) + '</span></div>' +
+        '<h1>' + DKL.esc(PICK(ev.title)) + '</h1>' +
+        '<div class="meta"><span>🗓 ' + DKL.esc(PICK(ev.periodFull)) + '</span><span>' + DKL.esc(DKL.t('meta.src')) + '</span></div>' +
+        '<div class="body">' +
+          PICK(ev.body) +
+          '<h2>' + DKL.esc(DKL.t('rules')) + '</h2>' +
+          rulesTable(PICK(ev.rules)) +
+          '<h2>' + DKL.esc(DKL.t('rewards')) + '</h2>' +
+          '<div class="reward-grid">' + ev.rewards.map(function (r) {
+            return '<div class="reward-item"><div class="ri">' + DKL.esc(r[0]) + '</div>' +
+              '<div><div class="rn">' + DKL.esc(r[1]) + '</div><div class="rc">' + DKL.esc(r[2]) + '</div></div></div>';
+          }).join('') + '</div>' +
+        '</div>' +
+        '<a class="back" href="events.html">← <span>' + DKL.esc(DKL.t('back')) + '</span></a>';
+    }
+    window.PAGE_RENDER = renderEv;
+
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    DKL.refreshExt = renderEv;
+
+    DKL.onReady(function () {
+      bindLogout();
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', 'events_detail');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+      renderEv();
+    });
+  })();
+  </script>
+</body>
+</html>

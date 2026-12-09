@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 · 页面不存在</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;800&display=swap" rel="stylesheet">
+  <style>
+    /* ================= 404 页特有（模块化迁移后保留） ================= */
+    .stat-page { min-height: calc(100vh - var(--pv-h) - 80px); display: grid; place-items: center; text-align: center; padding: 60px 20px; }
+    .stat-page .code { font-family: var(--font-num); font-size: 130px; line-height: 1; color: var(--accent); opacity: .85; letter-spacing: .02em; }
+    .stat-page h1 { font-family: var(--font-display); font-size: 26px; margin: 6px 0; font-weight: 600; }
+    .stat-page p { color: var(--muted); font-size: 14px; max-width: 420px; margin: 0 auto 26px; line-height: 1.7; }
+    .stat-page .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .stat-page .row .btn { font-size: 13px; padding: 10px 20px; }
+  </style>
+</head>
+<body>
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn" href="news.html">公告</a>
+      <a class="pv-btn" href="events.html">活动</a>
+      <a class="pv-btn on" href="404.html">404</a>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="stat-page">
+        <div class="code">404</div>
+        <h1 data-i18n="title">页面不存在</h1>
+        <p data-i18n="sub">你访问的页面可能已被移除、更名或暂时不可用。</p>
+        <div class="row">
+          <a class="btn btn-primary" href="index.html" data-i18n="home">返回首页</a>
+          <a class="btn btn-ghost" href="sitemap.html" data-i18n="sitemap">查看全部页面</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="pagefoot">
+    <div class="container">
+      <div class="foot-main">
+        <div>
+          <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+          <div class="foot-brand-tag" data-i18n="footer.tagline">恐龙岛 · 充值中心</div>
+          <div class="foot-nav">
+            <a href="index.html" data-i18n="nav.home">回到首页</a>
+            <a href="orders-page.html" data-i18n="nav.orders">订单列表</a>
+            <a href="#" data-i18n="nav.war">宣战</a>
+            <a href="#" data-i18n="nav.daily">日报</a>
+          </div>
+        </div>
+        <div class="foot-links">
+          <span class="foot-links-title" data-i18n="footer.links">友情链接</span>
+          <div class="foot-links-row" id="footer-links"></div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 404 错误页（模块化迁移 v2）
+     * 变更：共享内核迁移 core.js；纯静态展示，文案走 regI18n + data-i18n。
+     * ===================================================================== */
+
+    DKL.regI18n({
+      zh: { 'title': '页面不存在', 'sub': '你访问的页面可能已被移除、更名或暂时不可用。', 'home': '返回首页', 'sitemap': '查看全部页面' },
+      vi: { 'title': 'Không tìm thấy trang', 'sub': 'Trang bạn truy cập có thể đã bị gỡ, đổi tên hoặc tạm không khả dụng.', 'home': 'Về trang chủ', 'sitemap': 'Xem tất cả trang' },
+      en: { 'title': 'Page not found', 'sub': 'The page you requested may have been removed, renamed, or is temporarily unavailable.', 'home': 'Back to home', 'sitemap': 'View all pages' },
+      id: { 'title': 'Halaman tidak ditemukan', 'sub': 'Halaman yang Anda cari mungkin telah dihapus, diganti, atau tidak tersedia.', 'home': 'Kembali ke beranda', 'sitemap': 'Lihat semua halaman' }
+    });
+
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    DKL.onReady(function () {
+      bindLogout();
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', '404');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

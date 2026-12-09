@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tin tức · Official News</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <style>
+    /* ================= NEWS 页特有（模块化迁移后保留） ================= */
+    .content-head { padding-block: 36px 20px; }
+    .content-head h1 { font-family: var(--font-display); font-size: 32px; margin: 6px 0 4px; font-weight: 600; }
+    .content-sub { color: var(--muted); font-size: 13px; font-family: var(--font-mono); }
+    .crumb { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); padding-top: 22px; font-family: var(--font-mono); }
+    .crumb a:hover { color: var(--accent); }
+    .crumb .cur { color: var(--fg); }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+    .fil { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 13px; }
+    .fil:hover { border-color: var(--accent); color: var(--fg); }
+    .fil.on { background: var(--accent); border-color: var(--accent); color: #0b0a07; font-weight: 600; }
+    .list { display: flex; flex-direction: column; gap: 12px; padding-bottom: 44px; }
+    .row-card {
+      display: flex; gap: 16px; align-items: flex-start; padding: 16px 18px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      transition: border-color .15s; cursor: pointer;
+    }
+    .row-card:hover { border-color: var(--accent); }
+    .row-date { flex-shrink: 0; width: 64px; text-align: center; padding: 10px 4px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+    .row-date .m { font-size: 11px; color: var(--muted); font-family: var(--font-mono); text-transform: uppercase; }
+    .row-date .d { font-family: var(--font-num); font-size: 26px; line-height: 1.1; }
+    .row-main { flex: 1; min-width: 0; }
+    .row-tags { display: flex; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
+    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+    .tag.maintenance { background: color-mix(in oklch, #e85757 14%, transparent); color: #f07a7a; }
+    .tag.event { background: color-mix(in oklch, #d4a843 14%, transparent); color: #e2b45a; }
+    .tag.notice { background: color-mix(in oklch, #4a9eff 14%, transparent); color: #7cb4ff; }
+    .row-title { font-size: 15px; font-weight: 700; line-height: 1.4; }
+    .row-desc { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.55; }
+    .row-arrow { flex-shrink: 0; color: var(--muted); margin-top: 8px; font-size: 18px; }
+    .row-card:hover .row-arrow { color: var(--accent); }
+    @media (max-width: 640px) { .row-card { flex-direction: column; } .row-date { width: 100%; display: flex; align-items: center; gap: 8px; } }
+  </style>
+</head>
+<body>
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn on" href="news.html">公告</a>
+      <a class="pv-btn" href="events.html">活动</a>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="crumb"><a href="index.html">Home · 首页</a><span>/</span><span class="cur" data-i18n="crumb">官方公告</span></div>
+      <div class="content-head">
+        <p class="eyebrow" data-i18n="eyebrow">Official News</p>
+        <h1 data-i18n="title">官方公告</h1>
+        <p class="content-sub" data-i18n="sub">维护 · 更新 · 活动通知</p>
+      </div>
+      <div class="filters" id="filters">
+        <button class="fil on" data-f="ALL" data-i18n="f.all">全部</button>
+        <button class="fil" data-f="maintenance" data-i18n="f.maintenance">维护</button>
+        <button class="fil" data-f="event" data-i18n="f.event">活动</button>
+        <button class="fil" data-f="notice" data-i18n="f.notice">公告</button>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+  </main>
+
+  <footer class="pagefoot">
+    <div class="container">
+      <div class="foot-main">
+        <div>
+          <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+          <div class="foot-brand-tag" data-i18n="footer.tagline">恐龙岛 · 充值中心</div>
+          <div class="foot-nav">
+            <a href="index.html" data-i18n="nav.home">回到首页</a>
+            <a href="orders-page.html" data-i18n="nav.orders">订单列表</a>
+            <a href="#" data-i18n="nav.war">宣战</a>
+            <a href="#" data-i18n="nav.daily">日报</a>
+          </div>
+        </div>
+        <div class="foot-links">
+          <span class="foot-links-title" data-i18n="footer.links">友情链接</span>
+          <div class="foot-links-row" id="footer-links"></div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 公告列表页逻辑（模块化迁移 v2）
+     * 变更：共享内核迁移 core.js；筛选空态 + 清除筛选（§4.5 空态策略）。
+     * ===================================================================== */
+
+    DKL.regI18n({
+      zh: { 'crumb':'官方公告','eyebrow':'Official News','title':'官方公告','sub':'维护 · 更新 · 活动通知',
+        'f.all':'全部','f.maintenance':'维护','f.event':'活动','f.notice':'公告',
+        'announce.tag.maintenance':'维护','announce.tag.event':'活动','announce.tag.notice':'公告' },
+      vi: { 'crumb':'Thông báo','eyebrow':'Tin chính thức','title':'Thông báo chính thức','sub':'Bảo trì · Cập nhật · Sự kiện',
+        'f.all':'Tất cả','f.maintenance':'Bảo trì','f.event':'Sự kiện','f.notice':'Thông báo',
+        'announce.tag.maintenance':'Bảo trì','announce.tag.event':'Sự kiện','announce.tag.notice':'Thông báo' },
+      en: { 'crumb':'Official News','eyebrow':'Official News','title':'Official News','sub':'Maintenance · Updates · Events',
+        'f.all':'All','f.maintenance':'Maintenance','f.event':'Event','f.notice':'Notice',
+        'announce.tag.maintenance':'Maintenance','announce.tag.event':'Event','announce.tag.notice':'Notice' },
+      id: { 'crumb':'Pengumuman','eyebrow':'Berita Resmi','title':'Pengumuman Resmi','sub':'Maintenance · Update · Event',
+        'f.all':'Semua','f.maintenance':'Maintenance','f.event':'Event','f.notice':'Info',
+        'announce.tag.maintenance':'Maintenance','announce.tag.event':'Event','announce.tag.notice':'Info' }
+    });
+
+    /* ---------- 数据（后台配置预留：统一 window.CMS 入口） ---------- */
+    var NEWS = [
+      { m:'MAY', d:'01', tags:['maintenance'], title:{zh:'5月1日服务器维护通知',en:'Server Maintenance on May 1',vi:'Thông báo bảo trì máy chủ ngày 1/5',id:'Pengumuman maintenance server 1 Mei'}, desc:{zh:'5月1日 02:00—05:00 全服停机维护，更新 v2.6.0。请提前下线避免数据丢失。',en:'Downtime May 1, 02:00–05:00 for v2.6.0. Log out early to avoid data loss.',vi:'Bảo trì toàn server 02:00–05:00 ngày 1/5 để cập nhật v2.6.0.',id:'Maintenance server 02:00–05:00 1 Mei untuk update v2.6.0.'}, href:'news-detail.html?n=1' },
+      { m:'APR', d:'28', tags:['event'], title:{zh:'五一登录有礼活动开启公告',en:'May Day Login Rewards Event',vi:'Thông báo sự kiện quà đăng nhập 1/5',id:'Event hadiah login 1 Mei dimulai'}, desc:{zh:'活动期间每日登录领取钻石礼包，连续 7 天额外获得限定皮肤。',en:'Log in daily for diamond packs; 7 days grant a limited skin.',vi:'Đăng nhập mỗi ngày nhận gói kim cương; 7 ngày nhận skin giới hạn.',id:'Login harian dapat paket berlian; 7 hari dapat skin langka.'}, href:'news-detail.html?n=2' },
+      { m:'APR', d:'20', tags:['notice'], title:{zh:'v2.5.0 版本更新内容一览',en:'v2.5.0 Update Notes',vi:'Tổng quan nội dung cập nhật v2.5.0',id:'Ringkasan update v2.5.0'}, desc:{zh:'新增跨服竞技场、优化充值页加载速度、修复已知闪退问题。',en:'Cross-server arena added, top-up speedup, crash fixes.',vi:'Thêm đấu trường liên server, tối ưu nạp tiền, sửa lỗi thoát.',id:'Arena lintas server, optimasi top up, perbaikan crash.'}, href:'news-detail.html?n=3' },
+      { m:'APR', d:'15', tags:['notice'], title:{zh:'S15 新服「烈焰峡谷」开启预告',en:'New Server S15 "Blazing Canyon"',vi:'Mở server mới S15 「Hẻm Núi Liệt Diệm」',id:'Preview server baru S15 "Ngarai Api"'}, desc:{zh:'4月18日开服，新服专属充值双倍返利同步上线。',en:'Opens Apr 18 with double top-up bonus.',vi:'Mở ngày 18/4 kèm hoàn xu gấp đôi.',id:'Buka 18 Apr dengan bonus top up 2x.'}, href:'news-detail.html?n=4' },
+      { m:'APR', d:'10', tags:['maintenance'], title:{zh:'4月10日临时维护公告',en:'Emergency Maintenance Apr 10',vi:'Bảo trì khẩn cấp ngày 10/4',id:'Maintenance darurat 10 Apr'}, desc:{zh:'因服务器波动进行临时维护，补偿已发放至邮箱。',en:'Compensation mailed to all players.',vi:'Đền bù đã gửi qua thư.',id:'Kompensasi telah dikirim ke email.'}, href:'news-detail.html?n=5' },
+      { m:'APR', d:'02', tags:['notice'], title:{zh:'游戏下载渠道更新说明',en:'Download Channels Updated',vi:'Cập nhật kênh tải game',id:'Saluran unduh diperbarui'}, desc:{zh:'新增官网直下载入口，支持断点续传。',en:'Official direct download with resume support.',vi:'Thêm tải trực tiếp từ trang chủ.',id:'Unduh langsung dari situs resmi.'}, href:'news-detail.html?n=6' },
+    ];
+    window.CMS = window.CMS || {};
+    window.CMS.news = NEWS;
+
+    var nf = 'ALL';
+    var listEl = document.getElementById('list');
+    var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+    var catLabel = { maintenance: 'announce.tag.maintenance', event: 'announce.tag.event', notice: 'announce.tag.notice' };
+
+    function cardHTML(n) {
+      return '<a class="row-card" href="' + DKL.esc(n.href) + '">' +
+        '<div class="row-date"><div class="m">' + DKL.esc(n.m) + '</div><div class="d">' + DKL.esc(n.d) + '</div></div>' +
+        '<div class="row-main">' +
+          '<div class="row-tags">' + n.tags.map(function (x) {
+            return '<span class="tag ' + x + '">' + DKL.esc(DKL.t(catLabel[x])) + '</span>';
+          }).join('') + '</div>' +
+          '<div class="row-title">' + DKL.esc(PICK(n.title)) + '</div>' +
+          '<div class="row-desc">' + DKL.esc(PICK(n.desc)) + '</div>' +
+        '</div>' +
+        '<div class="row-arrow">→</div>' +
+      '</a>';
+    }
+
+    function renderList() {
+      if (!NEWS.length) { listEl.innerHTML = DKL.emptyState('empty.default'); return; }
+      var rows = NEWS.filter(function (n) { return nf === 'ALL' || n.tags.indexOf(nf) >= 0; });
+      listEl.innerHTML = rows.length
+        ? rows.map(cardHTML).join('')
+        : DKL.emptyState('empty.filter') +
+          '<div style="text-align:center;padding-bottom:40px"><button class="btn btn-outline btn-sm" id="clear-filter">' + DKL.t('empty.filter.clear') + '</button></div>';
+    }
+    window.PAGE_RENDER = renderList;
+
+    /* ---------- 事件 ---------- */
+    function bind() {
+      var fw = document.getElementById('filters');
+      if (fw) fw.addEventListener('click', function (e) {
+        var b = e.target.closest('.fil');
+        if (!b) return;
+        nf = b.dataset.f;
+        document.querySelectorAll('#filters .fil').forEach(function (x) {
+          x.classList.toggle('on', x === b);
+        });
+        renderList();
+      });
+      listEl.addEventListener('click', function (e) {
+        if (e.target.id !== 'clear-filter') return;
+        nf = 'ALL';
+        document.querySelectorAll('#filters .fil').forEach(function (x) {
+          x.classList.toggle('on', x.dataset.f === nf);
+        });
+        renderList();
+      });
+    }
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    DKL.refreshExt = renderList;
+
+    DKL.onReady(function () {
+      bind(); bindLogout();
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', 'news');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+      renderList();
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -8,6 +8,12 @@
 !src/
 !src/**
 
+# Except 002-08 印尼团战服官网（2026-12-10 纳入版本控制；需逐级放行父目录）
+!projects/
+!projects/002-内容/
+!projects/002-内容/002-08-印尼团战服官网/
+!projects/002-内容/002-08-印尼团战服官网/**
+
 # Ignore unnecessary files
 **/.DS_Store
 **/*.zip

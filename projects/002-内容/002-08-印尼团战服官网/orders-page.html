@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đơn hàng · My Orders</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <style>
+    /* ================= ORDERS-PAGE 页特有（模块化迁移后保留） ================= */
+    .orders-head { padding-block: 40px 22px; }
+    .orders-head h1 { font-family: var(--font-display); font-size: 34px; margin: 6px 0 4px; font-weight: 600; }
+    .orders-sub { color: var(--muted); font-size: 13px; font-family: var(--font-mono); }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+    .fil {
+      padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); font-size: 13px; transition: all .15s;
+    }
+    .fil:hover { border-color: var(--accent); color: var(--fg); }
+    .fil.on { background: var(--accent); border-color: var(--accent); color: #0b0a07; font-weight: 600; }
+    .order-list { display: flex; flex-direction: column; gap: 12px; }
+    .order-card {
+      display: grid; grid-template-columns: 1fr auto; gap: 6px 18px; align-items: center;
+      padding: 18px 20px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); transition: border-color .15s;
+    }
+    .order-card:hover { border-color: var(--accent); }
+    .oc-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .oc-prod { font-weight: 700; font-size: 15px; }
+    .oc-server { font-size: 12px; color: var(--muted); }
+    .oc-meta { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px dashed var(--border); padding-top: 12px; margin-top: 4px; }
+    .oc-id { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .oc-time { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .oc-amount { font-family: var(--font-num); font-size: 24px; color: var(--fg); letter-spacing: .02em; }
+    .oc-coins { font-size: 12px; color: var(--muted); }
+    .oc-actions { display: flex; gap: 8px; align-items: center; }
+    .oc-actions .btn-sm { padding: 8px 16px; font-size: 13px; }
+    .st-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; background: color-mix(in oklch, #8a8691 12%, transparent); color: #9a96a2; }
+    .st-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .st-PENDING_PAYMENT { background: color-mix(in oklch, #d4a843 14%, transparent); color: #e2b45a; }
+    .st-PAID          { background: color-mix(in oklch, #4a9eff 14%, transparent); color: #7cb4ff; }
+    .st-SHIPPED       { background: color-mix(in oklch, #3ecf6e 14%, transparent); color: #6fdc95; }
+    .st-EXPIRED       { background: color-mix(in oklch, #8a8691 14%, transparent); color: #9a96a2; }
+    .st-CANCELLED     { background: color-mix(in oklch, #e85757 14%, transparent); color: #f07a7a; }
+    .st-FAILED        { background: color-mix(in oklch, #e85757 14%, transparent); color: #f07a7a; }
+    .pager { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 28px; }
+    .pg { min-width: 36px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 13px; font-family: var(--font-mono); }
+    .pg:hover { border-color: var(--accent); color: var(--fg); }
+    .pg.on { background: var(--accent); border-color: var(--accent); color: #0b0a07; font-weight: 700; }
+    .pg[disabled] { opacity: .4; cursor: not-allowed; }
+    .empty { text-align: center; padding: 64px 24px 88px; color: var(--muted); }
+    .empty .ic { font-size: 40px; margin-bottom: 14px; opacity: .5; }
+    [data-theme="light"] .st-PENDING_PAYMENT { background: color-mix(in oklch, #a8791f 12%, transparent); color: #8a6115; }
+    [data-theme="light"] .st-PAID { background: color-mix(in oklch, #2f6fd0 12%, transparent); color: #2f6fd0; }
+    [data-theme="light"] .st-SHIPPED { background: color-mix(in oklch, #1f9a52 12%, transparent); color: #1f9a52; }
+    [data-theme="light"] .st-EXPIRED { background: color-mix(in oklch, #8a8691 12%, transparent); color: #6d6972; }
+    [data-theme="light"] .st-CANCELLED { background: color-mix(in oklch, #c23c3c 12%, transparent); color: #b33737; }
+    [data-theme="light"] .st-FAILED { background: color-mix(in oklch, #c23c3c 12%, transparent); color: #b33737; }
+  </style>
+</head>
+<body>
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn on" href="orders-page.html">订单列表</a>
+      <a class="pv-btn" href="sitemap.html">导航</a>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="orders-head">
+        <p class="eyebrow" data-i18n="orders.eyebrow">My Orders</p>
+        <h1 data-i18n="orders.title">我的订单</h1>
+        <p class="orders-sub"><span data-i18n="orders.sub">共</span> <b id="ord-count">0</b> <span data-i18n="orders.sub2">笔</span></p>
+      </div>
+      <div class="filters" id="order-filters">
+        <button class="fil on" data-f="ALL" data-i18n="f.all">全部</button>
+        <button class="fil" data-f="PENDING_PAYMENT" data-i18n="f.pending">待支付</button>
+        <button class="fil" data-f="PAID" data-i18n="f.paid">已支付</button>
+        <button class="fil" data-f="SHIPPED" data-i18n="f.shipped">已发货</button>
+        <button class="fil" data-f="EXPIRED" data-i18n="f.expired">已超时</button>
+        <button class="fil" data-f="CANCELLED" data-i18n="f.cancelled">已取消</button>
+        <button class="fil" data-f="FAILED" data-i18n="f.failed">失败</button>
+      </div>
+      <div class="order-list" id="order-list"></div>
+      <div class="pager" id="pager"></div>
+    </div>
+  </main>
+
+  <footer class="pagefoot pagefoot-mini">
+    <div class="container">
+      <div class="foot-mini">
+        <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 订单列表页逻辑（模块化迁移 v2）
+     * 变更：共享内核迁移 core.js；订单数据接 myOrders API（pageToken 分页）；
+     *       未登录显示登录引导；筛选空态 + 清除筛选；重付跳收银台。
+     * ===================================================================== */
+
+    /* ---------- 页面特有文案 ---------- */
+    DKL.regI18n({
+      zh: { 'orders.eyebrow':'My Orders','orders.title':'我的订单','orders.sub':'共','orders.sub2':'笔',
+        'f.all':'全部','f.pending':'待支付','f.paid':'已支付','f.shipped':'已发货','f.expired':'已超时','f.cancelled':'已取消','f.failed':'失败',
+        'st.PENDING_PAYMENT':'待支付','st.PAID':'已支付','st.SHIPPED':'已发货','st.EXPIRED':'已超时','st.CANCELLED':'已取消','st.FAILED':'失败',
+        'oc.server':'区服','oc.product':'商品','oc.pay':'去支付','oc.detail':'查看详情','oc.again':'重新支付',
+        'empty.title':'暂无订单','empty.desc':'完成首笔充值开启你的恐龙之旅','pg.prev':'上一页','pg.next':'下一页',
+        'tier.coinunit':'金币',
+        'orders.login':'请先登录后查看订单' },
+      vi: { 'orders.eyebrow':'Đơn hàng của tôi','orders.title':'Đơn hàng của tôi','orders.sub':'Tổng','orders.sub2':'đơn',
+        'f.all':'Tất cả','f.pending':'Chờ thanh toán','f.paid':'Đã thanh toán','f.shipped':'Đã giao','f.expired':'Hết hạn','f.cancelled':'Đã huỷ','f.failed':'Thất bại',
+        'st.PENDING_PAYMENT':'Chờ thanh toán','st.PAID':'Đã thanh toán','st.SHIPPED':'Đã giao','st.EXPIRED':'Hết hạn','st.CANCELLED':'Đã huỷ','st.FAILED':'Thất bại',
+        'oc.server':'Máy chủ','oc.product':'Gói','oc.pay':'Thanh toán','oc.detail':'Xem chi tiết','oc.again':'Thanh toán lại',
+        'empty.title':'Chưa có đơn','empty.desc':'Nạp lần đầu để bắt đầu hành trình','pg.prev':'Trước','pg.next':'Sau',
+        'tier.coinunit':'Xu',
+        'orders.login':'Vui lòng đăng nhập để xem đơn hàng' },
+      en: { 'orders.eyebrow':'My Orders','orders.title':'My Orders','orders.sub':'Total','orders.sub2':'orders',
+        'f.all':'All','f.pending':'Pending','f.paid':'Paid','f.shipped':'Shipped','f.expired':'Expired','f.cancelled':'Cancelled','f.failed':'Failed',
+        'st.PENDING_PAYMENT':'Pending','st.PAID':'Paid','st.SHIPPED':'Shipped','st.EXPIRED':'Expired','st.CANCELLED':'Cancelled','st.FAILED':'Failed',
+        'oc.server':'Server','oc.product':'Pack','oc.pay':'Pay now','oc.detail':'Details','oc.again':'Pay again',
+        'empty.title':'No orders yet','empty.desc':'Make your first top-up to begin','pg.prev':'Prev','pg.next':'Next',
+        'tier.coinunit':'Coins',
+        'orders.login':'Please sign in to view orders' },
+      id: { 'orders.eyebrow':'Pesanan Saya','orders.title':'Pesanan Saya','orders.sub':'Total','orders.sub2':'pesanan',
+        'f.all':'Semua','f.pending':'Menunggu','f.paid':'Dibayar','f.shipped':'Dikirim','f.expired':'Kadaluarsa','f.cancelled':'Dibatalkan','f.failed':'Gagal',
+        'st.PENDING_PAYMENT':'Menunggu','st.PAID':'Dibayar','st.SHIPPED':'Dikirim','st.EXPIRED':'Kadaluarsa','st.CANCELLED':'Dibatalkan','st.FAILED':'Gagal',
+        'oc.server':'Server','oc.product':'Paket','oc.pay':'Bayar','oc.detail':'Detail','oc.again':'Bayar ulang',
+        'empty.title':'Belum ada pesanan','empty.desc':'Top-up pertama untuk memulai','pg.prev':'Sebelum','pg.next':'Berikut',
+        'tier.coinunit':'Koin',
+        'orders.login':'Silakan masuk untuk melihat pesanan' }
+    });
+
+    /* ---------- 状态 ---------- */
+    var orders = [];            // 全部订单（已拉取）
+    var nextToken = null;       // 下一页 token
+    var loading = false;
+    var filter = 'ALL';
+    var pageStart = 0;          // 本地显示偏移（pageToken 追加后本地翻页）
+    var PAGE_SIZE = 6;
+    var listEl = document.getElementById('order-list');
+    var pagerEl = document.getElementById('pager');
+    var fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+    var money = function (units, cur) {
+      try {
+        return new Intl.NumberFormat(cur === 'VND' ? 'vi-VN' : 'id-ID',
+          { style: 'currency', currency: cur || 'VND', maximumFractionDigits: 0 }).format(units);
+      } catch (e) { return fmt(units) + ' ' + (cur || ''); }
+    };
+
+    /* ---------- 名称映射（列表接口只返 productId/gameServerId，用商品/区服接口补名称） ---------- */
+    var productNames = {};
+    var serverNames = {};
+    var nameKey = null;   // 上次拉取映射的 site|lang（切站点/语言重拉）
+    function loadNameMaps() {
+      if (!DKL.api) return;
+      if (!DKL.state.auth) return;                       // 未登录不拉，避免无心理请求
+      nameKey = DKL.state.site + '|' + DKL.state.lang;
+      // 全站点统一拉取（VN 商品已开放；原 site !== 'vn' 条件为后端未就绪时期遗留）
+      if (DKL.api.getProducts) {
+        DKL.api.getProducts(DKL.SITES[DKL.state.site].dialCode).then(function (r) {
+          if (r.ok && r.data && r.data.products) {
+            r.data.products.forEach(function (p) { productNames[p.productId] = p.displayName; });
+            renderOrders();
+          } else {
+            console.warn('[orders] getProducts 非 2xx，商品名降级为 #id', r.status);
+          }
+        }).catch(function (e) { console.warn('[orders] getProducts 失败，商品名降级为 #id', e); });
+      }
+      if (DKL.api.getServers) {
+        DKL.api.getServers().then(function (r) {
+          if (r.ok && r.data && r.data.gameServers) {
+            r.data.gameServers.forEach(function (s) { serverNames[s.gameServerId] = s.displayName; });
+            renderOrders();
+          } else {
+            console.warn('[orders] getServers 非 2xx，区服名降级为 ID', r.status);
+          }
+        }).catch(function (e) { console.warn('[orders] getServers 失败，区服名降级为 ID', e); });
+      }
+    }
+
+    /* RFC3339 → 'YYYY-MM-DD HH:mm' */
+    function fmtTime(s) {
+      if (!s) return '';
+      var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+      return m ? (m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5]) : s;
+    }
+
+    /* ---------- 订单卡 ---------- */
+    function cardHTML(o) {
+      var st = String(o.status || '');
+      var stLabel = DKL.t('st.' + st);
+      if (stLabel === 'st.' + st) stLabel = st;          // 未知状态显示原文，不显示 i18n key
+      /* 仅待支付且有收银台地址时提供「去支付」；历史订单无任何操作按钮 */
+      var act = '';
+      if (st === 'PENDING_PAYMENT' && o.cashierUrl) {
+        act = '<a class="btn btn-primary btn-sm" href="' + DKL.esc(o.cashierUrl) + '" target="_blank" rel="noopener">' + DKL.t('oc.pay') + '</a>';
+      }
+      var pname = o.productName || (o.productId != null ? (productNames[o.productId] || ('#' + o.productId)) : '');
+      var sname = o.serverName || (o.gameServerId ? (serverNames[o.gameServerId] || o.gameServerId) : '');
+      var price = o.price || o.amount || null;
+      return '<div class="order-card">' +
+        '<div class="oc-top">' +
+          '<span class="st-badge st-' + DKL.esc(st) + '">' + DKL.esc(stLabel) + '</span>' +
+          '<span class="oc-prod">' + DKL.esc(pname) + '</span>' +
+          '<span class="oc-server">' + DKL.esc(DKL.t('oc.server')) + '：' + DKL.esc(sname) + '</span>' +
+        '</div>' +
+        (act ? '<div class="oc-actions">' + act + '</div>' : '') +
+        '<div class="oc-meta">' +
+          '<div style="display:flex;gap:18px;flex-wrap:wrap;">' +
+            '<span class="oc-id">#' + DKL.esc(o.orderId || '') + '</span>' +
+            '<span class="oc-time">' + DKL.esc(fmtTime(o.createTime || o.createdAt)) + '</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:baseline;gap:10px;">' +
+            '<span class="oc-coins">' + fmt(o.gold || 0) + ' ' + DKL.esc(DKL.t('tier.coinunit')) + '</span>' +
+            '<span class="oc-amount">' + money(price ? price.units : 0, price ? price.currencyCode : DKL.SITES[DKL.state.site].currency) + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    /* ---------- 空态 ---------- */
+    function emptyHTML(kind) {
+      if (kind === 'login') {
+        var u = new URL('login.html', location.href);
+        u.searchParams.set('site', DKL.state.site);
+        u.searchParams.set('lang', DKL.state.lang);
+        return DKL.emptyState('orders.login') +
+          '<div style="text-align:center;padding-bottom:40px"><a class="btn btn-primary" href="' + u.pathname + u.search + '">' + DKL.t('guest.login') + '</a></div>';
+      }
+      if (kind === 'empty') {
+        return '<div class="empty"><div class="ic">📦</div><div>' + DKL.t('empty.title') + '</div>' +
+          '<div style="font-size:12px;margin-top:6px">' + DKL.t('empty.desc') + '</div></div>';
+      }
+      // 筛选空
+      return DKL.emptyState('empty.filter') +
+        '<div style="text-align:center;padding-bottom:40px"><button class="btn btn-outline btn-sm" id="clear-filter">' + DKL.t('empty.filter.clear') + '</button></div>';
+    }
+
+    /* ---------- 渲染 ---------- */
+    function renderOrders() {
+      if (!DKL.state.auth) { listEl.innerHTML = emptyHTML('login'); pagerEl.innerHTML = ''; return; }
+      var rows = orders.filter(function (o) { return filter === 'ALL' || o.status === filter; });
+      document.getElementById('ord-count').textContent = rows.length;
+      if (!rows.length) {
+        listEl.innerHTML = orders.length ? emptyHTML('filter') : emptyHTML('empty');
+        pagerEl.innerHTML = '';
+        return;
+      }
+      var slice = rows.slice(pageStart, pageStart + PAGE_SIZE);
+      listEl.innerHTML = slice.map(cardHTML).join('');
+      var hasMoreLocal = pageStart + PAGE_SIZE < rows.length;
+      var hasNext = hasMoreLocal || nextToken != null;
+      pagerEl.innerHTML =
+        '<button class="pg" id="pg-prev" ' + (pageStart <= 0 ? 'disabled' : '') + '>' + DKL.t('pg.prev') + '</button>' +
+        '<button class="pg" id="pg-next" ' + (!hasNext ? 'disabled' : '') + '>' + DKL.t('pg.next') + '</button>';
+    }
+
+    /* ---------- 拉取（pageToken 分页，追加到当前列表） ---------- */
+    function loadOrders(token, append) {
+      if (loading || !DKL.state.auth) return;
+      loading = true;
+      DKL.api.myOrders(token).then(function (r) {
+        loading = false;
+        if (r.ok && r.data && r.data.orders) {
+          var incoming = r.data.orders;
+          if (!append) PAGE_SIZE = Math.max(1, incoming.length);  // 自适应 API 每页条数
+          orders = append ? orders.concat(incoming) : incoming;
+          nextToken = r.data.nextPageToken || null;
+          if (append) pageStart += PAGE_SIZE;  // 拉取后前进到新页
+          renderOrders();
+        }
+      }).catch(function () {
+        loading = false;
+        // 401 已由 api-client 清会话；此处刷新登录引导
+        if (!DKL.state.auth) renderOrders();
+      });
+    }
+
+    /* ---------- 事件 ---------- */
+    function bindFilters() {
+      var fw = document.getElementById('order-filters');
+      if (!fw) return;
+      fw.addEventListener('click', function (e) {
+        var b = e.target.closest('.fil');
+        if (!b) return;
+        filter = b.dataset.f;
+        pageStart = 0;
+        document.querySelectorAll('#order-filters .fil').forEach(function (x) {
+          x.classList.toggle('on', x === b);
+        });
+        renderOrders();
+      });
+      var pager = document.getElementById('pager');
+      if (pager) pager.addEventListener('click', function (e) {
+        var id = e.target.id;
+        if (!id) return;
+        if (id === 'pg-prev' && pageStart > 0) {
+          pageStart = Math.max(0, pageStart - PAGE_SIZE);
+          renderOrders();
+        } else if (id === 'pg-next') {
+          if (pageStart + PAGE_SIZE < orders.length) {
+            pageStart += PAGE_SIZE;
+            renderOrders();
+          } else if (nextToken) {
+            loadOrders(nextToken, true);
+          }
+        }
+      });
+      // 筛选空态「清除筛选」按钮（事件委托，避免空态分支后未绑定）
+      listEl.addEventListener('click', function (e) {
+        if (e.target.id !== 'clear-filter') return;
+        filter = 'ALL';
+        pageStart = 0;
+        document.querySelectorAll('#order-filters .fil').forEach(function (x) {
+          x.classList.toggle('on', x.dataset.f === filter);
+        });
+        renderOrders();
+      });
+    }
+
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    /* ---------- 全量刷新扩展 ---------- */
+    DKL.refreshExt = function () {
+      var key = DKL.state.site + '|' + DKL.state.lang;
+      if (nameKey && nameKey !== key) {
+        // 切站点/语言：清空旧站数据后全量重拉（商品名 + 订单）
+        productNames = {}; serverNames = {};
+        orders = []; pageStart = 0; nextToken = null;
+        renderOrders();
+        loadNameMaps();
+        loadOrders(null, false);
+        return;
+      }
+      renderOrders();
+    };
+
+    /* ---------- 就绪 ---------- */
+    DKL.onReady(function () {
+      bindFilters(); bindLogout();
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', 'orders_page');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+      renderOrders();
+      loadOrders(null, false);
+      loadNameMaps();
+    });
+  })();
+  </script>
+</body>
+</html>

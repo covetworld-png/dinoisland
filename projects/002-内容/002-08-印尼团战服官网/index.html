@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ĐẢO KHỦNG LONG · Nạp Xu</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <style>
+    /* ================= INDEX 页特有（模块化迁移后保留） ================= */
+
+    /* ===== 活动横幅（插槽） ===== */
+    .promo-strip {
+      border-bottom: 1px solid var(--border);
+      background:
+        linear-gradient(90deg, color-mix(in oklch, var(--accent) 12%, transparent), transparent 55%),
+        var(--surface);
+    }
+    /* banner 强制单行：标题省略号截断，不换行；日期与按钮紧跟标题 */
+    .promo-inner { display: flex; align-items: center; gap: 14px 16px; padding-block: 14px; flex-wrap: nowrap; }
+    .promo-title { flex: 0 1 auto; max-width: min(56vw, 460px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+    .promo-date { font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+    .promo-inner .btn { flex-shrink: 0; }
+    @media (max-width: 640px) { .promo-date { display: none; } }
+
+    /* ===== 游戏世界横幅 ===== */
+    .world-strip { position: relative; overflow: hidden; min-height: 320px; display: grid; place-items: center; text-align: center; padding: 64px 20px; }
+    .world-strip > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .world-strip::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, color-mix(in oklch, var(--bg) 70%, transparent), color-mix(in oklch, var(--bg) 42%, transparent) 55%, color-mix(in oklch, var(--bg) 78%, transparent));
+    }
+    [data-theme="light"] .world-strip::after {
+      background: linear-gradient(180deg, color-mix(in oklch, var(--bg) 84%, transparent), color-mix(in oklch, var(--bg) 72%, transparent) 55%, color-mix(in oklch, var(--bg) 88%, transparent));
+    }
+    .world-inner { position: relative; z-index: 1; max-width: 660px; margin-inline: auto; }
+    .world-inner .eyebrow { justify-content: center; }
+    .world-inner h2 { font-family: var(--font-display); font-size: clamp(26px, 3.2vw, 40px); font-weight: 600; margin: 10px 0 12px; color: var(--fg); }
+    .world-inner p { color: var(--muted); font-size: 15px; line-height: 1.7; max-width: 46ch; margin: 0 auto 24px; }
+
+    /* ===== 充值区 ===== */
+    .recharge-section { position: relative; isolation: isolate; overflow: hidden; }
+    .recharge-section::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background: url(assets/scene-topup-bg-dark.webp?v=2) center / cover no-repeat;
+    }
+    /* 暗色：废土实验室场景，1:1 清晰显示，不叠噪点 */
+    [data-theme="dark"] .recharge-section::before { filter: brightness(.92) saturate(.96); }
+    /* 亮色：游戏界面拼图，不虚化（暂时：去掉 topup 背景，待品牌统一再定 —— 2026-12-09） */
+    [data-theme="light"] .recharge-section::before {
+      background: none;
+      filter: none;
+    }
+    .recharge-section::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(42% 40% at 4% 0%, color-mix(in oklch, var(--accent) 24%, transparent), transparent 66%),
+        radial-gradient(34% 34% at 100% 6%, color-mix(in oklch, var(--tier-cyan) 16%, transparent), transparent 68%),
+        radial-gradient(135% 105% at 50% 0%, transparent 42%, color-mix(in oklch, var(--bg) 60%, transparent) 100%),
+        linear-gradient(180deg, color-mix(in oklch, var(--bg) 74%, transparent), color-mix(in oklch, var(--bg) 44%, transparent) 38%, color-mix(in oklch, var(--bg) 68%, transparent));
+    }
+    [data-theme="light"] .recharge-section::after { background: none; }
+    .recharge-section > .container { position: relative; z-index: 1; }
+    .recharge-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-md); flex-wrap: wrap; margin-bottom: var(--gap-lg); }
+    .notice-bar {
+      display: inline-flex; align-items: center; gap: 8px; margin-top: 14px;
+      padding: 8px 16px;
+      background: color-mix(in oklch, var(--warn) 10%, transparent);
+      border: 1px solid color-mix(in oklch, var(--warn) 20%, transparent);
+      border-radius: var(--radius); color: var(--warn-soft); font-size: 13px;
+    }
+    .server-select {
+      min-width: 240px; padding: 12px 16px;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      background: var(--surface); color: var(--fg); font: inherit; font-size: 15px;
+      cursor: pointer;
+    }
+    .server-select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+    .server-select.error { border-color: var(--warn); }
+    #server-hint { margin-top: 8px; }
+
+    /* ===== 档位卡：金币为视觉主角，价格退为辅助；auto-fit 任意档数 ===== */
+    .tier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--gap-md); }
+    /* 加载 / 空 / 错误三态占位（无假商品） */
+    .tier-state {
+      grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 12px;
+      padding: 48px 16px; border: 1px dashed var(--border); border-radius: var(--radius-lg); color: var(--muted);
+    }
+    .tier-state p { margin: 0; }
+    .tier-state-loading p { animation: tier-pulse 1.4s ease-in-out infinite; }
+    @keyframes tier-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+    .tier-card {
+      --tier-color: var(--accent);
+      position: relative; overflow: hidden; cursor: pointer;
+      background:
+        repeating-linear-gradient(115deg, transparent 0 20px, color-mix(in oklch, var(--fg) 2%, transparent) 20px 21px),
+        radial-gradient(130% 100% at 100% 0%, color-mix(in oklch, var(--tier-color) 9%, transparent), transparent 62%),
+        var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 24px 22px 18px;
+      transition: transform .2s, border-color .2s, box-shadow .2s;
+    }
+    .tier-card::before {   /* 档位色顶条 */
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--tier-color), transparent 85%);
+    }
+    .tier-card::after {    /* 角落光晕 */
+      content: ''; position: absolute; top: -40px; right: -40px; width: 140px; height: 140px;
+      border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, color-mix(in oklch, var(--tier-color) 16%, transparent), transparent 70%);
+    }
+    .tier-card:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in oklch, var(--tier-color) 45%, var(--border));
+      box-shadow: 0 16px 40px color-mix(in oklch, var(--tier-color) 10%, transparent);
+    }
+    .tier-badge-row { display: flex; justify-content: flex-end; min-height: 19px; margin-bottom: 8px; }
+    .tier-badge {
+      padding: 3px 9px; border-radius: 4px;
+      font-family: var(--font-mono); font-size: 8.5px; letter-spacing: .1em;
+      text-transform: uppercase; font-weight: 700; white-space: nowrap;
+    }
+    .tier-badge.popular { background: var(--tier-blue); color: #fff; }
+    .tier-badge.value { background: var(--tier-gold); color: #20180a; }
+    [data-theme="light"] .tier-badge.value { color: #fff; }
+    /* 金币主角行 */
+    .tier-coins { display: flex; align-items: baseline; gap: 8px; color: var(--tier-color); }
+    .tier-coins svg { width: 24px; height: 24px; align-self: center; flex-shrink: 0; }
+    .tier-coins .num { font-family: var(--font-num); font-size: clamp(38px, 3.2vw, 46px); font-weight: 600; line-height: 1; letter-spacing: .01em; }
+    .tier-coins .coin-unit { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .tier-price { margin-top: 10px; font-family: var(--font-mono); font-size: 14px; color: var(--muted); }
+    .tier-price-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+    .tier-price-row .tier-price { margin-top: 0; }
+    .tier-bonus {
+      font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .04em; white-space: nowrap;
+      padding: 2px 7px; border-radius: 4px;
+      background: color-mix(in oklch, var(--tier-color) 14%, transparent);
+      color: color-mix(in oklch, var(--tier-color) 80%, var(--fg));
+      border: 1px solid color-mix(in oklch, var(--tier-color) 25%, transparent);
+    }
+    /* 充值区信任条 */
+    .trust-strip {
+      display: flex; flex-wrap: wrap; gap: var(--gap-lg);
+      margin-top: var(--gap-lg); padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+    .trust-item { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); }
+    .trust-item svg { width: 16px; height: 16px; color: color-mix(in oklch, var(--accent) 75%, var(--muted)); flex-shrink: 0; }
+    .trust-item b { color: var(--fg); font-weight: 600; }
+    @media (max-width: 640px) { .trust-strip { gap: var(--gap-md); } }
+    .tier-desc { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+    .tier-name { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed color-mix(in oklch, var(--tier-color) 30%, var(--border)); font-size: 13px; color: var(--muted); }
+    .tier-card { cursor: pointer; }
+    .tier-cta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 10px; font-size: 12.5px; color: var(--muted); transition: color .15s; }
+    .tier-cta svg { width: 14px; height: 14px; transition: transform .15s; }
+    .tier-card:hover .tier-cta { color: var(--accent); }
+    .tier-card:hover .tier-cta svg { transform: translateX(3px); }
+    .tier-white  { --tier-color: var(--tier-white); }
+    .tier-green  { --tier-color: var(--tier-green); }
+    .tier-blue   { --tier-color: var(--tier-blue); }
+    .tier-yellow { --tier-color: var(--tier-yellow); }
+    .tier-red    { --tier-color: var(--tier-red); }
+    .tier-gold   { --tier-color: var(--tier-gold); }
+    .tier-purple { --tier-color: var(--tier-purple); }
+    .tier-cyan   { --tier-color: var(--tier-cyan); }
+    .tier-orange { --tier-color: var(--tier-orange); }
+
+    /* 紫金（顶级）：顶条紫金渐变，区别于普通金色 */
+    .tier-card.tier-platinum { --tier-color: var(--tier-platinum); }
+    .tier-card.tier-platinum::before {
+      background: linear-gradient(90deg, #e9c7ff, var(--tier-purple) 30%, var(--tier-yellow) 55%, var(--tier-purple) 80%, #e9c7ff);
+    }
+
+    /* 顶档 APEX：鎏金主题（icon/光晕/顶条/数字统一金色）+ 扫光 */
+    .tier-card.is-apex {
+      --tier-color: var(--tier-platinum);
+      border-color: color-mix(in oklch, var(--tier-platinum) 55%, var(--border));
+      box-shadow:
+        inset 0 0 0 1px color-mix(in oklch, var(--tier-platinum) 25%, transparent),
+        inset 0 0 50px color-mix(in oklch, var(--tier-platinum) 8%, transparent),
+        0 10px 34px color-mix(in oklch, var(--tier-platinum) 14%, transparent);
+    }
+    .tier-card.is-apex .tier-coins .num {
+      background: linear-gradient(100deg, #f3e6ff, var(--tier-purple) 30%, var(--tier-yellow) 55%, var(--tier-purple) 80%, #f3e6ff);
+      background-size: 220% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: sheen 3.6s linear infinite;
+    }
+    .tier-card.is-apex::before {
+      background: linear-gradient(90deg, #f3e6ff, var(--tier-purple), var(--tier-yellow), #fff3c4, var(--tier-yellow), var(--tier-purple), #f3e6ff);
+      background-size: 220% 100%; animation: sheen 3.6s linear infinite;
+    }
+    /* 扫光关闭态（预览开关控制；@keyframes sheen 由 site.css 提供） */
+    body.no-sheen .tier-card.is-apex .tier-coins .num { animation: none; background: none; color: var(--tier-platinum); }
+    body.no-sheen .tier-card.is-apex::before { animation: none; background: linear-gradient(90deg, var(--tier-platinum), transparent 85%); }
+    body.no-sheen .pagefoot::before { animation: none; }
+    /* ===== 更多活动 ===== */
+    .events-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-md); flex-wrap: wrap; }
+    .more-link {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 9px 16px; border-radius: 999px;
+      border: 1px solid color-mix(in oklch, var(--accent) 35%, var(--border));
+      color: var(--accent); font-size: 13px; text-decoration: none;
+      transition: background .15s, border-color .15s, color .15s;
+      white-space: nowrap;
+    }
+    .more-link svg { width: 14px; height: 14px; transition: transform .15s; }
+    .more-link:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .more-link:hover svg { transform: translateX(3px); }
+    .event-meta {
+      margin-top: 10px; font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .03em;
+      color: color-mix(in oklch, var(--muted) 85%, transparent);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .event-meta svg { width: 12px; height: 12px; }
+    .more-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap-lg); margin-top: var(--gap-lg); }
+    @media (max-width: 920px) { .more-grid { grid-template-columns: 1fr; } }
+    .event-card-sm {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 24px;
+      display: flex; gap: var(--gap-md); align-items: flex-start;
+      transition: border-color .2s; cursor: pointer; position: relative; overflow: hidden;
+    }
+    .event-card-sm::after {
+      content: ''; position: absolute; bottom: -60px; left: -60px; width: 180px; height: 180px;
+      border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, color-mix(in oklch, var(--accent) 10%, transparent), transparent 70%);
+    }
+    .event-card-sm:hover { border-color: color-mix(in oklch, var(--accent) 25%, var(--border)); }
+    .event-thumb {
+      width: 88px; height: 88px; border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--accent-soft), var(--fg-soft));
+      flex-shrink: 0; display: grid; place-items: center;
+      color: var(--muted); font-family: var(--font-mono); font-size: 10px;
+      border: 1px solid color-mix(in oklch, var(--accent) 30%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--fg) 5%, transparent);
+      padding: 0; overflow: hidden;
+    }
+    .event-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .event-content { position: relative; z-index: 1; }
+    .event-content h4 { font-size: 16px; margin: 0 0 4px; }
+    .event-content p { color: var(--muted); font-size: 14px; margin: 0; }
+    .event-tag-sm {
+      display: inline-flex; padding: 2px 8px; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
+      margin-bottom: 6px; background: var(--accent-soft); color: var(--accent);
+    }
+    .event-tag-sm.blue { background: color-mix(in oklch, var(--info) 15%, transparent); color: var(--info-soft); }
+
+    /* ===== 公告板：左列表 + 右 sticky 装饰栏 ===== */
+    .announce-wrap { display: grid; grid-template-columns: 1fr 260px; gap: var(--gap-lg); margin-top: var(--gap-lg); align-items: start; }
+    @media (max-width: 920px) { .announce-wrap { grid-template-columns: 1fr; } }
+    .announce-item {
+      display: grid; grid-template-columns: auto auto 1fr auto;
+      gap: var(--gap-md); align-items: center;
+      padding: 18px 0; border-bottom: 1px solid var(--border);
+      transition: background .15s; cursor: pointer;
+    }
+    .announce-item:hover { background: var(--fg-soft); margin-inline: -16px; padding-inline: 16px; border-radius: var(--radius); }
+    .tag { padding: 3px 10px; border-radius: 4px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; font-weight: 700; }
+    .tag.notice { background: color-mix(in oklch, var(--info) 15%, transparent); color: var(--info-soft); }
+    .tag.event { background: var(--accent-soft); color: var(--accent); }
+    .tag.maintenance { background: color-mix(in oklch, var(--warn) 15%, transparent); color: var(--warn-soft); }
+    .date { font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .title { font-size: 15px; }
+    .arrow { color: var(--muted); font-size: 12px; }
+    @media (max-width: 640px) {
+      .announce-item { grid-template-columns: 1fr; gap: var(--gap-xs); }
+      .announce-item .date { order: -1; }
+    }
+    .announce-more {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 0; font-size: 14px; color: var(--accent);
+      text-decoration: none; letter-spacing: .01em;
+      border-bottom: 1px solid transparent;
+      transition: color .15s, padding .15s;
+    }
+    .announce-more:hover { color: var(--accent-2); padding-inline: 8px; }
+    .announce-more .arrow { color: currentColor; transition: transform .15s; }
+    .announce-more:hover .arrow { transform: translateX(3px); }
+    .announce-art {
+      position: sticky; top: calc(var(--pv-h) + 90px);
+      height: auto; min-height: 120px; border-radius: var(--radius-lg); overflow: hidden;
+      border: 1px solid color-mix(in oklch, var(--accent) 30%, transparent);
+      background:
+        radial-gradient(circle at 30% 20%, color-mix(in oklch, var(--accent) 22%, transparent), transparent 55%),
+        radial-gradient(circle at 75% 80%, color-mix(in oklch, var(--tier-purple) 14%, transparent), transparent 55%),
+        repeating-linear-gradient(115deg, transparent 0 22px, color-mix(in oklch, var(--fg) 2.5%, transparent) 22px 24px),
+        var(--surface-2);
+      box-shadow: 0 14px 40px color-mix(in oklch, var(--accent) 10%, transparent);
+      display: grid; place-items: center;
+      color: var(--muted); font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em;
+    }
+    .announce-art img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; object-position: 50% 62%;
+      filter: saturate(.92) contrast(1.04);
+    }
+    [data-theme="light"] .announce-art img { filter: saturate(.88) brightness(1.04) contrast(1.02); }
+    .announce-art::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(180deg, transparent 55%, color-mix(in oklch, var(--bg) 62%, transparent));
+    }
+    [data-theme="light"] .announce-art::after {
+      background: linear-gradient(180deg, transparent 58%, color-mix(in oklch, var(--bg) 48%, transparent));
+    }
+    .announce-art-label {
+      position: absolute; left: 14px; bottom: 12px; z-index: 1;
+      font-family: var(--font-mono); font-size: 9px; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--accent-2);
+      padding: 3px 7px; border-radius: 5px;
+      background: color-mix(in oklch, #000 42%, transparent);
+    }
+    [data-theme="light"] .announce-art-label {
+      background: color-mix(in oklch, #fff 58%, transparent);
+      color: color-mix(in oklch, var(--accent-2) 42%, var(--fg));
+    }
+    @media (max-width: 920px) { .announce-art { display: none; } }
+    /* ===== 下载 CTA：篝火召唤台 ===== */
+    .dl-cta {
+      position: relative; overflow: hidden;
+      background:
+        radial-gradient(ellipse 55% 90% at 50% 108%, color-mix(in oklch, var(--warn) 18%, transparent), transparent 70%),
+        radial-gradient(ellipse 70% 100% at 50% 115%, color-mix(in oklch, var(--accent) 12%, transparent), transparent 65%),
+        linear-gradient(180deg, color-mix(in oklch, var(--bg) 74%, transparent), color-mix(in oklch, var(--bg) 46%, transparent) 55%, color-mix(in oklch, var(--bg) 78%, transparent)),
+        url('assets/scene-wasteland.webp');
+      background-size: auto, auto, auto, cover;
+      background-position: center;
+      border-block: 1px solid color-mix(in oklch, var(--accent) 22%, var(--border));
+    }
+    [data-theme="light"] .dl-cta {
+      background:
+        radial-gradient(ellipse 55% 90% at 50% 108%, color-mix(in oklch, var(--warn) 14%, transparent), transparent 70%),
+        radial-gradient(ellipse 70% 100% at 50% 115%, color-mix(in oklch, var(--accent) 10%, transparent), transparent 65%),
+        linear-gradient(180deg, color-mix(in oklch, var(--bg) 56%, transparent), color-mix(in oklch, var(--bg) 36%, transparent) 55%, color-mix(in oklch, var(--bg) 64%, transparent)),
+        url('assets/scene-wasteland.webp');
+      background-size: auto, auto, auto, cover;
+      background-position: center;
+    }
+    .dl-core {
+      position: absolute; left: 50%; bottom: -120px; transform: translateX(-50%);
+      width: 320px; height: 320px; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, color-mix(in oklch, var(--accent-2) 38%, transparent), color-mix(in oklch, var(--accent) 16%, transparent) 45%, transparent 72%);
+      filter: blur(4px);
+      animation: core-pulse 3.2s ease-in-out infinite;
+    }
+    @keyframes core-pulse {
+      0%, 100% { transform: translateX(-50%) scale(1); opacity: .85; }
+      50% { transform: translateX(-50%) scale(1.12); opacity: 1; }
+    }
+    .embers { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .embers span {
+      position: absolute; bottom: -10px; width: 4px; height: 4px; border-radius: 50%;
+      background: var(--accent-2);
+      box-shadow: 0 0 8px var(--accent);
+      opacity: 0; left: var(--x, 50%);
+      animation: ember-rise var(--dur, 6s) linear infinite;
+      animation-delay: var(--del, 0s);
+    }
+    @keyframes ember-rise {
+      0% { transform: translateY(0) scale(1); opacity: 0; }
+      12% { opacity: .9; }
+      100% { transform: translateY(-340px) translateX(24px) scale(.4); opacity: 0; }
+    }
+    .dl-inner { position: relative; z-index: 1; }
+    .dl-head { text-align: center; margin-bottom: var(--gap-lg); }
+    .dl-logo {
+      display: block; height: clamp(180px, 20vw, 300px); width: auto;
+      margin: 0 auto var(--gap-md);
+    }
+    .dl-head .eyebrow { justify-content: center; }
+    .dl-head .eyebrow::after { content: ''; width: 26px; height: 2px; background: var(--accent); }
+    .dl-tagline { margin: 12px auto 0; max-width: 44ch; color: var(--muted); font-size: 15px; }
+    .dl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--gap-md); max-width: 1000px; margin-inline: auto; }
+    .dl-btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 18px 22px;
+      background: var(--bg); border: 1px solid color-mix(in oklch, var(--accent) 35%, var(--border));
+      border-radius: var(--radius-lg);
+      font-size: 16px; font-weight: 600;
+      transition: transform .15s, background .15s, color .15s, box-shadow .15s;
+    }
+    .dl-btn svg { width: 18px; height: 18px; color: var(--warn); transition: color .15s; }
+    .dl-btn:hover {
+      background: var(--accent); color: var(--bg); border-color: transparent;
+      transform: translateY(-3px);
+      box-shadow: 0 14px 36px color-mix(in oklch, var(--accent) 40%, transparent);
+    }
+    .dl-btn:hover svg { color: var(--bg); }
+    [data-theme="light"] .dl-btn:hover, [data-theme="light"] .dl-btn:hover svg { color: #fff; }
+
+    /* ===== 游戏配置要求 ===== */
+    .dl-req { max-width: 1000px; margin: var(--gap-lg) auto 0; }
+    .dl-req h3 { text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .02em; margin-bottom: var(--gap-md); color: var(--fg); }
+    .dl-req-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gap-md); }
+    .dl-req-card { padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+    .dl-req-card.rec { border-color: color-mix(in oklch, var(--accent) 45%, var(--border)); }
+    .dl-req-card h4 { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: color-mix(in oklch, var(--fg) 72%, transparent); font-family: var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+    .dl-req-card.rec h4 { color: var(--accent); }
+    .dl-req-row { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
+    .dl-req-row:last-child { border-bottom: 0; }
+    .dl-req-row .k { color: color-mix(in oklch, var(--fg) 66%, transparent); font-family: var(--font-mono); font-size: 12px; flex-shrink: 0; }
+    .dl-req-row .v { color: var(--fg); text-align: right; }
+    .dl-req-net {
+      display: table; margin: 16px auto 0; padding: 7px 16px;
+      border-radius: 999px; font-size: 13px;
+      color: color-mix(in oklch, var(--fg) 88%, transparent);
+      background: color-mix(in oklch, var(--bg) 58%, transparent);
+      border: 1px solid color-mix(in oklch, var(--fg) 12%, transparent);
+      backdrop-filter: blur(6px);
+    }
+    /* ===== 充值确认 popup ===== */
+    .pay-card {
+      position: relative; width: min(420px, 92vw); max-height: 84vh; overflow-y: auto; overflow-x: hidden;
+      background: var(--surface); color: var(--fg);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 28px 24px 22px;
+      box-shadow: 0 28px 80px rgb(0 0 0 / .5); animation: qr-in .18s ease-out;
+    }
+    /* 充值卡关闭按钮放卡片内侧：避免 absolute right:-14px 伸出撑出横向滚动条（.pay-card overflow-y:auto → overflow-x 计算为 auto） */
+    .pay-card .qr-modal-x { top: 10px; right: 12px; }
+    .pay-h {
+      font-family: var(--font-display); font-size: 18px; font-weight: 600;
+      margin: 0 0 16px; padding-right: 30px;
+    }
+    .pay-ic {
+      width: 44px; height: 44px; margin: 4px auto 10px; display: grid; place-items: center;
+      border-radius: 50%; font-size: 20px;
+    }
+    .pay-ic.ok { background: color-mix(in oklch, var(--ok) 14%, transparent); color: var(--ok); }
+    .pay-ic.err { background: color-mix(in oklch, var(--warn) 14%, transparent); color: var(--warn); }
+    .pay-center { text-align: center; margin-bottom: 16px; }
+    .pay-center .pay-num { font-family: var(--font-num); font-size: 40px; font-weight: 600; line-height: 1; color: var(--accent-2); }
+    .pay-center .pay-unit { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .pay-kv { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; font-size: 13.5px; }
+    .pay-kv .kv-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .pay-kv .k { color: var(--muted); }
+    .pay-kv .v { font-weight: 600; text-align: right; }
+    .pay-kv .total { border-top: 1px dashed var(--border); padding-top: 8px; }
+    .pay-kv .total .v { font-family: var(--font-num); font-size: 18px; color: var(--accent-2); }
+    .pay-tip { font-size: 12px; color: var(--muted); margin: 12px 0 0; display: flex; gap: 6px; align-items: flex-start; }
+    .pay-tip svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; }
+    .pay-actions { display: flex; gap: 10px; margin-top: 18px; }
+    .pay-actions .btn { flex: 1; }
+    .pay-err-msg { font-size: 12.5px; color: var(--warn); margin-top: 10px; }
+    .pay-ic.spin svg { animation: pay-spin .9s linear infinite; }
+    @keyframes pay-spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn on" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+    </div>
+    <div class="pv-group"><span>登录态</span>
+      <button class="pv-btn" data-pv-auth="user">已登录</button>
+      <button class="pv-btn" data-pv-auth="guest">未登录</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>活动</span>
+      <button class="pv-btn" id="pv-promo-on">有</button>
+      <button class="pv-btn" id="pv-promo-off">隐藏</button>
+    </div>
+    <div class="pv-group"><span>扫光</span>
+      <button class="pv-btn" id="pv-sheen-on">开</button>
+      <button class="pv-btn" id="pv-sheen-off">关</button>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== 活动横幅（插槽） ===== -->
+    <div class="promo-strip" id="promo-strip">
+      <div class="container promo-inner">
+        <span class="event-tag live" data-i18n="featured.tag">进行中</span>
+        <strong class="promo-title" data-i18n="featured.title">限时双倍充值返利</strong>
+        <span class="promo-date">2026.05.01 — 05.07</span>
+        <button class="btn btn-primary btn-sm" data-i18n="featured.cta">查看详情</button>
+      </div>
+    </div>
+
+    <!-- ===== 充值补给 ===== -->
+    <section class="section recharge-section">
+      <div class="container">
+        <div class="recharge-head">
+          <div>
+            <p class="eyebrow">Top Up</p>
+            <h2 data-i18n="section.topup">充值补给</h2>
+            <div class="notice-bar">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/></svg>
+              <span data-i18n="notice.payonce">每个订单只能扫码支付一次</span>
+            </div>
+          </div>
+          <div>
+            <select class="server-select" id="server-select"></select>
+            <p class="err-msg" id="server-hint"></p>
+          </div>
+        </div>
+
+        <!-- 档位 + 签到卡补给包（恒在末尾），数据驱动渲染 -->
+        <div class="tier-grid" id="tier-grid"></div>
+
+        <div class="trust-strip">
+          <div class="trust-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+            <span data-i18n="trust.instant">即时到账</span>
+          </div>
+          <div class="trust-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+            <span data-i18n="trust.official">官方直充</span>
+          </div>
+          <div class="trust-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-3.5-7.1"/><path d="M21 3v6h-6"/></svg>
+            <span data-i18n="trust.support">客服支持</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 游戏世界横幅 ===== -->
+    <section class="world-strip" id="world">
+      <img class="bg" src="assets/scene-hero.webp" alt="Dinosaur Island · prehistoric world" width="1881" height="1254" loading="lazy">
+      <div class="container world-inner">
+        <p class="eyebrow" data-i18n="world.eyebrow">World Preview</p>
+        <h2 data-i18n="world.title">重返史前世界</h2>
+        <p data-i18n="world.desc">从黄昏荒原到远古丛林，驯服你的战龙，在恐龙岛上书写属于你的传奇。</p>
+        <a class="btn btn-primary" href="https://www.daokhunglong.vn/" data-i18n="world.cta">了解游戏</a>
+      </div>
+    </section>
+
+    <!-- ===== 更多活动 ===== -->
+    <section class="section" id="more-events">
+      <div class="container">
+        <div class="events-head">
+          <div>
+            <p class="eyebrow">More Events</p>
+            <h2 data-i18n="section.events">更多活动</h2>
+          </div>
+          <a class="more-link nav-orders" href="events.html">
+            <span data-i18n="events.more">查看全部活动</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+        <div class="more-grid">
+          <div class="event-card-sm">
+            <div class="event-thumb"><img src="assets/scene-arena.webp" alt="Dinosaur Arena" width="300" height="300" loading="lazy"></div>
+            <div class="event-content">
+              <span class="event-tag-sm blue" data-i18n="calendar.badge.upcoming">即将开启</span>
+              <h4 data-i18n="arena.title">恐龙竞技大赛</h4>
+              <p data-i18n="arena.desc">全服PVP争霸赛即将打响，登顶排行榜赢取限定坐骑与稀有称号。</p>
+              <div class="event-meta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+                <span>2026.05.01 – 05.07</span>
+              </div>
+            </div>
+          </div>
+          <div class="event-card-sm">
+            <div class="event-thumb"><img src="assets/scene-newserver.webp" alt="New Server" width="300" height="300" loading="lazy"></div>
+            <div class="event-content">
+              <span class="event-tag-sm" data-i18n="calendar.badge.new">新服</span>
+              <h4 data-i18n="newserver.title">新服开启庆典</h4>
+              <p data-i18n="newserver.desc">S15新服「烈焰峡谷」正式开放，开服前7日登录即送SSR级战龙。</p>
+              <div class="event-meta">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+                <span>2026.04.20 – 04.30</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 官方公告：左列表 + 右装饰栏 ===== -->
+    <section class="section">
+      <div class="container">
+        <p class="eyebrow">News</p>
+        <h2 data-i18n="section.news">官方公告</h2>
+        <div class="announce-wrap">
+          <div class="announce-list">
+            <div class="announce-item">
+              <span class="tag maintenance" data-i18n="announce.tag.maintenance">维护</span>
+              <span class="date">2026-05-01</span>
+              <span class="title" data-i18n="announce.i1">5月1日服务器维护通知</span>
+              <span class="arrow">→</span>
+            </div>
+            <div class="announce-item">
+              <span class="tag event" data-i18n="announce.tag.event">活动</span>
+              <span class="date">2026-04-28</span>
+              <span class="title" data-i18n="announce.i2">五一登录有礼活动开启公告</span>
+              <span class="arrow">→</span>
+            </div>
+            <div class="announce-item">
+              <span class="tag notice" data-i18n="announce.tag.notice">公告</span>
+              <span class="date">2026-04-25</span>
+              <span class="title" data-i18n="announce.i3">v2.5.0版本更新内容一览</span>
+              <span class="arrow">→</span>
+            </div>
+            <a class="announce-more nav-orders" href="news.html">
+              <span data-i18n="announce.more">查看全部公告</span>
+              <span class="arrow">→</span>
+            </a>
+          </div>
+          <aside class="announce-art">
+            <img src="assets/scene-announce.webp" alt="Survival Guide" width="520" height="362" loading="lazy" decoding="async">
+            <span class="announce-art-label">Survival Guide · S15</span>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 下载 CTA：篝火召唤台 ===== -->
+    <section class="section dl-cta" id="downloads">
+      <div class="dl-core"></div>
+      <div class="embers">
+        <span style="--x:12%; --dur:7s;   --del:0s"></span>
+        <span style="--x:26%; --dur:5.4s; --del:1.2s"></span>
+        <span style="--x:41%; --dur:6.6s; --del:2.4s"></span>
+        <span style="--x:55%; --dur:5s;   --del:.6s"></span>
+        <span style="--x:68%; --dur:7.4s; --del:1.8s"></span>
+        <span style="--x:80%; --dur:5.8s; --del:3s"></span>
+        <span style="--x:90%; --dur:6.2s; --del:.9s"></span>
+      </div>
+      <div class="container dl-inner">
+        <img class="dl-logo" id="dl-logo" src="assets/logo-dl-vi.webp" alt="ĐẢO KHÙNG LONG · Monster Lair" width="320" height="480">
+        <div class="dl-head">
+          <p class="eyebrow">Download</p>
+          <h2 data-i18n="section.download">下载游戏</h2>
+          <p class="dl-tagline" data-i18n="dl.tagline">点燃篝火，召唤你的战龙。</p>
+        </div>
+        <div class="dl-grid" id="download-grid"></div>
+        <div class="dl-req">
+          <h3 data-i18n="dl.req.title">游戏配置要求</h3>
+          <div class="dl-req-cols">
+            <div class="dl-req-card">
+              <h4 data-i18n="dl.req.min">最低配置</h4>
+              <div class="dl-req-row"><span class="k">OS</span><span class="v">Windows 10/11 64-bit</span></div>
+              <div class="dl-req-row"><span class="k">CPU</span><span class="v">Intel i3 / AMD Ryzen 3</span></div>
+              <div class="dl-req-row"><span class="k">RAM</span><span class="v">8 GB</span></div>
+              <div class="dl-req-row"><span class="k">GPU</span><span class="v">GTX 750 / RX 560</span></div>
+              <div class="dl-req-row"><span class="k">Storage</span><span class="v">20 GB</span></div>
+            </div>
+            <div class="dl-req-card rec">
+              <h4 data-i18n="dl.req.rec">推荐配置</h4>
+              <div class="dl-req-row"><span class="k">OS</span><span class="v">Windows 10/11 64-bit</span></div>
+              <div class="dl-req-row"><span class="k">CPU</span><span class="v">Intel i7-8700K / AMD R7 3700X</span></div>
+              <div class="dl-req-row"><span class="k">RAM</span><span class="v">16 GB</span></div>
+              <div class="dl-req-row"><span class="k">GPU</span><span class="v">RTX 3070 / RX 6800</span></div>
+              <div class="dl-req-row"><span class="k">Storage</span><span class="v">60 GB SSD</span></div>
+            </div>
+          </div>
+          <p class="dl-req-net" data-i18n="dl.req.network">网络：宽带互联网连接</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== 浮动件：仅客服 QR + 下载 ===== -->
+  <button class="float-qr" id="float-qr" aria-label="客服二维码" aria-haspopup="dialog" aria-controls="qr-modal">
+    <img src="assets/service-qr.webp" alt="客服 Zalo 二维码" width="720" height="896" loading="lazy">
+    <span class="qr-label" data-i18n="float.qr">客服</span>
+  </button>
+
+  <div class="qr-modal" id="qr-modal" hidden>
+    <div class="qr-modal-mask" data-close></div>
+    <div class="qr-modal-card" role="dialog" aria-modal="true" aria-label="客服二维码">
+      <button class="qr-modal-x" data-close aria-label="关闭">×</button>
+      <img src="assets/service-qr.webp" alt="客服 Zalo 二维码" width="720" height="896">
+    </div>
+  </div>
+
+  <!-- ===== 充值确认 popup（当前页处理，不跳 orders.html） ===== -->
+  <div class="qr-modal" id="pay-modal" hidden>
+    <div class="qr-modal-mask" data-pay-close></div>
+    <div class="pay-card" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+      <button class="qr-modal-x" data-pay-close aria-label="关闭">×</button>
+      <div id="pay-body"></div>
+    </div>
+  </div>
+  <a href="#downloads" class="float-download">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+    <span data-i18n="float.download">下载游戏</span>
+  </a>
+
+  <!-- ===== Footer ===== -->
+  <footer class="pagefoot">
+    <div class="container">
+      <div class="foot-main">
+        <div>
+          <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+          <div class="foot-brand-tag" data-i18n="footer.tagline">恐龙岛 · 充值中心</div>
+          <div class="foot-nav">
+            <a href="index.html" data-i18n="nav.home">回到首页</a>
+            <a href="orders-page.html" data-i18n="nav.orders">订单列表</a>
+            <a href="#" data-i18n="nav.war">宣战</a>
+            <a href="#" data-i18n="nav.daily">日报</a>
+          </div>
+        </div>
+        <div class="foot-links">
+          <span class="foot-links-title" data-i18n="footer.links">友情链接</span>
+          <div class="foot-links-row" id="footer-links"></div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 首页/充值页逻辑（模块化迁移 v4）
+     * 变更：共享 SITES/I18N/渲染迁移 core.js；商品/区服接 API（getProducts/getServers，
+     *       失败回退静态档位）；档位点击→收银台前校验已选区服；无预填凭据。
+     * ===================================================================== */
+
+    var COIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5c0-1 1.3-1.8 3-1.8s3 .8 3 1.8-1 1.6-3 2-3 1-3 2 1.3 1.8 3 1.8 3-.8 3-1.8"/></svg>';
+
+    /* ---------- 页面特有文案（导航/页脚/用户菜单等在 core 的 CORE_I18N） ---------- */
+    DKL.regI18n({
+      zh: {
+        'notice.payonce': '每个订单只能扫码支付一次',
+        'server.placeholder': '请选择服务器列表', 'server.hint': '请先选择服务器',
+        'server.loading': '正在加载区服…', 'server.retry': '区服加载失败，点击重试', 'server.empty': '暂无可选区服',
+        'section.topup': '充值补给',
+        'tier.cta': '立即充值',
+        'tier.coinunit': '金币',
+        'tier.bonus.tip': '相对最低档的兑率提升',
+        'tier.loading': '正在加载商品…', 'tier.error': '商品加载失败', 'tier.retry': '重新加载', 'tier.empty': '暂无可售商品',
+        'featured.tag': '进行中', 'featured.title': '限时双倍充值返利', 'featured.cta': '查看详情',
+        'calendar.badge.upcoming': '即将开启', 'calendar.badge.new': '新服',
+        'arena.title': '恐龙竞技大赛', 'arena.desc': '全服PVP争霸赛即将打响，登顶排行榜赢取限定坐骑与稀有称号。',
+        'newserver.title': '新服开启庆典', 'newserver.desc': 'S15新服「烈焰峡谷」正式开放，开服前7日登录即送SSR级战龙。',
+        'world.eyebrow': 'World Preview', 'world.title': '重返史前世界',
+        'world.desc': '从黄昏荒原到远古丛林，驯服你的战龙，在恐龙岛上书写属于你的传奇。', 'world.cta': '了解游戏',
+        'section.events': '更多活动', 'section.news': '官方公告', 'section.download': '下载游戏',
+        'events.more': '查看全部活动',
+        'trust.instant': '即时到账', 'trust.official': '官方直充', 'trust.support': '客服支持',
+        'dl.tagline': '点燃篝火，召唤你的战龙。',
+        'dl.req.title': '游戏配置要求', 'dl.req.min': '最低配置', 'dl.req.rec': '推荐配置',
+        'dl.req.network': '网络：宽带互联网连接',
+        'announce.tag.maintenance': '维护', 'announce.tag.event': '活动', 'announce.tag.notice': '公告',
+        'announce.i1': '5月1日服务器维护通知', 'announce.i2': '五一登录有礼活动开启公告',
+        'announce.i3': 'v2.5.0版本更新内容一览', 'announce.i4': 'S15新服「烈焰峡谷」开启预告',
+        'announce.more': '查看全部公告',
+        'download.link': '游戏下载链接 {n}',
+        'buy.needlogin': '请先登录后充值',
+        'pay.title': '充值确认', 'pay.product': '商品', 'pay.server': '区服', 'pay.gold': '金币', 'pay.amount': '金额',
+        'pay.confirm': '确认充值', 'pay.creating': '正在创建订单…',
+        'pay.done': '订单已创建', 'pay.cashier': '收银台已在新窗口打开，请完成支付',
+        'pay.orders': '查看订单', 'pay.fail': '下单失败', 'pay.retry': '重试', 'pay.close': '关闭'
+      },
+      vi: {
+        'notice.payonce': 'Mỗi đơn hàng chỉ có thể thanh toán bằng mã QR một lần',
+        'server.placeholder': 'Vui lòng chọn máy chủ', 'server.hint': 'Vui lòng chọn máy chủ trước',
+        'server.loading': 'Đang tải máy chủ…', 'server.retry': 'Tải máy chủ thất bại, nhấn để thử lại', 'server.empty': 'Chưa có máy chủ khả dụng',
+        'section.topup': 'Nạp Xu',
+        'tier.cta': 'Nạp ngay',
+        'tier.coinunit': 'Xu',
+        'tier.bonus.tip': 'Tỷ lệ quy đổi cao hơn gói thấp nhất',
+        'tier.loading': 'Đang tải sản phẩm…', 'tier.error': 'Tải sản phẩm thất bại', 'tier.retry': 'Tải lại', 'tier.empty': 'Chưa có sản phẩm',
+        'featured.tag': 'Đang diễn ra', 'featured.title': 'Hoàn Xu Gấp Đôi Có Hạn', 'featured.cta': 'Xem chi tiết',
+        'calendar.badge.upcoming': 'Sắp mở', 'calendar.badge.new': 'Server mới',
+        'arena.title': 'Đại Hội Đấu Khủng Long', 'arena.desc': 'Giải đấu PVP toàn server sắp bắt đầu, leo lên đỉnh bảng xếp hạng để nhận thú cưỡi giới hạn và danh hiệu hiếm.',
+        'newserver.title': 'Lễ Khai Mở Server Mới', 'newserver.desc': 'Server mới S15 「Hẻm Núi Liệt Diệm」 chính thức mở, đăng nhập 7 ngày đầu nhận ngay Chiến Long SSR.',
+        'world.eyebrow': 'Giới thiệu thế giới', 'world.title': 'Trở về thế giới tiền sử',
+        'world.desc': 'Từ hoang mạc hoàng hôn đến khu rừng cổ đại, thuần phục chiến long của bạn và viết nên huyền thoại trên đảo Khủng Long.', 'world.cta': 'Tìm hiểu thêm',
+        'section.events': 'Sự kiện khác', 'section.news': 'Thông báo chính thức', 'section.download': 'Tải game',
+        'events.more': 'Xem tất cả sự kiện',
+        'trust.instant': 'Nhận xu ngay', 'trust.official': 'Nạp trực tiếp chính thức', 'trust.support': 'Hỗ trợ khách hàng',
+        'dl.tagline': 'Thắp lửa, triệu hồi chiến long của bạn.',
+        'dl.req.title': 'Yêu cầu cấu hình', 'dl.req.min': 'Cấu hình tối thiểu', 'dl.req.rec': 'Cấu hình đề xuất',
+        'dl.req.network': 'Mạng: kết nối Internet băng thông rộng',
+        'announce.tag.maintenance': 'Bảo trì', 'announce.tag.event': 'Sự kiện', 'announce.tag.notice': 'Thông báo',
+        'announce.i1': 'Thông báo bảo trì máy chủ ngày 1/5', 'announce.i2': 'Thông báo sự kiện quà đăng nhập 1/5',
+        'announce.i3': 'Tổng quan nội dung cập nhật v2.5.0', 'announce.i4': 'Thông báo mở server mới S15 「Hẻm Núi Liệt Diệm」',
+        'announce.more': 'Xem tất cả thông báo',
+        'download.link': 'Link tải game {n}',
+        'buy.needlogin': 'Vui lòng đăng nhập trước khi nạp',
+        'pay.title': 'Xác nhận nạp tiền', 'pay.product': 'Gói', 'pay.server': 'Máy chủ', 'pay.gold': 'Xu', 'pay.amount': 'Số tiền',
+        'pay.confirm': 'Xác nhận nạp', 'pay.creating': 'Đang tạo đơn…',
+        'pay.done': 'Đã tạo đơn hàng', 'pay.cashier': 'Đã mở trang thanh toán trong tab mới, vui lòng hoàn tất',
+        'pay.orders': 'Xem đơn hàng', 'pay.fail': 'Tạo đơn thất bại', 'pay.retry': 'Thử lại', 'pay.close': 'Đóng'
+      },
+      en: {
+        'notice.payonce': 'Each order can only be paid via QR code once',
+        'server.placeholder': 'Select a server', 'server.hint': 'Please select a server first',
+        'server.loading': 'Loading servers…', 'server.retry': 'Failed to load servers, tap to retry', 'server.empty': 'No server available',
+        'section.topup': 'Top Up',
+        'tier.cta': 'Top Up',
+        'tier.coinunit': 'Coins',
+        'tier.bonus.tip': 'Better rate than the lowest tier',
+        'tier.loading': 'Loading products…', 'tier.error': 'Failed to load products', 'tier.retry': 'Reload', 'tier.empty': 'No products available',
+        'featured.tag': 'Live', 'featured.title': 'Limited-Time 2x Recharge Rebate', 'featured.cta': 'View Details',
+        'calendar.badge.upcoming': 'Upcoming', 'calendar.badge.new': 'New Server',
+        'arena.title': 'Dino Arena Championship', 'arena.desc': 'The all-server PVP championship is about to begin. Top the leaderboard to win limited mounts and rare titles.',
+        'newserver.title': 'New Server Celebration', 'newserver.desc': 'New server S15 "Flame Canyon" is now open. Log in during the first 7 days to get an SSR War Dragon.',
+        'world.eyebrow': 'World Preview', 'world.title': 'Explore the Prehistoric World',
+        'world.desc': 'From sunset badlands to ancient jungles — tame your war dragon and write your legend on Dinosaur Island.', 'world.cta': 'Learn More',
+        'section.events': 'More Events', 'section.news': 'Official News', 'section.download': 'Download',
+        'events.more': 'View all events',
+        'trust.instant': 'Instant delivery', 'trust.official': 'Official top-up', 'trust.support': 'Customer support',
+        'dl.tagline': 'Light the fire. Summon your war dragon.',
+        'dl.req.title': 'System Requirements', 'dl.req.min': 'Minimum', 'dl.req.rec': 'Recommended',
+        'dl.req.network': 'Network: Broadband internet connection',
+        'announce.tag.maintenance': 'Maintenance', 'announce.tag.event': 'Event', 'announce.tag.notice': 'Notice',
+        'announce.i1': 'Server Maintenance Notice — May 1', 'announce.i2': 'May Day Login Gift Event Announcement',
+        'announce.i3': 'v2.5.0 Update Overview', 'announce.i4': 'S15 New Server "Flame Canyon" Preview',
+        'announce.more': 'View all news',
+        'download.link': 'Game Download Link {n}',
+        'buy.needlogin': 'Please sign in before top-up',
+        'pay.title': 'Top-up confirm', 'pay.product': 'Pack', 'pay.server': 'Server', 'pay.gold': 'Coins', 'pay.amount': 'Amount',
+        'pay.confirm': 'Confirm top-up', 'pay.creating': 'Creating order…',
+        'pay.done': 'Order created', 'pay.cashier': 'Cashier opened in a new tab, please complete payment',
+        'pay.orders': 'View orders', 'pay.fail': 'Order failed', 'pay.retry': 'Retry', 'pay.close': 'Close'
+      },
+      id: {
+        'notice.payonce': 'Setiap pesanan hanya dapat dibayar dengan scan QR satu kali',
+        'server.placeholder': 'Silakan pilih server', 'server.hint': 'Silakan pilih server terlebih dahulu',
+        'server.loading': 'Memuat server…', 'server.retry': 'Gagal memuat server, ketuk untuk coba lagi', 'server.empty': 'Belum ada server tersedia',
+        'section.topup': 'Top Up',
+        'tier.cta': 'Top Up',
+        'tier.coinunit': 'Koin',
+        'tier.bonus.tip': 'Rasio lebih baik dari paket terendah',
+        'tier.loading': 'Memuat produk…', 'tier.error': 'Gagal memuat produk', 'tier.retry': 'Muat ulang', 'tier.empty': 'Belum ada produk',
+        'featured.tag': 'Berlangsung', 'featured.title': 'Cashback Top Up 2x Terbatas', 'featured.cta': 'Lihat Detail',
+        'calendar.badge.upcoming': 'Segera', 'calendar.badge.new': 'Server Baru',
+        'arena.title': 'Turnamen Dinosaurus', 'arena.desc': 'Turnamen PVP seluruh server akan segera dimulai, raih puncak leaderboard untuk mount eksklusif dan gelar langka.',
+        'newserver.title': 'Perayaan Server Baru', 'newserver.desc': 'Server baru S15 "Ngarai Api" resmi dibuka, login 7 hari pertama gratis Naga Perang SSR.',
+        'world.eyebrow': 'Pratinjau Dunia', 'world.title': 'Kembali ke Dunia Prasejarah',
+        'world.desc': 'Dari padang pasir senja hingga hutan purba — jinakkan naga perangmu dan tuliskan legendamu di Pulau Dinosaurus.', 'world.cta': 'Pelajari Lebih Lanjut',
+        'section.events': 'Event Lainnya', 'section.news': 'Pengumuman Resmi', 'section.download': 'Unduh Game',
+        'events.more': 'Lihat semua event',
+        'trust.instant': 'Langsung masuk', 'trust.official': 'Top up resmi', 'trust.support': 'Dukungan pelanggan',
+        'dl.tagline': 'Nyalakan api, panggil naga perangmu.',
+        'dl.req.title': 'Persyaratan Sistem', 'dl.req.min': 'Minimum', 'dl.req.rec': 'Direkomendasikan',
+        'dl.req.network': 'Jaringan: koneksi internet broadband',
+        'announce.tag.maintenance': 'Maintenance', 'announce.tag.event': 'Event', 'announce.tag.notice': 'Info',
+        'announce.i1': 'Pengumuman maintenance server 1 Mei', 'announce.i2': 'Event hadiah login 1 Mei dimulai',
+        'announce.i3': 'Ringkasan update v2.5.0', 'announce.i4': 'Preview server baru S15 "Ngarai Api"',
+        'announce.more': 'Lihat semua pengumuman',
+        'download.link': 'Link download game {n}',
+        'buy.needlogin': 'Silakan masuk sebelum top up',
+        'pay.title': 'Konfirmasi top-up', 'pay.product': 'Paket', 'pay.server': 'Server', 'pay.gold': 'Koin', 'pay.amount': 'Jumlah',
+        'pay.confirm': 'Konfirmasi top-up', 'pay.creating': 'Membuat pesanan…',
+        'pay.done': 'Pesanan dibuat', 'pay.cashier': 'Kasir terbuka di tab baru, selesaikan pembayaran',
+        'pay.orders': 'Lihat pesanan', 'pay.fail': 'Pesanan gagal', 'pay.retry': 'Coba lagi', 'pay.close': 'Tutup'
+      }
+    });
+
+    /* ---------- 数据状态 ---------- */
+    var apiProducts = null;      // getProducts 成功数组（已过滤脏数据）
+    var apiServers = null;       // getServers 成功数组
+    var prodState = 'loading';   // loading | ok | empty | error
+    var srvState = 'loading';    // loading | ok | empty | error
+    var prodSeq = 0;             // 请求序号：丢弃过期响应（防切换竞态）
+    var srvSeq = 0;
+    var fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+    var S = function () { return DKL.SITES[DKL.state.site]; };
+    var promo = DKL.state.pv.promo === 'off' ? 'off' : 'on';
+    var sheen = DKL.state.pv.sheen === 'off' ? 'off' : 'on';
+    /* URL 直控（兼容截图工具） */
+    try {
+      var qs = new URLSearchParams(location.search);
+      if (qs.get('promo') === 'off') promo = 'off';
+      if (qs.get('sheen') === 'off') sheen = 'off';
+    } catch (e) {}
+    /* 装备品质升级路线：白 → 绿 → 蓝 → 黄 → 红 → 紫 → 紫金
+     * 商品数量由服务端决定，不截断；超出 7 档后沿用紫金 */
+    var TIER_CLS = ['tier-white', 'tier-green', 'tier-blue', 'tier-yellow', 'tier-red', 'tier-purple', 'tier-platinum'];
+
+    /* ---------- 档位卡渲染（严格来自服务端，无静态回退） ---------- */
+    function bonusOf(base, priceNum, coins) {
+      if (!base || !priceNum) return 0;
+      var r = Math.round((coins / priceNum / base - 1) * 100);
+      return r >= 3 ? r : 0;
+    }
+    /* 加载 / 空 / 错误 三态占位（绝不渲染假商品） */
+    function tierStateHTML(kind) {
+      var msg = kind === 'loading' ? DKL.t('tier.loading')
+        : (kind === 'empty' ? DKL.t('tier.empty') : DKL.t('tier.error'));
+      var btn = kind === 'error'
+        ? '<button class="btn btn-primary btn-sm" id="tier-retry">' + DKL.esc(DKL.t('tier.retry')) + '</button>' : '';
+      return '<div class="tier-state tier-state-' + kind + '"><p>' + DKL.esc(msg) + '</p>' + btn + '</div>';
+    }
+    function tierCardHTML(t, bonus) {
+      var s = S();
+      var badgeRow = t.badge
+        ? '<div class="tier-badge-row"><span class="tier-badge ' + t.badge + '">' + (t.badge === 'popular' ? 'Most Popular' : 'Best Value') + '</span></div>'
+        : '<div class="tier-badge-row"></div>';
+      return '<div class="tier-card ' + t.cls + (t.apex ? ' is-apex' : '') + '" data-product="' + DKL.esc(t.productId) + '">' +
+        badgeRow +
+        '<div class="tier-coins">' + COIN_SVG + '<span class="num">' + fmt(t.coins) + '</span><span class="coin-unit">' + DKL.esc(t.unit) + '</span></div>' +
+        '<div class="tier-price-row"><span class="tier-price">' + DKL.esc(t.priceText) + ' ' + DKL.esc(s.currency) + '</span>' +
+        (bonus ? '<span class="tier-bonus" title="' + DKL.esc(DKL.t('tier.bonus.tip')) + '">+' + bonus + '%</span>' : '') + '</div>' +
+        (t.desc ? '<div class="tier-desc">' + DKL.esc(t.desc) + '</div>' : '') +
+        '<p class="tier-name">' + DKL.esc(t.name) + '</p>' +
+        '<span class="tier-cta">' + DKL.esc(DKL.t('tier.cta')) + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>' +
+        '</div>';
+    }
+
+    /* API 商品 → 归一化档位（过滤空名脏数据；严格按服务端返回全量渲染） */
+    function normApiTiers(products) {
+      var valid = products.filter(function (p) {
+        return p && p.displayName && String(p.displayName).trim() !== '' && p.gold != null && p.price && p.price.units != null;
+      });
+      var packs = valid;
+      var last = packs.length - 1;
+      var norm = packs.map(function (p, i) {
+        var cls = TIER_CLS[Math.min(i, TIER_CLS.length - 1)];
+        var isLast = i === last && packs.length > 1;
+        return {
+          productId: p.productId, coins: p.gold, unit: DKL.t('tier.coinunit'),
+          priceText: fmt(p.price.units), currency: p.price.currencyCode || S().currency,
+          cls: cls, desc: p.description || null,
+          badge: isLast ? 'value' : (i === 1 ? 'popular' : null),
+          apex: isLast,
+          name: p.displayName
+        };
+      });
+      // 签到卡仅作静态兜底（API 失败时）使用；API 成功时严格按服务端返回渲染，不追加本地商品
+      return norm;
+    }
+    function renderTiers() {
+      var grid = document.getElementById('tier-grid');
+      if (!grid) return;
+      if (prodState === 'ok' && apiProducts && apiProducts.length) {
+        var norm = normApiTiers(apiProducts);
+        if (norm.length) {
+          var base = norm[0].coins / parseFloat(norm[0].priceText.replace(/[^0-9.]/g, ''));
+          grid.innerHTML = norm.map(function (t) {
+            return tierCardHTML(t, bonusOf(base, parseFloat(t.priceText.replace(/[^0-9.]/g, '')), t.coins));
+          }).join('');
+          return;
+        }
+        prodState = 'empty';   // 服务端返回全脏数据
+      }
+      var kind = prodState === 'error' ? 'error' : (prodState === 'empty' ? 'empty' : 'loading');
+      grid.innerHTML = tierStateHTML(kind);
+    }
+
+    /* ---------- 区服（三态：loading / ok / error，无假选项） ---------- */
+    function renderServerSelect() {
+      var sel = document.getElementById('server-select');
+      if (!sel) return;
+      var ph = DKL.t('server.placeholder');
+      var opts = '<option value="">' + DKL.esc(ph) + '</option>';
+      if (srvState === 'ok' && apiServers && apiServers.length) {
+        apiServers.forEach(function (sv) {
+          opts += '<option value="' + DKL.esc(sv.gameServerId) + '">' + DKL.esc(sv.displayName || sv.gameServerId) + '</option>';
+        });
+      } else if (srvState === 'error') {
+        opts += '<option value="__retry">' + DKL.esc(DKL.t('server.retry')) + '</option>';
+      } else if (srvState === 'empty') {
+        opts += '<option value="" disabled>' + DKL.esc(DKL.t('server.empty')) + '</option>';
+      } else {
+        opts += '<option value="" disabled>' + DKL.esc(DKL.t('server.loading')) + '</option>';
+      }
+      sel.innerHTML = opts;
+      var hint = document.getElementById('server-hint');
+      if (hint) hint.classList.remove('show');
+      sel.classList.remove('error');
+    }
+    function showServerHint() {
+      var sel = document.getElementById('server-select');
+      var hint = document.getElementById('server-hint');
+      if (hint) { hint.textContent = DKL.t('server.hint'); hint.classList.add('show'); }
+      if (sel) { sel.classList.add('error'); sel.focus(); }
+    }
+
+    /* ---------- 下载区 / LOGO ---------- */
+    function renderDownloads() {
+      var el = document.getElementById('download-grid');
+      if (!el) return;
+      el.innerHTML = [1, 2, 3, 4].map(function (n) {
+        return '<a class="dl-btn" href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c0 0-6 6-6 12a6 6 0 0 0 12 0c0-6-6-12-6-12zm0 16a4 4 0 0 1-4-4c0-3 2-6 4-8 2 2 4 5 4 8a4 4 0 0 1-4 4z"/></svg>' +
+          DKL.esc(DKL.t('download.link').replace('{n}', n)) + '</a>';
+      }).join('');
+    }
+    function renderDlLogo() {
+      var img = document.getElementById('dl-logo');
+      if (!img) return;
+      var isVn = DKL.state.site === 'vn';
+      img.src = isVn ? 'assets/logo-dl-vi.webp' : 'assets/logo-dl-en.webp';
+      img.alt = isVn ? 'ĐẢO KHÙNG LONG · Monster Lair' : 'Dinosaur Island';
+    }
+
+    /* ---------- 活动横幅 / 扫光（预览开关即时生效） ---------- */
+    function renderPromo() {
+      document.body.classList.toggle('no-promo', promo === 'off');
+      var on = document.getElementById('pv-promo-on');
+      var off = document.getElementById('pv-promo-off');
+      if (on) on.classList.toggle('on', promo === 'on');
+      if (off) off.classList.toggle('on', promo === 'off');
+    }
+    function renderSheen() {
+      document.body.classList.toggle('no-sheen', sheen === 'off');
+      var on = document.getElementById('pv-sheen-on');
+      var off = document.getElementById('pv-sheen-off');
+      if (on) on.classList.toggle('on', sheen === 'on');
+      if (off) off.classList.toggle('on', sheen === 'off');
+    }
+
+    /* ---------- 公告装饰图：高度对齐前 3 条公告 ---------- */
+    function syncAnnounceArt() {
+      var list = document.querySelector('.announce-list');
+      var art = document.querySelector('.announce-art');
+      if (!list || !art) return;
+      var items = Array.prototype.slice.call(list.querySelectorAll('.announce-item')).slice(0, 3);
+      if (!items.length) return;
+      var top = list.getBoundingClientRect().top;
+      var bottom = items[items.length - 1].getBoundingClientRect().bottom;
+      art.style.height = Math.max(120, Math.round(bottom - top)) + 'px';
+    }
+
+    /* ---------- 预览按钮 on 态（登录态） ---------- */
+    function syncPvToggles() {
+      var isUser = !!(DKL.state.auth || DKL.state.pv.auth);
+      var u = document.querySelector('.pv-btn[data-pv-auth="user"]');
+      var g = document.querySelector('.pv-btn[data-pv-auth="guest"]');
+      if (u) u.classList.toggle('on', isUser);
+      if (g) g.classList.toggle('on', !isUser);
+    }
+
+    /* ---------- API 加载（无静态回退：失败即错误态，可重试） ---------- */
+    var pullKey = null;   // 上次发起请求的 site|lang（切换站点或语言均重拉，Accept-Language 决定商品文案语言）
+    function loadProducts() {
+      pullKey = DKL.state.site + '|' + DKL.state.lang;
+      var seq = ++prodSeq;
+      if (!DKL.api || !DKL.api.getProducts) { prodState = 'error'; renderTiers(); return; }
+      prodState = 'loading'; renderTiers();
+      DKL.api.getProducts(DKL.SITES[DKL.state.site].dialCode).then(function (r) {
+        if (seq !== prodSeq) return;                       // 丢弃过期响应，防切换竞态
+        if (r.ok && r.data && Array.isArray(r.data.products)) {
+          apiProducts = r.data.products;
+          prodState = apiProducts.length ? 'ok' : 'empty';
+        } else {
+          apiProducts = null; prodState = 'error';
+        }
+        renderTiers();
+      }).catch(function () {
+        if (seq !== prodSeq) return;
+        apiProducts = null; prodState = 'error'; renderTiers();
+      });
+    }
+    function loadServers() {
+      var seq = ++srvSeq;
+      if (!DKL.api || !DKL.api.getServers) { srvState = 'error'; renderServerSelect(); return; }
+      srvState = 'loading'; renderServerSelect();
+      DKL.api.getServers().then(function (r) {
+        if (seq !== srvSeq) return;
+        if (r.ok && r.data && Array.isArray(r.data.gameServers)) {
+          apiServers = r.data.gameServers;
+          srvState = apiServers.length ? 'ok' : 'empty';
+        } else {
+          apiServers = null; srvState = 'error';
+        }
+        renderServerSelect();
+      }).catch(function () {
+        if (seq !== srvSeq) return;
+        apiServers = null; srvState = 'error'; renderServerSelect();
+      });
+    }
+
+    /* ---------- 充值 popup（当前页处理：确认 → 创建订单 → 收银台/结果，不跳 orders.html） ---------- */
+    function payModalEl() { return document.getElementById('pay-modal'); }
+    function payBodyEl() { return document.getElementById('pay-body'); }
+    function payShow() { payModalEl().hidden = false; document.body.style.overflow = 'hidden'; }
+    function payHide() { payModalEl().hidden = true; document.body.style.overflow = ''; }
+
+    var paySel = null;      // {productId, name, coins, priceNum, currency, gameServerId, serverName}
+    var payLock = false;
+
+    function payKv(k, v, total) {
+      return '<div class="kv-row' + (total ? ' total' : '') + '"><span class="k">' + DKL.esc(k) + '</span><span class="v">' + v + '</span></div>';
+    }
+    function payPnum(p) { return fmt(p.priceNum) + ' ' + DKL.esc(p.currency); }
+
+    function payConfirmHTML(p) {
+      return '<h3 class="pay-h">' + DKL.esc(DKL.t('pay.title')) + '</h3>' +
+        '<div class="pay-center"><div class="pay-num">' + fmt(p.coins) + '</div><div class="pay-unit">' + DKL.esc(DKL.t('pay.gold')) + '</div></div>' +
+        '<div class="pay-kv">' +
+          payKv(DKL.t('pay.product'), DKL.esc(p.name)) +
+          payKv(DKL.t('pay.server'), DKL.esc(paySel.serverName)) +
+          payKv(DKL.t('pay.gold'), '+' + fmt(p.coins)) +
+          payKv(DKL.t('pay.amount'), payPnum(p), true) +
+        '</div>' +
+        '<div class="pay-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><span>' + DKL.esc(DKL.t('notice.payonce')) + '</span></div>' +
+        '<div class="pay-actions">' +
+          '<button class="btn btn-outline" data-pay-close>' + DKL.esc(DKL.t('pay.close')) + '</button>' +
+          '<button class="btn btn-primary" data-pay-confirm>' + DKL.esc(DKL.t('pay.confirm')) + '</button>' +
+        '</div>';
+    }
+    function payCreatingHTML(p) {
+      return '<h3 class="pay-h">' + DKL.esc(DKL.t('pay.title')) + '</h3>' +
+        '<div class="pay-center" style="padding:14px 0 6px"><div class="pay-ic spin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9"/></svg></div>' +
+        '<p style="margin:10px 0 0">' + DKL.esc(DKL.t('pay.creating')) + '</p></div>' +
+        '<div class="pay-kv">' +
+          payKv(DKL.t('pay.product'), DKL.esc(p.name)) +
+          payKv(DKL.t('pay.amount'), payPnum(p), true) +
+        '</div>';
+    }
+    function payDoneHTML(o, p) {
+      return '<h3 class="pay-h">' + DKL.esc(DKL.t('pay.done')) + '</h3>' +
+        '<div class="pay-center"><div class="pay-ic ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 13 4 4L19 7"/></svg></div>' +
+        '<p style="margin:10px 0 0">' + DKL.esc(DKL.t('pay.cashier')) + '</p></div>' +
+        '<div class="pay-kv">' +
+          payKv(DKL.t('pay.product'), DKL.esc(p.name)) +
+          payKv('Order', '<span style="font-family:var(--font-mono)">' + DKL.esc(o.orderId) + '</span>') +
+          payKv(DKL.t('pay.amount'), fmt(o.price ? o.price.units : p.priceNum) + ' ' + DKL.esc(p.currency), true) +
+        '</div>' +
+        '<div class="pay-actions">' +
+          '<button class="btn btn-outline" data-pay-close>' + DKL.esc(DKL.t('pay.close')) + '</button>' +
+          '<a class="btn btn-primary" href="orders-page.html">' + DKL.esc(DKL.t('pay.orders')) + '</a>' +
+        '</div>';
+    }
+    function payFailHTML(msg, p) {
+      return '<h3 class="pay-h">' + DKL.esc(DKL.t('pay.fail')) + '</h3>' +
+        '<div class="pay-center" style="padding:8px 0 2px"><div class="pay-ic err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg></div></div>' +
+        (msg ? '<div class="pay-err-msg">' + DKL.esc(msg) + '</div>' : '') +
+        '<div class="pay-actions">' +
+          '<button class="btn btn-outline" data-pay-close>' + DKL.esc(DKL.t('pay.close')) + '</button>' +
+          '<button class="btn btn-primary" data-pay-confirm>' + DKL.esc(DKL.t('pay.retry')) + '</button>' +
+        '</div>';
+    }
+
+    function payCreate() {
+      if (payLock || !paySel) return;
+      payLock = true;
+      var p = paySel;
+      payBodyEl().innerHTML = payCreatingHTML(p);
+      if (window.Analytics) Analytics.track('tier_click', { productId: p.productId, serverId: p.gameServerId });
+      DKL.api.createOrder({ productId: p.productId, gameServerId: p.gameServerId }, DKL.api.genIdem()).then(function (r) {
+        payLock = false;
+        if (r.ok && r.data && r.data.orderId) {
+          if (r.data.cashierUrl) window.open(r.data.cashierUrl, '_blank', 'noopener');
+          payBodyEl().innerHTML = payDoneHTML(r.data, p);
+        } else {
+          payBodyEl().innerHTML = payFailHTML(DKL.api.errMessage(r) || DKL.t('pay.fail'), p);
+        }
+      }).catch(function () {
+        payLock = false;
+        payBodyEl().innerHTML = payFailHTML(DKL.t('pay.fail'), p);
+      });
+    }
+
+    function openPay(product, gameServerId, serverName) {
+      var p = {
+        productId: product ? product.productId : null,
+        name: product ? product.displayName : '',
+        coins: product ? product.gold : 0,
+        priceNum: product && product.price ? product.price.units : 0,
+        currency: product && product.price ? (product.price.currencyCode || S().currency) : S().currency
+      };
+      if (!p.productId) {   // 静态兜底卡（API 不可用）无真实商品
+        paySel = null;
+        payBodyEl().innerHTML = payFailHTML(DKL.t('empty.product'), p);
+        payShow();
+        return;
+      }
+      paySel = {
+        productId: p.productId, name: p.name, coins: p.coins, priceNum: p.priceNum,
+        currency: p.currency, gameServerId: gameServerId, serverName: serverName || ''
+      };
+      payBodyEl().innerHTML = payConfirmHTML(p);
+      payShow();
+    }
+
+    function bindPayModal() {
+      var m = payModalEl();
+      if (!m) return;
+      m.addEventListener('click', function (e) {
+        if (e.target.hasAttribute('data-pay-close')) { payHide(); return; }
+        if (e.target.hasAttribute('data-pay-confirm')) { payCreate(); return; }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !m.hidden) payHide();
+      });
+    }
+
+    /* ---------- 档位卡 → 充值 popup（未登录先登录；未选区服拦截） ---------- */
+    function goCheckout(productId, gameServerId) {
+      if (!DKL.state.auth) {
+        var lu = new URL('login.html', location.href);
+        lu.searchParams.set('site', DKL.state.site);
+        lu.searchParams.set('lang', DKL.state.lang);
+        location.href = lu.pathname + lu.search;
+        return;
+      }
+      if (!gameServerId) { showServerHint(); return; }
+      var sel = document.getElementById('server-select');
+      var sname = (sel && sel.selectedOptions && sel.selectedOptions.length)
+        ? sel.selectedOptions[0].textContent : '';
+      var p = null;
+      if (apiProducts) {
+        for (var i = 0; i < apiProducts.length; i++) {
+          if (String(apiProducts[i].productId) === String(productId)) { p = apiProducts[i]; break; }
+        }
+      }
+      openPay(p, gameServerId, sname);
+    }
+    function bindTierClick() {
+      document.addEventListener('click', function (e) {
+        if (e.target.closest('#tier-retry')) { loadProducts(); return; }
+        var card = e.target.closest('.tier-card[data-product]');
+        if (!card) return;
+        var sel = document.getElementById('server-select');
+        goCheckout(card.getAttribute('data-product'), sel ? sel.value : '');
+      });
+    }
+
+    /* ---------- 预览开关：活动 / 扫光（即时切换，持久化） ---------- */
+    function bindPreview() {
+      var bind = function (onId, offId, set) {
+        var onB = document.getElementById(onId);
+        var offB = document.getElementById(offId);
+        if (onB) onB.addEventListener('click', function () { set('on'); });
+        if (offB) offB.addEventListener('click', function () { set('off'); });
+      };
+      bind('pv-promo-on', 'pv-promo-off', function (v) {
+        promo = v; DKL.store.set('dkl_pv_promo', v); renderPromo();
+      });
+      bind('pv-sheen-on', 'pv-sheen-off', function (v) {
+        sheen = v; DKL.store.set('dkl_pv_sheen', v); renderSheen();
+      });
+      var sel = document.getElementById('server-select');
+      if (sel) sel.addEventListener('change', function () {
+        if (sel.value === '__retry') { loadServers(); return; }
+        sel.classList.remove('error');
+        var hint = document.getElementById('server-hint');
+        if (hint) hint.classList.remove('show');
+      });
+    }
+
+    /* ---------- 客服 QR 放大弹窗 ---------- */
+    function bindQrModal() {
+      var btn = document.getElementById('float-qr');
+      var modal = document.getElementById('qr-modal');
+      if (!btn || !modal) return;
+      var open = function () { modal.hidden = false; document.body.style.overflow = 'hidden'; };
+      var close = function () { modal.hidden = true; document.body.style.overflow = ''; };
+      btn.addEventListener('click', open);
+      modal.addEventListener('click', function (e) { if (e.target.hasAttribute('data-close')) close(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) close(); });
+    }
+
+    /* ---------- 退出登录 ---------- */
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    /* ---------- 站点/语言切换后重拉商品/区服（商品文案随 Accept-Language） ---------- */
+    function refreshApiData() {
+      var key = DKL.state.site + '|' + DKL.state.lang;
+      if (pullKey && pullKey !== key) {
+        apiProducts = null; apiServers = null;
+        loadProducts(); loadServers();
+      }
+    }
+
+    /* ---------- 全量刷新扩展（core refreshAll 调用） ---------- */
+    DKL.refreshExt = function () {
+      renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
+      renderPromo(); renderSheen(); syncAnnounceArt(); syncPvToggles();
+      refreshApiData();
+    };
+
+    /* ---------- 就绪 ---------- */
+    DKL.onReady(function () {
+      renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
+      renderPromo(); renderSheen(); syncPvToggles();
+      bindPreview(); bindTierClick(); bindPayModal(); bindQrModal(); bindLogout();
+      window.addEventListener('resize', syncAnnounceArt);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncAnnounceArt);
+      // 登录态：真实 token 优先于 dkl_pv_auth 预览
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', 'index');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+      loadProducts(); loadServers();
+    });
+  })();
+  </script>
+</body>
+</html>

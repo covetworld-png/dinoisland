@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>公告详情 · News Detail</title>
+  <script src="assets/js/core.js?v=20261218"></script>
+  <link rel="stylesheet" href="assets/css/site.css?v=20261218">
+  <style>
+    /* ================= NEWS-DETAIL 页特有（模块化迁移后保留） ================= */
+    .crumb { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); padding-top: 22px; font-family: var(--font-mono); }
+    .crumb a:hover { color: var(--accent); }
+    .crumb .cur { color: var(--fg); }
+    .row-tags { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+    .tag.maintenance { background: color-mix(in oklch, #e85757 14%, transparent); color: #f07a7a; }
+    .tag.event { background: color-mix(in oklch, #d4a843 14%, transparent); color: #e2b45a; }
+    .tag.notice { background: color-mix(in oklch, #4a9eff 14%, transparent); color: #7cb4ff; }
+    /* 详情页正文 */
+    .article { max-width: 760px; margin: 0 auto; padding-block: 30px 56px; }
+    .article h1 { font-family: var(--font-display); font-size: 30px; margin: 0 0 10px; font-weight: 600; line-height: 1.3; }
+    .article .meta { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12px; font-family: var(--font-mono); padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 26px; }
+    .article .body { font-size: 14.5px; line-height: 1.8; color: var(--fg); }
+    .article .body h2 { font-size: 19px; font-family: var(--font-display); margin: 28px 0 12px; font-weight: 600; }
+    .article .body p { margin: 12px 0; }
+    .article .body ul, .article .body ol { margin: 12px 0; padding-left: 22px; }
+    .article .body li { margin: 6px 0; }
+    .article .body .warn-box { background: color-mix(in oklch, #d4a843 10%, transparent); border: 1px solid color-mix(in oklch, #d4a843 25%, transparent); border-radius: var(--radius); padding: 14px 16px; margin: 18px 0; font-size: 13.5px; color: var(--accent-2); }
+    .article .att { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); margin: 16px 0; background: var(--surface); }
+    .article .att .icon { font-size: 18px; }
+    .article .att .nm { font-size: 13px; font-weight: 600; }
+    .article .att .sz { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+    .article .back { display: inline-flex; align-items: center; gap: 8px; margin-top: 30px; font-size: 13px; color: var(--accent-2); }
+    .article .back:hover { text-decoration: underline; }
+    /* 404 空态 */
+    .stat-page { min-height: calc(100vh - var(--pv-h) - 80px); display: grid; place-items: center; text-align: center; padding: 60px 20px; }
+    .stat-page .code { font-family: var(--font-num); font-size: 130px; line-height: 1; color: var(--accent); opacity: .85; letter-spacing: .02em; }
+    .stat-page h1 { font-family: var(--font-display); font-size: 26px; margin: 6px 0; font-weight: 600; }
+    .stat-page p { color: var(--muted); font-size: 14px; max-width: 420px; margin: 0 auto 26px; line-height: 1.7; }
+    .stat-page .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .stat-page .row .btn { font-size: 13px; padding: 10px 20px; }
+  </style>
+</head>
+<body>
+  <!-- ===== 预览控制条（设计评审工具，非正式 UI） ===== -->
+  <div class="pv-bar">
+    <span class="pv-tag">DESIGN PREVIEW · 设计预览</span>
+    <div class="pv-group"><span>站点</span>
+      <button class="pv-btn" data-pv-site="vn">VN 越南</button>
+      <button class="pv-btn" data-pv-site="id">ID 印尼</button>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>页面</span>
+      <a class="pv-btn" href="index.html">首页</a>
+      <a class="pv-btn" href="login.html">登录</a>
+      <a class="pv-btn" href="orders-page.html">订单列表</a>
+      <a class="pv-btn on" href="news.html">公告</a>
+      <a class="pv-btn" href="events.html">活动</a>
+    </div>
+    <div class="pv-sep"></div>
+    <span class="pv-note" id="pv-note"></span>
+  </div>
+
+  <!-- ===== 导航 ===== -->
+  <header class="topnav">
+    <div class="container topnav-inner">
+      <div class="nav-left">
+        <a class="logo" href="index.html" id="brand">ĐẢO KHỦNG LONG</a>
+        <nav>
+          <a href="index.html" data-i18n="nav.home">回到首页</a>
+          <a href="https://www.daokhunglong.vn/" data-i18n="nav.intro">游戏介绍</a>
+          <a href="orders-page.html" class="nav-orders" data-i18n="nav.orders">订单列表</a>
+          <a href="#" data-i18n="nav.war">宣战</a>
+          <a href="#" data-i18n="nav.daily">日报</a>
+        </nav>
+      </div>
+      <div class="nav-right">
+        <div class="site-switch">
+          <button class="site-btn" id="site-btn" aria-haspopup="true" title="Site">
+            <span class="flag" id="site-flag">🇻🇳</span>
+            <span id="site-label">VN</span> ▾
+          </button>
+          <div class="site-menu" id="site-menu"></div>
+        </div>
+        <div class="lang-switch">
+          <button class="lang-btn" id="lang-btn" aria-haspopup="true"><span id="lang-cur">VI</span> ▾</button>
+          <div class="lang-menu" id="lang-menu"></div>
+        </div>
+        <button class="theme-btn" id="theme-btn" aria-label="theme"></button>
+        <div class="user-info" id="user-info" hidden>
+          <span class="ui-account"><span class="ui-label" data-i18n="user.account">登录账号</span><span class="ui-colon">：</span><b></b></span>
+          <span class="ui-extra"><span class="ui-label" data-i18n="user.gameid">游戏账号</span><span class="ui-colon">：</span><b></b></span>
+          <div class="uc-wrap">
+            <button class="uc-btn" id="uc-btn" aria-haspopup="true"><span data-i18n="user.center">个人中心</span> <span class="uc-caret">▾</span></button>
+            <div class="uc-menu" id="uc-menu">
+              <a href="auth-change.html?mode=verify" data-site-only="vn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="m9 14 2 2 4-4"/></svg><span data-i18n="uc.verify">认证手机</span></a>
+              <a href="auth-change.html?mode=change"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><path d="m9 15 2 2 4-4"/></svg><span data-i18n="uc.change">修改密码</span></a>
+              <div class="uc-sep"></div>
+              <a href="login.html" class="danger" id="uc-logout"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="uc.logout">退出登录</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="guest-links" id="guest-links">
+          <a class="gl-login" href="login.html" data-i18n="guest.login">登录</a>
+          <a class="gl-register" href="auth-register.html" data-i18n="guest.register">注册</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="crumb"><a href="index.html">Home · 首页</a><span>/</span><a href="news.html" data-i18n="crumb.list">官方公告</a><span>/</span><span class="cur" id="nd-cur">正文</span></div>
+      <div class="article" id="article"></div>
+    </div>
+  </main>
+
+  <footer class="pagefoot">
+    <div class="container">
+      <div class="foot-main">
+        <div>
+          <div class="foot-brand-name" id="brand-foot">ĐẢO KHỦNG LONG</div>
+          <div class="foot-brand-tag" data-i18n="footer.tagline">恐龙岛 · 充值中心</div>
+          <div class="foot-nav">
+            <a href="index.html" data-i18n="nav.home">回到首页</a>
+            <a href="orders-page.html" data-i18n="nav.orders">订单列表</a>
+            <a href="#" data-i18n="nav.war">宣战</a>
+            <a href="#" data-i18n="nav.daily">日报</a>
+          </div>
+        </div>
+        <div class="foot-links">
+          <span class="foot-links-title" data-i18n="footer.links">友情链接</span>
+          <div class="foot-links-row" id="footer-links"></div>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 <span id="brand-copy">ĐẢO KHỦNG LONG</span></span>
+        <span id="foot-domain">daokhunglong.vn</span>
+      </div>
+    </div>
+  </footer>
+  <script src="assets/js/api-client.js?v=20261218"></script>
+  <script src="assets/js/analytics.js?v=20261218"></script>
+  <script>
+  (function () {
+    'use strict';
+    var DKL = window.DKL;
+    if (!DKL) return;
+
+    /* =====================================================================
+     * 公告详情页逻辑（模块化迁移 v2）
+     * 变更：共享内核迁移 core.js；数据与 news.html 的 window.CMS.news 对齐
+     *       （m/d/tags/title{zh,en,vi,id}/desc/href 完全一致）；
+     *       查不到条目 → stat-page 404 空态 + 返回公告列表按钮。
+     * ===================================================================== */
+
+    DKL.regI18n({
+      zh: { 'crumb.list':'官方公告','meta.src':'恐龙岛运营团队','att.dl':'下载','back':'返回公告列表',
+        'notfound.title':'公告不存在','notfound.sub':'该公告可能已被移除或链接有误。',
+        'announce.tag.maintenance':'维护','announce.tag.event':'活动','announce.tag.notice':'公告' },
+      vi: { 'crumb.list':'Thông báo','meta.src':'Đội ngũ vận hành','att.dl':'Tải xuống','back':'Về danh sách thông báo',
+        'notfound.title':'Không tìm thấy thông báo','notfound.sub':'Thông báo có thể đã bị gỡ hoặc liên kết sai.',
+        'announce.tag.maintenance':'Bảo trì','announce.tag.event':'Sự kiện','announce.tag.notice':'Thông báo' },
+      en: { 'crumb.list':'Official News','meta.src':'Dino Island Ops Team','att.dl':'Download','back':'Back to news list',
+        'notfound.title':'News Not Found','notfound.sub':'This notice may have been removed or the link is incorrect.',
+        'announce.tag.maintenance':'Maintenance','announce.tag.event':'Event','announce.tag.notice':'Notice' },
+      id: { 'crumb.list':'Pengumuman','meta.src':'Tim Operasional','att.dl':'Unduh','back':'Kembali ke daftar',
+        'notfound.title':'Pengumuman Tidak Ada','notfound.sub':'Pengumuman mungkin telah dihapus atau tautan salah.',
+        'announce.tag.maintenance':'Maintenance','announce.tag.event':'Event','announce.tag.notice':'Info' }
+    });
+
+    /* ---------- 数据（与 news.html window.CMS.news 对齐，含详情扩展字段） ---------- */
+    var NEWS = {
+      1: { m:'MAY', d:'01', tags:['maintenance'],
+        title:{zh:'5月1日服务器维护通知',en:'Server Maintenance on May 1',vi:'Thông báo bảo trì máy chủ ngày 1/5',id:'Pengumuman maintenance server 1 Mei'},
+        desc:{zh:'5月1日 02:00—05:00 全服停机维护，更新 v2.6.0。请提前下线避免数据丢失。',en:'Downtime May 1, 02:00–05:00 for v2.6.0. Log out early to avoid data loss.',vi:'Bảo trì toàn server 02:00–05:00 ngày 1/5 để cập nhật v2.6.0.',id:'Maintenance server 02:00–05:00 1 Mei untuk update v2.6.0.'},
+        href:'news-detail.html?n=1', date:'2026-05-01 02:00',
+        body: {zh:'<p>亲爱的龙裔们：</p><p>为了带来更稳定的游戏体验，服务器将于 <b>2026 年 5 月 1 日 02:00 — 05:00（越南时间）</b> 进行停机维护。</p><h2>维护内容</h2><ul><li>更新至 v2.6.0 版本</li><li>优化跨服竞技场匹配算法</li><li>修复部分机型闪退问题</li></ul><div class="warn-box">⚠ 请各位在维护开始前下线，避免数据异常。维护时间可能根据实际情况提前或延后。</div><p>维护结束后将向全服发放补偿：钻石 ×200、体力 ×120。</p>',
+               en:'<p>Dear Dragon Heirs:</p><p>The server will undergo scheduled maintenance on <b>May 1, 2026, 02:00–05:00 (Vietnam time)</b>.</p><h2>What\'s included</h2><ul><li>Update to v2.6.0</li><li>Improved cross-server arena matchmaking</li><li>Fixed crash issues on some devices</li></ul><div class="warn-box">⚠ Please log out before maintenance to avoid data issues. Duration may shift.</div><p>Compensation: Diamonds ×200, Stamina ×120.</p>'},
+        att:[{nm:'补丁说明 v2.6.0.pdf', sz:'1.2 MB'},{nm:'维护公告原文 (VI).pdf', sz:'480 KB'}] },
+      2: { m:'APR', d:'28', tags:['event'],
+        title:{zh:'五一登录有礼活动开启公告',en:'May Day Login Rewards Event',vi:'Thông báo sự kiện quà đăng nhập 1/5',id:'Event hadiah login 1 Mei dimulai'},
+        desc:{zh:'活动期间每日登录领取钻石礼包，连续 7 天额外获得限定皮肤。',en:'Log in daily for diamond packs; 7 days grant a limited skin.',vi:'Đăng nhập mỗi ngày nhận gói kim cương; 7 ngày nhận skin giới hạn.',id:'Login harian dapat paket berlian; 7 hari dapat skin langka.'},
+        href:'news-detail.html?n=2', date:'2026-04-28 10:00',
+        body: {zh:'<p>五一劳动节限时活动正式开启！</p><h2>活动时间</h2><p>2026 年 5 月 1 日 00:00 — 5 月 7 日 23:59</p><h2>活动内容</h2><ul><li>每日登录领取钻石礼包</li><li>累计登录 3 天：稀有突破材料 ×10</li><li>连续登录 7 天：限定皮肤「烈焰斗士」</li></ul><div class="warn-box">⚠ 奖励每日 00:00 刷新，请及时领取。</div>',
+               en:'<p>The May Day limited event is live!</p><h2>Duration</h2><p>May 1, 00:00 – May 7, 23:59, 2026</p><h2>How it works</h2><ul><li>Log in daily for a diamond pack</li><li>3 total days: Rare materials ×10</li><li>7 consecutive days: Limited skin "Blaze Fighter"</li></ul><div class="warn-box">⚠ Rewards reset daily at 00:00.</div>'},
+        att:[] },
+      3: { m:'APR', d:'20', tags:['notice'],
+        title:{zh:'v2.5.0 版本更新内容一览',en:'v2.5.0 Update Notes',vi:'Tổng quan nội dung cập nhật v2.5.0',id:'Ringkasan update v2.5.0'},
+        desc:{zh:'新增跨服竞技场、优化充值页加载速度、修复已知闪退问题。',en:'Cross-server arena added, top-up speedup, crash fixes.',vi:'Thêm đấu trường liên server, tối ưu nạp tiền, sửa lỗi thoát.',id:'Arena lintas server, optimasi top up, perbaikan crash.'},
+        href:'news-detail.html?n=3', date:'2026-04-20 15:00',
+        body: {zh:'<p>全新版本 v2.5.0 现已发布！</p><h2>更新亮点</h2><ul><li>新增跨服竞技场玩法</li><li>充值页加载速度提升 40%</li><li>新增每日签到奖励档位</li></ul><h2>优化与修复</h2><ul><li>修复竞技场排行榜刷新异常</li><li>修复部分账号金币显示错误</li></ul><p>如遇到问题，可通过游戏内客服入口反馈。</p>',
+               en:'<p>Version v2.5.0 is now live!</p><h2>Highlights</h2><ul><li>New cross-server arena</li><li>Top-up page loads 40% faster</li><li>New daily check-in reward tiers</li></ul><h2>Fixes</h2><ul><li>Fixed arena leaderboard refresh bug</li><li>Fixed coin display issue on some accounts</li></ul>'},
+        att:[] },
+      4: { m:'APR', d:'15', tags:['notice'],
+        title:{zh:'S15 新服「烈焰峡谷」开启预告',en:'New Server S15 "Blazing Canyon"',vi:'Mở server mới S15 「Hẻm Núi Liệt Diệm」',id:'Preview server baru S15 "Ngarai Api"'},
+        desc:{zh:'4月18日开服，新服专属充值双倍返利同步上线。',en:'Opens Apr 18 with double top-up bonus.',vi:'Mở ngày 18/4 kèm hoàn xu gấp đôi.',id:'Buka 18 Apr dengan bonus top up 2x.'},
+        href:'news-detail.html?n=4', date:'2026-04-15 12:00',
+        body: {zh:'<p>S15 新服「烈焰峡谷」将于 <b>4 月 18 日 10:00</b> 正式开启！</p><h2>开服福利</h2><ul><li>新服前 7 日登录即送 SSR 级战龙</li><li>首充双倍返利</li><li>开服冲榜活动同步开启</li></ul>',
+               en:'<p>New server S15 "Blazing Canyon" opens <b>Apr 18, 10:00</b>!</p><h2>Launch bonuses</h2><ul><li>SSR dragon on login for first 7 days</li><li>First top-up double bonus</li><li>Leaderboard race opens day one</li></ul>'},
+        att:[] },
+      5: { m:'APR', d:'10', tags:['maintenance'],
+        title:{zh:'4月10日临时维护公告',en:'Emergency Maintenance Apr 10',vi:'Bảo trì khẩn cấp ngày 10/4',id:'Maintenance darurat 10 Apr'},
+        desc:{zh:'因服务器波动进行临时维护，补偿已发放至邮箱。',en:'Compensation mailed to all players.',vi:'Đền bù đã gửi qua thư.',id:'Kompensasi telah dikirim ke email.'},
+        href:'news-detail.html?n=5', date:'2026-04-10 22:00',
+        body: {zh:'<p>因服务器波动，我们已于 4 月 10 日 22:00 进行临时维护，现已恢复。</p><p>补偿：钻石 ×100、金币 ×50,000 已发放至游戏邮箱，请注意查收。</p>',
+               en:'<p>Due to server instability we performed emergency maintenance on Apr 10, 22:00. Service has been restored.</p><p>Compensation: Diamonds ×100, Coins ×50,000 sent to your in-game mail.</p>'},
+        att:[] },
+      6: { m:'APR', d:'02', tags:['notice'],
+        title:{zh:'游戏下载渠道更新说明',en:'Download Channels Updated',vi:'Cập nhật kênh tải game',id:'Saluran unduh diperbarui'},
+        desc:{zh:'新增官网直下载入口，支持断点续传。',en:'Official direct download with resume support.',vi:'Thêm tải trực tiếp từ trang chủ.',id:'Unduh langsung dari situs resmi.'},
+        href:'news-detail.html?n=6', date:'2026-04-02 09:00',
+        body: {zh:'<p>官网新增游戏下载直链入口，支持断点续传与大文件校验。</p><h2>下载方式</h2><ol><li>进入官网首页，点击「下载游戏」</li><li>选择设备类型（Android / iOS / PC）</li><li>开始下载</li></ol>',
+               en:'<p>The official site now offers direct game downloads with resume support.</p><h2>How to download</h2><ol><li>Open the homepage and click "Download"</li><li>Pick your device (Android / iOS / PC)</li><li>Start downloading</li></ol>'},
+        att:[{nm:'Android APK v2.5.0.apk', sz:'1.8 GB'}] }
+    };
+    window.CMS = window.CMS || {};
+    window.CMS.news = NEWS;
+
+    var articleEl = document.getElementById('article');
+    var ndCur = document.getElementById('nd-cur');
+    var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+    var catLabel = { maintenance: 'announce.tag.maintenance', event: 'announce.tag.event', notice: 'announce.tag.notice' };
+
+    function notFoundHTML() {
+      return '<div class="stat-page">' +
+        '<div class="code">404</div>' +
+        '<h1>' + DKL.esc(DKL.t('notfound.title')) + '</h1>' +
+        '<p>' + DKL.esc(DKL.t('notfound.sub')) + '</p>' +
+        '<div class="row"><a class="btn btn-primary" href="news.html">' + DKL.esc(DKL.t('back')) + '</a></div>' +
+      '</div>';
+    }
+
+    function renderArt() {
+      var q = new URLSearchParams(location.search);
+      var n = q.get('n') || '1';
+      var art = NEWS[+n] || null;
+      if (!art) {                    // 查不到 → stat-page 404 空态 + 返回列表
+        if (ndCur) ndCur.textContent = DKL.t('notfound.title');
+        articleEl.innerHTML = notFoundHTML();
+        return;
+      }
+      if (ndCur) ndCur.textContent = PICK(art.title);
+      var atts = (art.att || []).map(function (a) {
+        return '<div class="att"><span class="icon">📎</span>' +
+          '<div><div class="nm">' + DKL.esc(a.nm) + '</div><div class="sz">' + DKL.esc(a.sz) + '</div></div>' +
+          '<span style="margin-left:auto;color:var(--accent-2);font-size:12px">' + DKL.esc(DKL.t('att.dl')) + '</span>' +
+        '</div>';
+      }).join('');
+      articleEl.innerHTML =
+        '<div class="row-tags">' + art.tags.map(function (x) {
+          return '<span class="tag ' + DKL.esc(x) + '">' + DKL.esc(DKL.t(catLabel[x])) + '</span>';
+        }).join('') + '</div>' +
+        '<h1>' + DKL.esc(PICK(art.title)) + '</h1>' +
+        '<div class="meta"><span>' + DKL.esc(art.date) + '</span><span>' + DKL.esc(DKL.t('meta.src')) + '</span></div>' +
+        '<div class="body">' + PICK(art.body) + '</div>' +
+        atts +
+        '<a class="back" href="news.html">← <span>' + DKL.esc(DKL.t('back')) + '</span></a>';
+    }
+    window.PAGE_RENDER = renderArt;
+
+    function bindLogout() {
+      var btn = document.getElementById('uc-logout');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        DKL.api.logout().catch(function () { DKL.api.logoutLocal(); });
+      });
+    }
+
+    DKL.refreshExt = renderArt;
+
+    DKL.onReady(function () {
+      bindLogout();
+      var auth = DKL.state.auth || DKL.state.pv.auth;
+      DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
+      if (window.Analytics) {
+        Analytics.init('', 'news_detail');
+        Analytics.setContext({ site: DKL.state.site, lang: DKL.state.lang, theme: DKL.state.theme, logged_in: !!auth });
+      }
+      renderArt();
+    });
+  })();
+  </script>
+</body>
+</html>
