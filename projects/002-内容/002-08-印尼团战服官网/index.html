@@ -1270,6 +1270,19 @@
       }
     }
 
+    /* ---------- 顶部活动横幅：取 EVENTS_DATA[0]（置顶活动） ---------- */
+    function renderPromoBar() {
+      var inner = document.querySelector('#promo-strip .promo-inner');
+      if (!inner || !window.EVENTS_DATA || !window.EVENTS_DATA.length) return;
+      var n = window.EVENTS_DATA[0];
+      var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
+      inner.innerHTML =
+        '<span class="event-tag live">' + DKL.esc(DKL.t('featured.tag')) + '</span>' +
+        '<strong class="promo-title">' + DKL.esc(PICK(n.title)) + '</strong>' +
+        '<span class="promo-date">' + DKL.esc(n.period) + '</span>' +
+        '<a class="btn btn-primary btn-sm" href="events-detail.html?e=' + n.e + '">' + DKL.esc(DKL.t('featured.cta')) + '</a>';
+    }
+
     /* ---------- 首页活动：与 events.html 共用 EVENTS_DATA ---------- */
     function renderHomeEvents() {
       var el = document.getElementById('home-events');
@@ -1313,14 +1326,14 @@
     DKL.refreshExt = function () {
       renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
       renderPromo(); renderSheen(); syncAnnounceArt(); syncPvToggles();
-      renderHomeNews(); renderHomeEvents();
+      renderHomeNews(); renderHomeEvents(); renderPromoBar();
       refreshApiData();
     };
 
     /* ---------- 就绪 ---------- */
     DKL.onReady(function () {
       renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
-      renderPromo(); renderSheen(); syncPvToggles(); renderHomeNews(); renderHomeEvents();
+      renderPromo(); renderSheen(); syncPvToggles(); renderHomeNews(); renderHomeEvents(); renderPromoBar();
       bindPreview(); bindTierClick(); bindPayModal(); bindQrModal(); bindLogout();
       window.addEventListener('resize', syncAnnounceArt);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncAnnounceArt);
