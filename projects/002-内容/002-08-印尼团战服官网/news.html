@@ -31,9 +31,8 @@
     .row-main { flex: 1; min-width: 0; }
     .row-tags { display: flex; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
     .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; }
-    .tag.maintenance { background: color-mix(in oklch, #e85757 14%, transparent); color: #f07a7a; }
-    .tag.event { background: color-mix(in oklch, #d4a843 14%, transparent); color: #e2b45a; }
-    .tag.notice { background: color-mix(in oklch, #4a9eff 14%, transparent); color: #7cb4ff; }
+    .tag.update { background: color-mix(in oklch, #4ac97e 14%, transparent); color: #5fd48f; }
+    .tag.rule { background: color-mix(in oklch, #a78bfa 14%, transparent); color: #b9a4ff; }
     .row-title { font-size: 15px; font-weight: 700; line-height: 1.4; }
     .row-desc { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.55; }
     .row-arrow { flex-shrink: 0; color: var(--muted); margin-top: 8px; font-size: 18px; }
@@ -115,9 +114,8 @@
       </div>
       <div class="filters" id="filters">
         <button class="fil on" data-f="ALL" data-i18n="f.all">全部</button>
-        <button class="fil" data-f="maintenance" data-i18n="f.maintenance">维护</button>
-        <button class="fil" data-f="event" data-i18n="f.event">活动</button>
-        <button class="fil" data-f="notice" data-i18n="f.notice">公告</button>
+        <button class="fil" data-f="update" data-i18n="f.update">更新</button>
+        <button class="fil" data-f="rule" data-i18n="f.rule">规则</button>
       </div>
       <div class="list" id="list"></div>
     </div>
@@ -155,40 +153,34 @@
      * ===================================================================== */
 
     DKL.regI18n({
-      zh: { 'crumb':'官方公告','eyebrow':'Official News','title':'官方公告','sub':'维护 · 更新 · 活动通知',
-        'f.all':'全部','f.maintenance':'维护','f.event':'活动','f.notice':'公告',
-        'announce.tag.maintenance':'维护','announce.tag.event':'活动','announce.tag.notice':'公告' },
-      vi: { 'crumb':'Thông báo','eyebrow':'Tin chính thức','title':'Thông báo chính thức','sub':'Bảo trì · Cập nhật · Sự kiện',
-        'f.all':'Tất cả','f.maintenance':'Bảo trì','f.event':'Sự kiện','f.notice':'Thông báo',
-        'announce.tag.maintenance':'Bảo trì','announce.tag.event':'Sự kiện','announce.tag.notice':'Thông báo' },
-      en: { 'crumb':'Official News','eyebrow':'Official News','title':'Official News','sub':'Maintenance · Updates · Events',
-        'f.all':'All','f.maintenance':'Maintenance','f.event':'Event','f.notice':'Notice',
-        'announce.tag.maintenance':'Maintenance','announce.tag.event':'Event','announce.tag.notice':'Notice' },
-      id: { 'crumb':'Pengumuman','eyebrow':'Berita Resmi','title':'Pengumuman Resmi','sub':'Maintenance · Update · Event',
-        'f.all':'Semua','f.maintenance':'Maintenance','f.event':'Event','f.notice':'Info',
-        'announce.tag.maintenance':'Maintenance','announce.tag.event':'Event','announce.tag.notice':'Info' }
+      zh: { 'crumb':'官方公告','eyebrow':'Official News','title':'官方公告','sub':'版本更新 · 规则说明',
+        'f.all':'全部','f.update':'更新','f.rule':'规则',
+        'announce.tag.update':'更新','announce.tag.rule':'规则' },
+      vi: { 'crumb':'Thông báo','eyebrow':'Tin chính thức','title':'Thông báo chính thức','sub':'Cập nhật phiên bản · Quy định',
+        'f.all':'Tất cả','f.update':'Cập nhật','f.rule':'Quy tắc',
+        'announce.tag.update':'Cập nhật','announce.tag.rule':'Quy tắc' },
+      en: { 'crumb':'Official News','eyebrow':'Official News','title':'Official News','sub':'Updates · Rules',
+        'f.all':'All','f.update':'Updates','f.rule':'Rules',
+        'announce.tag.update':'Update','announce.tag.rule':'Rules' },
+      id: { 'crumb':'Pengumuman','eyebrow':'Berita Resmi','title':'Pengumuman Resmi','sub':'Pembaruan · Aturan',
+        'f.all':'Semua','f.update':'Pembaruan','f.rule':'Aturan',
+        'announce.tag.update':'Pembaruan','announce.tag.rule':'Aturan' }
     });
 
     /* ---------- 数据（后台配置预留：统一 window.CMS 入口） ---------- */
     var NEWS = [
-      { m:'DEC', d:'10', tags:['notice'],
+      { m:'DEC', d:'10', tags:['rule'],
         title:{zh:'聊天行为规范与禁言规则',en:'Chat Conduct & Mute Rules',vi:'Quy định trò chuyện và hình phạt cấm chat',id:'Aturan Obrolan & Larangan Chat'},
         desc:{zh:'辱骂他人禁言 3 天，刷屏禁言 1 天。请共同营造文明的游戏环境。',en:'Insulting others results in a 3-day chat ban; spamming results in a 1-day chat ban.',vi:'Lăng mạ người khác bị cấm chat 3 ngày, spam chat bị cấm chat 1 ngày.',id:'Menghina orang lain dikenakan larangan chat 3 hari; spam chat dikenakan larangan chat 1 hari.'},
-        href:'news-detail.html?n=9' },
-      { m:'NOV', d:'19', tags:['notice'],
+        href:'news-detail.html?n=1' },
+      { m:'NOV', d:'19', tags:['update'],
         title:{zh:'11月19日版本更新公告',en:'November 19 Update Notes',vi:'Thông báo cập nhật phiên bản ngày 19/11',id:'Catatan Update 19 November'},
         desc:{zh:'机械三角龙上线、龙行走角度 60°、能力互斥、地图场景整修、公会改名。',en:'Mechanical Triceratops, 60° walking angle, ability exclusivity, map overhaul, guild renaming.',vi:'Ra mắt Tam Giác Long Cơ Khí, góc đi 60°, hạn chế kỹ năng, chỉnh trang bản đồ, đổi tên bang hội.',id:'Triceratops Mekanik, sudut berjalan 60°, pembatasan kemampuan, perbaikan peta, ganti nama guild.'},
-        href:'news-detail.html?n=8' },
-      { m:'SEP', d:'30', tags:['notice'],
+        href:'news-detail.html?n=2' },
+      { m:'SEP', d:'30', tags:['update'],
         title:{zh:'9月30日版本更新公告',en:'September 30 Update Notes',vi:'Thông báo cập nhật phiên bản ngày 30/9',id:'Catatan Update 30 September'},
         desc:{zh:'随机天气、全服喇叭、表情包、特效商城、变异机械霸王龙、牛龙属性调整。',en:'Random weather, server horn, emoji, effects shop, Mutant Mechanical T-Rex, Carnotaurus stats.',vi:'Thời tiết ngẫu nhiên, loa toàn server, biểu cảm, cửa hàng hiệu ứng, Bạo Long Cơ Khí Đột Biến, điều chỉnh Khủng Long Bò.',id:'Cuaca acak, terompet server, emoji, toko efek, Tyrannosaurus Mekanik Mutan, atribut Carnotaurus.'},
-        href:'news-detail.html?n=7' },
-      { m:'MAY', d:'01', tags:['maintenance'], title:{zh:'5月1日服务器维护通知',en:'Server Maintenance on May 1',vi:'Thông báo bảo trì máy chủ ngày 1/5',id:'Pengumuman maintenance server 1 Mei'}, desc:{zh:'5月1日 02:00—05:00 全服停机维护，更新 v2.6.0。请提前下线避免数据丢失。',en:'Downtime May 1, 02:00–05:00 for v2.6.0. Log out early to avoid data loss.',vi:'Bảo trì toàn server 02:00–05:00 ngày 1/5 để cập nhật v2.6.0.',id:'Maintenance server 02:00–05:00 1 Mei untuk update v2.6.0.'}, href:'news-detail.html?n=1' },
-      { m:'APR', d:'28', tags:['event'], title:{zh:'五一登录有礼活动开启公告',en:'May Day Login Rewards Event',vi:'Thông báo sự kiện quà đăng nhập 1/5',id:'Event hadiah login 1 Mei dimulai'}, desc:{zh:'活动期间每日登录领取钻石礼包，连续 7 天额外获得限定皮肤。',en:'Log in daily for diamond packs; 7 days grant a limited skin.',vi:'Đăng nhập mỗi ngày nhận gói kim cương; 7 ngày nhận skin giới hạn.',id:'Login harian dapat paket berlian; 7 hari dapat skin langka.'}, href:'news-detail.html?n=2' },
-      { m:'APR', d:'20', tags:['notice'], title:{zh:'v2.5.0 版本更新内容一览',en:'v2.5.0 Update Notes',vi:'Tổng quan nội dung cập nhật v2.5.0',id:'Ringkasan update v2.5.0'}, desc:{zh:'新增跨服竞技场、优化充值页加载速度、修复已知闪退问题。',en:'Cross-server arena added, top-up speedup, crash fixes.',vi:'Thêm đấu trường liên server, tối ưu nạp tiền, sửa lỗi thoát.',id:'Arena lintas server, optimasi top up, perbaikan crash.'}, href:'news-detail.html?n=3' },
-      { m:'APR', d:'15', tags:['notice'], title:{zh:'S15 新服「烈焰峡谷」开启预告',en:'New Server S15 "Blazing Canyon"',vi:'Mở server mới S15 「Hẻm Núi Liệt Diệm」',id:'Preview server baru S15 "Ngarai Api"'}, desc:{zh:'4月18日开服，新服专属充值双倍返利同步上线。',en:'Opens Apr 18 with double top-up bonus.',vi:'Mở ngày 18/4 kèm hoàn xu gấp đôi.',id:'Buka 18 Apr dengan bonus top up 2x.'}, href:'news-detail.html?n=4' },
-      { m:'APR', d:'10', tags:['maintenance'], title:{zh:'4月10日临时维护公告',en:'Emergency Maintenance Apr 10',vi:'Bảo trì khẩn cấp ngày 10/4',id:'Maintenance darurat 10 Apr'}, desc:{zh:'因服务器波动进行临时维护，补偿已发放至邮箱。',en:'Compensation mailed to all players.',vi:'Đền bù đã gửi qua thư.',id:'Kompensasi telah dikirim ke email.'}, href:'news-detail.html?n=5' },
-      { m:'APR', d:'02', tags:['notice'], title:{zh:'游戏下载渠道更新说明',en:'Download Channels Updated',vi:'Cập nhật kênh tải game',id:'Saluran unduh diperbarui'}, desc:{zh:'新增官网直下载入口，支持断点续传。',en:'Official direct download with resume support.',vi:'Thêm tải trực tiếp từ trang chủ.',id:'Unduh langsung dari situs resmi.'}, href:'news-detail.html?n=6' },
+        href:'news-detail.html?n=3' },
     ];
     window.CMS = window.CMS || {};
     window.CMS.news = NEWS;
@@ -196,7 +188,7 @@
     var nf = 'ALL';
     var listEl = document.getElementById('list');
     var PICK = function (o) { return o[DKL.state.lang] || o.en || o.zh || ''; };
-    var catLabel = { maintenance: 'announce.tag.maintenance', event: 'announce.tag.event', notice: 'announce.tag.notice' };
+    var catLabel = { update: 'announce.tag.update', rule: 'announce.tag.rule' };
 
     function cardHTML(n) {
       return '<a class="row-card" href="' + DKL.esc(n.href) + '">' +
