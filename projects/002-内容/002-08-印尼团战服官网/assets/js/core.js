@@ -31,7 +31,7 @@
       note: ''
     },
     id: {
-      brand: 'DINO ISLAND', domain: 'dinoraid.com', dialCode: '62',
+      brand: 'DINOSAUR ISLAND', domain: 'dinoraid.com', dialCode: '62',
       currency: 'IDR', langs: ['id', 'zh', 'en'], defaultLang: 'id',
       country: 'ID',
       links: [
@@ -79,7 +79,7 @@
       'guest.login': 'Sign in', 'guest.register': 'Sign up',
       'site.vn': 'Vietnam', 'site.id': 'Indonesia',
       'float.qr': 'Support', 'float.download': 'Download',
-      'footer.tagline': 'Dino Island · Top-Up Center', 'footer.links': 'Links',
+      'footer.tagline': 'Dinosaur Island · Top-Up Center', 'footer.links': 'Links',
       'footer.link.recruit': 'Anchor Recruitment', 'footer.link.recruit2': 'Recruitment V2', 'footer.link.vnsite': 'Vietnam Official Site',
       'empty.default': 'No content yet', 'empty.filter': 'No matching results', 'empty.filter.clear': 'Clear filter',
       'empty.product': 'No products available, please try later', 'empty.server': 'No server available', 'empty.order': 'No orders yet', 'empty.order.cta': 'Top up',
@@ -92,7 +92,7 @@
       'guest.login': 'Masuk', 'guest.register': 'Daftar',
       'site.vn': 'Vietnam', 'site.id': 'Indonesia',
       'float.qr': 'CS', 'float.download': 'Unduh',
-      'footer.tagline': 'Dino Island · Pusat Top Up', 'footer.links': 'Tautan',
+      'footer.tagline': 'Dinosaur Island · Pusat Top Up', 'footer.links': 'Tautan',
       'footer.link.recruit': 'Rekrut Streamer', 'footer.link.recruit2': 'Rekrut V2', 'footer.link.vnsite': 'Situs Vietnam',
       'empty.default': 'Belum ada konten, mohon tunggu', 'empty.filter': 'Tidak ada hasil yang cocok', 'empty.filter.clear': 'Hapus filter',
       'empty.product': 'Belum ada paket top up, coba lagi nanti', 'empty.server': 'Belum ada server tersedia', 'empty.order': 'Belum ada pesanan', 'empty.order.cta': 'Top up',

@@ -27,7 +27,7 @@
 
 | 维度 | VN 站 | ID 站 |
 |------|-------|-------|
-| 品牌 | ĐẢO KHỦNG LONG | DINO ISLAND |
+| 品牌 | ĐẢO KHỦNG LONG | DINOSAUR ISLAND |
 | 域名 | `daokhunglong.vn` | `dinoraid.com` |
 | `dialCode` | `84` | `62` |
 | 语言白名单 | `vi` / `zh` / `en`（默认 `vi`） | `id` / `zh` / `en`（默认 `id`） |
