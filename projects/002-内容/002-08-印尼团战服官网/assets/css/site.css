@@ -427,9 +427,6 @@ select.input { padding-left: 13px; }
 .foot-main { display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--gap-lg); padding-block: 40px 32px; align-items: start; }
 .foot-brand-name { font-family: var(--font-display); font-size: 26px; font-weight: 600; letter-spacing: .01em; }
 .foot-brand-tag { margin-top: 6px; color: var(--muted); font-size: 13px; }
-.foot-nav { display: flex; gap: 22px; margin-top: 18px; flex-wrap: wrap; }
-.foot-nav a { font-size: 13px; color: var(--muted); transition: color .15s; }
-.foot-nav a:hover { color: var(--accent); }
 .foot-links { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
 .foot-links-title { font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .foot-links-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
