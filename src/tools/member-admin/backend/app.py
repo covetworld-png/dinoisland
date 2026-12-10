@@ -3425,20 +3425,18 @@ def paycode_generate():
             batch_id = cur.lastrowid
             results, ok_n, err_n, total_amt = [], 0, 0, 0
 
-            def _fail(emp_no, amount, error, name=""):
-                """失败行入库（status='failed'），批次历史持久可见失败原因。"""
+            def _fail(emp_no, amount_vnd, error, name=""):
+                """失败行入库（status='failed'），批次历史持久可见失败原因。
+                amount_vnd 为换算后的 VND 值（无法换算时传 None，不展示金额）。"""
                 nonlocal err_n
                 err_n += 1
                 rec = {"emp_no": emp_no, "ok": False, "error": error}
                 if name:
                     rec["name"] = name
-                if amount is not None and amount != "":
-                    rec["amount"] = amount
+                if amount_vnd is not None:
+                    rec["amount"] = amount_vnd
                 results.append(rec)
-                try:
-                    amt_val = int(float(str(amount).replace(",", "").strip() or 0))
-                except (ValueError, TypeError):
-                    amt_val = 0
+                amt_val = int(amount_vnd) if amount_vnd is not None else 0
                 curf = db.execute(
                     "INSERT INTO pay_records(batch_id, emp_no, amount, status, paid_at, paid_by, remark, payload, updated_at) "
                     "VALUES(?,?,?,'failed','','',?,'',?)",
@@ -3454,13 +3452,13 @@ def paycode_generate():
                 if emp_no.isdigit() and len(emp_no) < 5:
                     emp_no = emp_no.zfill(5)
                 try:
-                    # 原始文档金额单位为 K 盾（1 K 盾 = 1,000 VND），导入自动换算
+                    # 原始文档金额单位为 K 盾（1 K 盾 = 1,000 VND），导入自动换算；负数=扣回/冲正
                     amount = int(float(str(amount).replace(",", "").strip() or 0) * 1000)
                 except (ValueError, TypeError):
-                    _fail(emp_no, amt_raw, f"金额非法: {amt_raw}")
+                    _fail(emp_no, None, f"金额非法: {amt_raw}")
                     continue
-                if amount <= 0:
-                    _fail(emp_no, amt_raw, f"金额须大于0(K盾): {amt_raw}")
+                if amount == 0:
+                    _fail(emp_no, 0, "金额不能为0(K盾)")
                     continue
                 emp, account, bank = _pay_resolve_emp(db, emp_no)
                 if not emp:
@@ -3469,6 +3467,20 @@ def paycode_generate():
                 name = _pay_name(emp, emp_no)
                 if not account:
                     _fail(emp_no, amount, "该员工未填收款账号", name=name)
+                    continue
+                if amount < 0:
+                    # 负数（扣回/冲正）：入库留痕并冲减批次合计；VietQR 金额不能为负，故不生成 payload
+                    cur2 = db.execute(
+                        "INSERT INTO pay_records(batch_id, emp_no, amount, status, paid_at, paid_by, remark, payload, split_idx, split_total, updated_at) "
+                        "VALUES(?,?,?,'unpaid','','','', '',0,0,?)",
+                        (batch_id, emp_no, amount, now_ts))
+                    results.append({"id": cur2.lastrowid, "emp_no": emp_no, "name": name,
+                                    "account": account, "bank": bank, "amount": amount,
+                                    "payload": "", "status": "unpaid", "paid_at": "", "paid_by": "",
+                                    "remark": "", "ok": True, "negative": True,
+                                    "error": "负数金额（扣回/冲正），不生成收款码"})
+                    ok_n += 1
+                    total_amt += amount
                     continue
                 bin_code = vietqr.normalize_bank(bank)
                 if not bin_code:
@@ -3629,7 +3641,9 @@ def paycode_records_update():
         if not row:
             return jsonify({"ok": False, "error": "记录不存在"}), 404
         if status == "paid" and (not row["payload"] or row["status"] == "failed"):
-            return jsonify({"ok": False, "error": "失败行不能标记已发"}), 400
+            if row["status"] == "failed":
+                return jsonify({"ok": False, "error": "失败行不能标记已发"}), 400
+            return jsonify({"ok": False, "error": "负数金额行无收款码，不能标记已发"}), 400
         cur = db.execute("UPDATE pay_records SET status=?, paid_at=?, paid_by=?, updated_at=? WHERE id=?",
                          (status, paid_at, paid_by, now_ts, rec_id))
         db.commit()

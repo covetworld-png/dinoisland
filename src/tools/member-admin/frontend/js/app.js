@@ -7758,7 +7758,7 @@ function renderPayCodePage() {
     +       '<button class="btn btn-primary btn-sm" id="paycodeGenBtn" disabled><i class="fas fa-qrcode"></i> 生成收款码</button>'
     +       '<button class="btn btn-sm" id="paycodeTplBtn">下载模板</button>'
     +     '</div>'
-    +     '<p style="font-size:12px;color:#6b7280;margin:8px 0 0">每行生成一个「带金额 VietQR」：手机银行/支付 App 扫码后自动带出收款账号+金额；逐张核对后付款，可标记【已发】留痕；每次生成自动归档为一个批次，可到「批次历史」重开。员工编号须与「直播员工-员工编号」一致（支持 57 或 00057，自动补零）；<b>金额以 K 盾为单位</b>（1 K 盾 = 1,000 VND，如 3000 表示 3,000,000 VND），导入时自动换算。</p>'
+    +     '<p style="font-size:12px;color:#6b7280;margin:8px 0 0">每行生成一个「带金额 VietQR」：手机银行/支付 App 扫码后自动带出收款账号+金额；逐张核对后付款，可标记【已发】留痕；每次生成自动归档为一个批次，可到「批次历史」重开。员工编号须与「直播员工-员工编号」一致（支持 57 或 00057，自动补零）；<b>金额以 K 盾为单位</b>（1 K 盾 = 1,000 VND，如 3000 表示 3,000,000 VND），导入时自动换算；<b>负数表示扣回/冲正</b>（如 -5 = -5,000 VND），负数行入库并冲减批次合计，但不生成收款码。</p>'
     +   '</div>'
     + '</div>'
     + '<div id="paycodeBody"><p style="color:#9ca3af;font-size:13px">上传文件后点击「生成收款码」，或在「批次历史」查看过往批次。</p></div>';
@@ -7898,10 +7898,23 @@ async function paycodeRender(d) {
       ? 'background:#f0fdf4;border:2px solid #16a34a;border-radius:10px;padding:12px;width:230px;display:flex;flex-direction:column;align-items:center;gap:6px'
       : 'background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px;width:230px;display:flex;flex-direction:column;align-items:center;gap:6px');
     if (!it.payload) {
+      // 负数行（扣回/冲正）amount 为负 VND，单位仍是 VND；同时标注 K 盾原值以免误解
+      const amtVnd = (it.amount === null || it.amount === undefined || it.amount === '') ? null : Number(it.amount);
+      const amtHtml = amtVnd
+        ? '<span style="font-size:13px;font-weight:600">' + fmtVND(amtVnd) + ' VND</span>'
+          + (amtVnd < 0
+            ? '<span style="font-size:11px;color:#9ca3af">（' + fmtVND(amtVnd / 1000) + ' K盾）</span>'
+            : '')
+        : '';
       card.innerHTML = '<b style="font-size:13px">' + esc(it.emp_no) + '</b>'
         + (it.name ? '<span style="font-size:12px;color:#6b7280">' + esc(it.name) + '</span>' : '')
-        + '<span style="font-size:12px;color:#dc2626">' + esc(it.error || '失败') + '</span>'
-        + (it.amount ? '<span style="font-size:13px;font-weight:600">' + fmtVND(it.amount) + ' VND</span>' : '');
+        + '<span style="font-size:12px;color:' + (it.negative ? '#b45309' : '#dc2626') + '">'
+        + esc(it.error || '失败') + '</span>'
+        + amtHtml;
+      if (it.negative) {
+        card.style.background = '#fffbeb';
+        card.style.border = '1px solid #fcd34d';
+      }
     } else {
       const qrWrap = document.createElement('div');
       qrWrap.style.cssText = 'display:none;margin-top:2px;text-align:center';
