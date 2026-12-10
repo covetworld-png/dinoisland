@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Đơn hàng · My Orders</title>
   <script src="assets/js/core.v20261220.js?v=20261220"></script>
+  <script src="assets/js/fa-paths.v20261220.js?v=20261220"></script>
   <link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
   <style>
     /* ================= ORDERS-PAGE 页特有（模块化迁移后保留） ================= */
@@ -50,6 +51,7 @@
     .pg[disabled] { opacity: .4; cursor: not-allowed; }
     .empty { text-align: center; padding: 64px 24px 88px; color: var(--muted); }
     .empty .ic { font-size: 40px; margin-bottom: 14px; opacity: .5; }
+    .empty .ic svg { width: 40px; height: 40px; }
     [data-theme="light"] .st-PENDING_PAYMENT { background: color-mix(in oklch, #a8791f 12%, transparent); color: #8a6115; }
     [data-theme="light"] .st-PAID { background: color-mix(in oklch, #2f6fd0 12%, transparent); color: #2f6fd0; }
     [data-theme="light"] .st-SHIPPED { background: color-mix(in oklch, #1f9a52 12%, transparent); color: #1f9a52; }
@@ -296,6 +298,12 @@
     }
 
     /* ---------- 空态 ---------- */
+    /* Font Awesome 图标（viewBox 0 0 512 512） */
+    function faIcon(name) {
+      var P = window.FA_PATHS || {};
+      var d = P[name] || P.gift || '';
+      return '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
+    }
     function emptyHTML(kind) {
       if (kind === 'login') {
         var u = new URL('login.html', location.href);
@@ -305,7 +313,7 @@
           '<div style="text-align:center;padding-bottom:40px"><a class="btn btn-primary" href="' + u.pathname + u.search + '">' + DKL.t('guest.login') + '</a></div>';
       }
       if (kind === 'empty') {
-        return '<div class="empty"><div class="ic">📦</div><div>' + DKL.t('empty.title') + '</div>' +
+        return '<div class="empty"><div class="ic">' + faIcon('box') + '</div><div>' + DKL.t('empty.title') + '</div>' +
           '<div style="font-size:12px;margin-top:6px">' + DKL.t('empty.desc') + '</div></div>';
       }
       // 筛选空

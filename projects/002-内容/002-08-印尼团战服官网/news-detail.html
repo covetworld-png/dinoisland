@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>公告详情 · News Detail</title>
   <script src="assets/js/core.v20261220.js?v=20261220"></script>
+  <script src="assets/js/fa-paths.v20261220.js?v=20261220"></script>
   <script src="assets/js/news-data.v20261216.js?v=20261216"></script>
   <link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
   <style>
@@ -28,6 +29,7 @@
     .article .body .warn-box { background: color-mix(in oklch, #d4a843 10%, transparent); border: 1px solid color-mix(in oklch, #d4a843 25%, transparent); border-radius: var(--radius); padding: 14px 16px; margin: 18px 0; font-size: 13.5px; color: var(--accent-2); }
     .article .att { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); margin: 16px 0; background: var(--surface); }
     .article .att .icon { font-size: 18px; }
+    .article .att .icon svg { width: 15px; height: 15px; color: var(--accent-2); vertical-align: -2px; }
     .article .att .nm { font-size: 13px; font-weight: 600; }
     .article .att .sz { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
     .article .back { display: inline-flex; align-items: center; gap: 8px; margin-top: 30px; font-size: 13px; color: var(--accent-2); }
@@ -195,8 +197,10 @@
         return;
       }
       if (ndCur) ndCur.textContent = PICK(art.title);
+      var P = window.FA_PATHS || {};
+      var attIc = '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="' + (P.paperclip || '') + '"/></svg>';
       var atts = (art.att || []).map(function (a) {
-        return '<div class="att"><span class="icon">📎</span>' +
+        return '<div class="att"><span class="icon">' + attIc + '</span>' +
           '<div><div class="nm">' + DKL.esc(a.nm) + '</div><div class="sz">' + DKL.esc(a.sz) + '</div></div>' +
           '<span style="margin-left:auto;color:var(--accent-2);font-size:12px">' + DKL.esc(DKL.t('att.dl')) + '</span>' +
         '</div>';

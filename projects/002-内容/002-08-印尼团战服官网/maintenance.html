@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>维护中 · Maintenance</title>
   <script src="assets/js/core.v20261220.js?v=20261220"></script>
+  <script src="assets/js/fa-paths.v20261220.js?v=20261220"></script>
   <link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@600;800&display=swap" rel="stylesheet">
@@ -17,6 +18,7 @@
     .stat-page .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
     .stat-page .row .btn { font-size: 13px; padding: 10px 20px; }
     .content-sub { color: var(--muted); font-size: 13px; font-family: var(--font-mono); }
+    .content-sub .maint-clock { width: 15px; height: 15px; vertical-align: -2px; color: var(--accent-2); }
     .maint-ring { position: relative; width: 130px; height: 130px; margin: 0 auto 18px; }
     .maint-ring .gear { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--border); animation: spin 10s linear infinite; }
     .maint-ring .gear::before, .maint-ring .gear::after { content: ''; position: absolute; top: 50%; left: 50%; width: 34px; height: 6px; border-radius: 3px; background: var(--accent); transform-origin: left center; }
@@ -98,7 +100,7 @@
         <div class="maint-ring"><div class="gear"></div><div class="core"></div></div>
         <h1 data-i18n="title">服务器维护中</h1>
         <p data-i18n="sub">为提升游戏体验，我们正在进行例行维护。充值功能将在维护结束后恢复。</p>
-        <div class="content-sub" style="margin-bottom:24px;">🕐 2026-05-01 02:00 — 05:00 (GMT+7)</div>
+        <div class="content-sub" style="margin-bottom:24px;"><svg class="maint-clock" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M256 0a256 256 0 1 1 0 512A256 256 0 1 1 256 0zM232 120V256c0 8 4 15.5 10.7 20l96 64c11 7.4 25.9 4.4 33.3-6.7s4.4-25.9-6.7-33.3L280 243.2V120c0-13.3-10.7-24-24-24s-24 10.7-24 24z"/></svg> 2026-05-01 02:00 — 05:00 (GMT+7)</div>
         <div class="row">
           <a class="btn btn-ghost" href="index.html" data-i18n="home">返回首页</a>
         </div>

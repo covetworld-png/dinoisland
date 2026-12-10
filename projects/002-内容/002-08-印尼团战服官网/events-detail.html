@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>活动详情 · Event Detail</title>
   <script src="assets/js/core.v20261220.js?v=20261220"></script>
-  <script src="assets/js/events-data.v20261219.js?v=20261219"></script>
+  <script src="assets/js/events-data.v20261220.js?v=20261220"></script>
+  <script src="assets/js/fa-paths.v20261220.js?v=20261220"></script>
   <link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
   <style>
     /* ================= EVENTS-DETAIL 页特有（模块化迁移后保留） ================= */
     .crumb { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); padding-top: 22px; font-family: var(--font-mono); }
+    .meta svg { width: 14px; height: 14px; vertical-align: -2px; color: var(--accent-2); }
     .crumb a:hover { color: var(--accent); }
     .crumb .cur { color: var(--fg); }
     .row-tags { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -32,6 +34,7 @@
     .reward-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
     .reward-item { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
     .reward-item .ri { width: 34px; height: 34px; border-radius: 9px; background: var(--surface-2); display: grid; place-items: center; font-size: 17px; flex-shrink: 0; }
+    .reward-item .ri svg { width: 18px; height: 18px; color: var(--accent-2); }
     .reward-item .rn { font-size: 13px; font-weight: 600; }
     .reward-item .rc { font-size: 11px; color: var(--muted); }
     .article .back { display: inline-flex; align-items: center; gap: 8px; margin-top: 30px; font-size: 13px; color: var(--accent-2); }
@@ -193,6 +196,12 @@
         return '<tr><th>' + DKL.esc(r[0]) + '</th><td>' + DKL.esc(r[1]) + '</td></tr>';
       }).join('') + '</table>';
     }
+    /* Font Awesome 图标渲染（viewBox 0 0 512 512） */
+    function faIcon(name) {
+      var P = window.FA_PATHS || {};
+      var d = P[name] || P.gift || '';
+      return '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="' + d + '"/></svg>';
+    }
 
     function renderEv() {
       loadEvents();
@@ -208,14 +217,14 @@
       articleEl.innerHTML =
         '<div class="row-tags"><span class="tag ' + DKL.esc(ev.st) + '">' + DKL.esc(DKL.t(stTag[ev.st])) + '</span></div>' +
         '<h1>' + DKL.esc(PICK(ev.title)) + '</h1>' +
-        '<div class="meta"><span>🗓 ' + DKL.esc(PICK(ev.periodFull)) + '</span><span>' + DKL.esc(DKL.t('meta.src')) + '</span></div>' +
+        '<div class="meta"><span>' + faIcon('calendar') + ' ' + DKL.esc(PICK(ev.periodFull)) + '</span><span>' + DKL.esc(DKL.t('meta.src')) + '</span></div>' +
         '<div class="body">' +
           PICK(ev.body) +
           '<h2>' + DKL.esc(DKL.t('rules')) + '</h2>' +
           rulesTable(PICK(ev.rules)) +
           '<h2>' + DKL.esc(DKL.t('rewards')) + '</h2>' +
           '<div class="reward-grid">' + ev.rewards.map(function (r) {
-            return '<div class="reward-item"><div class="ri">' + DKL.esc(r[0]) + '</div>' +
+            return '<div class="reward-item"><div class="ri">' + faIcon(r[0]) + '</div>' +
               '<div><div class="rn">' + DKL.esc(r[1]) + '</div><div class="rc">' + DKL.esc(r[2]) + '</div></div></div>';
           }).join('') + '</div>' +
         '</div>' +
