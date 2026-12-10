@@ -94,6 +94,7 @@
     .tier-card {
       --tier-color: var(--accent);
       position: relative; overflow: hidden; cursor: pointer;
+      display: flex; flex-direction: column;
       background:
         repeating-linear-gradient(115deg, transparent 0 20px, color-mix(in oklch, var(--fg) 2%, transparent) 20px 21px),
         radial-gradient(130% 100% at 100% 0%, color-mix(in oklch, var(--tier-color) 9%, transparent), transparent 62%),
@@ -151,9 +152,21 @@
     .trust-item b { color: var(--fg); font-weight: 600; }
     @media (max-width: 640px) { .trust-strip { gap: var(--gap-md); } }
     .tier-desc { margin-top: 4px; font-size: 12.5px; color: var(--muted); }
-    .tier-name { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed color-mix(in oklch, var(--tier-color) 30%, var(--border)); font-size: 13px; color: var(--muted); }
+    .tier-name { margin: 14px 0 10px; padding-top: 12px; border-top: 1px dashed color-mix(in oklch, var(--tier-color) 30%, var(--border)); font-size: 13px; color: var(--muted); }
+    /* 赠送行（单笔充送活动）：绿色胶囊，与金色主色区分 */
+    .tier-gift {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 10px; padding: 5px 11px;
+      border-radius: 999px; line-height: 1;
+      font-size: 12px; font-weight: 600;
+      color: var(--ok);
+      background: color-mix(in oklch, var(--ok) 12%, transparent);
+      border: 1px solid color-mix(in oklch, var(--ok) 28%, transparent);
+    }
+    .tier-gift b { font-family: var(--font-num); font-size: 15px; font-weight: 700; }
+    .tier-gift .coin-unit { font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
     .tier-card { cursor: pointer; }
-    .tier-cta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 10px; font-size: 12.5px; color: var(--muted); transition: color .15s; }
+    .tier-cta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: auto; font-size: 12.5px; color: var(--muted); transition: color .15s; }
     .tier-cta svg { width: 14px; height: 14px; transition: transform .15s; }
     .tier-card:hover .tier-cta { color: var(--accent); }
     .tier-card:hover .tier-cta svg { transform: translateX(3px); }
@@ -740,6 +753,7 @@
         'server.loading': '正在加载区服…', 'server.retry': '区服加载失败，点击重试', 'server.empty': '暂无可选区服',
         'section.topup': '充值补给',
         'tier.cta': '立即充值',
+        'tier.gift': '额外赠送',
         'tier.coinunit': '金币',
         'tier.bonus.tip': '相对最低档的兑率提升',
         'tier.loading': '正在加载商品…', 'tier.error': '商品加载失败', 'tier.retry': '重新加载', 'tier.empty': '暂无可售商品',
@@ -770,6 +784,7 @@
         'server.loading': 'Đang tải máy chủ…', 'server.retry': 'Tải máy chủ thất bại, nhấn để thử lại', 'server.empty': 'Chưa có máy chủ khả dụng',
         'section.topup': 'Nạp Xu',
         'tier.cta': 'Nạp ngay',
+        'tier.gift': 'Hoàn thêm',
         'tier.coinunit': 'Xu',
         'tier.bonus.tip': 'Tỷ lệ quy đổi cao hơn gói thấp nhất',
         'tier.loading': 'Đang tải sản phẩm…', 'tier.error': 'Tải sản phẩm thất bại', 'tier.retry': 'Tải lại', 'tier.empty': 'Chưa có sản phẩm',
@@ -800,6 +815,7 @@
         'server.loading': 'Loading servers…', 'server.retry': 'Failed to load servers, tap to retry', 'server.empty': 'No server available',
         'section.topup': 'Top Up',
         'tier.cta': 'Top Up',
+        'tier.gift': 'Extra bonus',
         'tier.coinunit': 'Coins',
         'tier.bonus.tip': 'Better rate than the lowest tier',
         'tier.loading': 'Loading products…', 'tier.error': 'Failed to load products', 'tier.retry': 'Reload', 'tier.empty': 'No products available',
@@ -830,6 +846,7 @@
         'server.loading': 'Memuat server…', 'server.retry': 'Gagal memuat server, ketuk untuk coba lagi', 'server.empty': 'Belum ada server tersedia',
         'section.topup': 'Top Up',
         'tier.cta': 'Top Up',
+        'tier.gift': 'Bonus ekstra',
         'tier.coinunit': 'Koin',
         'tier.bonus.tip': 'Rasio lebih baik dari paket terendah',
         'tier.loading': 'Memuat produk…', 'tier.error': 'Gagal memuat produk', 'tier.retry': 'Muat ulang', 'tier.empty': 'Belum ada produk',
@@ -877,6 +894,17 @@
      * 商品数量由服务端决定，不截断；超出 7 档后沿用紫金 */
     var TIER_CLS = ['tier-white', 'tier-green', 'tier-blue', 'tier-yellow', 'tier-red', 'tier-purple', 'tier-platinum'];
 
+    /* ---------- 单笔充送：赠送金额 ----------
+     * 配置源：优先取服务端 Product.bonusGold（服务端上线后自动生效）；
+     * 未下发时回退本地表（仅用于展示预览，正式活动以服务端配置为准）。
+     * 键 = 商品金币数，值 = 额外赠送兽币数（低于活动门槛的档位填 0，不展示赠送行） */
+    var GIFT_BY_GOLD = { 50: 0, 100: 0, 1000: 40, 5000: 400 };
+    function giftOf(p) {
+      if (!p) return 0;
+      if (p.bonusGold != null) return Math.max(0, Number(p.bonusGold) || 0);
+      return GIFT_BY_GOLD[Number(p.gold)] || 0;
+    }
+
     /* ---------- 档位卡渲染（严格来自服务端，无静态回退） ---------- */
     function bonusOf(base, priceNum, coins) {
       if (!base || !priceNum) return 0;
@@ -902,6 +930,7 @@
         '<div class="tier-price-row"><span class="tier-price">' + DKL.esc(t.priceText) + ' ' + DKL.esc(s.currency) + '</span>' +
         (bonus ? '<span class="tier-bonus" title="' + DKL.esc(DKL.t('tier.bonus.tip')) + '">+' + bonus + '%</span>' : '') + '</div>' +
         (t.desc ? '<div class="tier-desc">' + DKL.esc(t.desc) + '</div>' : '') +
+        (t.gift ? '<div class="tier-gift">🎁 ' + DKL.esc(DKL.t('tier.gift')) + ' <b>+' + fmt(t.gift) + '</b><span class="coin-unit">' + DKL.esc(t.unit) + '</span></div>' : '') +
         '<p class="tier-name">' + DKL.esc(t.name) + '</p>' +
         '<span class="tier-cta">' + DKL.esc(DKL.t('tier.cta')) + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span>' +
         '</div>';
@@ -920,7 +949,7 @@
         return {
           productId: p.productId, coins: p.gold, unit: DKL.t('tier.coinunit'),
           priceText: fmt(p.price.units), currency: p.price.currencyCode || S().currency,
-          cls: cls, desc: p.description || null,
+          cls: cls, desc: p.description || null, gift: giftOf(p),
           badge: isLast ? 'value' : (i === 1 ? 'popular' : null),
           apex: isLast,
           name: p.displayName
@@ -1091,6 +1120,7 @@
           payKv(DKL.t('pay.product'), DKL.esc(p.name)) +
           payKv(DKL.t('pay.server'), DKL.esc(paySel.serverName)) +
           payKv(DKL.t('pay.gold'), '+' + fmt(p.coins)) +
+          (p.gift ? payKv(DKL.t('tier.gift'), '<span style="color:var(--ok);font-weight:700">+' + fmt(p.gift) + ' ' + DKL.esc(DKL.t('tier.coinunit')) + '</span>') : '') +
           payKv(DKL.t('pay.amount'), payPnum(p), true) +
         '</div>' +
         '<div class="pay-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><span>' + DKL.esc(DKL.t('notice.payonce')) + '</span></div>' +
@@ -1115,6 +1145,7 @@
         '<div class="pay-kv">' +
           payKv(DKL.t('pay.product'), DKL.esc(p.name)) +
           payKv('Order', '<span style="font-family:var(--font-mono)">' + DKL.esc(o.orderId) + '</span>') +
+          (p.gift ? payKv(DKL.t('tier.gift'), '<span style="color:var(--ok);font-weight:700">+' + fmt(p.gift) + ' ' + DKL.esc(DKL.t('tier.coinunit')) + '</span>') : '') +
           payKv(DKL.t('pay.amount'), fmt(o.price ? o.price.units : p.priceNum) + ' ' + DKL.esc(p.currency), true) +
         '</div>' +
         '<div class="pay-actions">' +
@@ -1158,7 +1189,8 @@
         name: product ? product.displayName : '',
         coins: product ? product.gold : 0,
         priceNum: product && product.price ? product.price.units : 0,
-        currency: product && product.price ? (product.price.currencyCode || S().currency) : S().currency
+        currency: product && product.price ? (product.price.currencyCode || S().currency) : S().currency,
+        gift: product ? giftOf(product) : 0
       };
       if (!p.productId) {   // 静态兜底卡（API 不可用）无真实商品
         paySel = null;
@@ -1168,7 +1200,7 @@
       }
       paySel = {
         productId: p.productId, name: p.name, coins: p.coins, priceNum: p.priceNum,
-        currency: p.currency, gameServerId: gameServerId, serverName: serverName || ''
+        currency: p.currency, gameServerId: gameServerId, serverName: serverName || '', gift: p.gift
       };
       payBodyEl().innerHTML = payConfirmHTML(p);
       payShow();
