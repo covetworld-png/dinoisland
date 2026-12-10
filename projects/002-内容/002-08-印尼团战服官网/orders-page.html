@@ -183,6 +183,7 @@
         'f.all':'全部','f.pending':'待支付','f.paid':'已支付','f.shipped':'已发货','f.expired':'已超时','f.cancelled':'已取消','f.failed':'失败',
         'st.PENDING_PAYMENT':'待支付','st.PAID':'已支付','st.SHIPPED':'已发货','st.EXPIRED':'已超时','st.CANCELLED':'已取消','st.FAILED':'失败','st.unknown':'未知状态',
         'oc.server':'区服','oc.product':'商品','oc.pay':'去支付','oc.detail':'查看详情','oc.again':'重新支付',
+        'oc.reship':'重新发货','oc.reship.doing':'处理中…','oc.reship.ok':'已重新发货','oc.reship.fail':'发货失败，请稍后重试',
         'empty.title':'暂无订单','empty.desc':'完成首笔充值开启你的恐龙之旅','pg.prev':'上一页','pg.next':'下一页',
         'tier.coinunit':'金币',
         'orders.login':'请先登录后查看订单' },
@@ -190,6 +191,7 @@
         'f.all':'Tất cả','f.pending':'Chờ thanh toán','f.paid':'Đã thanh toán','f.shipped':'Đã giao','f.expired':'Hết hạn','f.cancelled':'Đã huỷ','f.failed':'Thất bại',
         'st.PENDING_PAYMENT':'Chờ thanh toán','st.PAID':'Đã thanh toán','st.SHIPPED':'Đã giao','st.EXPIRED':'Hết hạn','st.CANCELLED':'Đã huỷ','st.FAILED':'Thất bại','st.unknown':'Không xác định',
         'oc.server':'Máy chủ','oc.product':'Gói','oc.pay':'Thanh toán','oc.detail':'Xem chi tiết','oc.again':'Thanh toán lại',
+        'oc.reship':'Gửi lại','oc.reship.doing':'Đang xử lý…','oc.reship.ok':'Đã gửi lại','oc.reship.fail':'Gửi thất bại, vui lòng thử lại sau',
         'empty.title':'Chưa có đơn','empty.desc':'Nạp lần đầu để bắt đầu hành trình','pg.prev':'Trước','pg.next':'Sau',
         'tier.coinunit':'Xu',
         'orders.login':'Vui lòng đăng nhập để xem đơn hàng' },
@@ -197,6 +199,7 @@
         'f.all':'All','f.pending':'Pending','f.paid':'Paid','f.shipped':'Shipped','f.expired':'Expired','f.cancelled':'Cancelled','f.failed':'Failed',
         'st.PENDING_PAYMENT':'Pending','st.PAID':'Paid','st.SHIPPED':'Shipped','st.EXPIRED':'Expired','st.CANCELLED':'Cancelled','st.FAILED':'Failed','st.unknown':'Unknown',
         'oc.server':'Server','oc.product':'Pack','oc.pay':'Pay now','oc.detail':'Details','oc.again':'Pay again',
+        'oc.reship':'Reship','oc.reship.doing':'Processing…','oc.reship.ok':'Reshipped','oc.reship.fail':'Reship failed, please try again later',
         'empty.title':'No orders yet','empty.desc':'Make your first top-up to begin','pg.prev':'Prev','pg.next':'Next',
         'tier.coinunit':'Coins',
         'orders.login':'Please sign in to view orders' },
@@ -204,6 +207,7 @@
         'f.all':'Semua','f.pending':'Menunggu','f.paid':'Dibayar','f.shipped':'Dikirim','f.expired':'Kadaluarsa','f.cancelled':'Dibatalkan','f.failed':'Gagal',
         'st.PENDING_PAYMENT':'Menunggu','st.PAID':'Dibayar','st.SHIPPED':'Dikirim','st.EXPIRED':'Kadaluarsa','st.CANCELLED':'Dibatalkan','st.FAILED':'Gagal','st.unknown':'Tidak diketahui',
         'oc.server':'Server','oc.product':'Paket','oc.pay':'Bayar','oc.detail':'Detail','oc.again':'Bayar ulang',
+        'oc.reship':'Kirim ulang','oc.reship.doing':'Memproses…','oc.reship.ok':'Berhasil dikirim ulang','oc.reship.fail':'Gagal mengirim ulang, coba lagi nanti',
         'empty.title':'Belum ada pesanan','empty.desc':'Top-up pertama untuk memulai','pg.prev':'Sebelum','pg.next':'Berikut',
         'tier.coinunit':'Koin',
         'orders.login':'Silakan masuk untuk melihat pesanan' }
@@ -269,10 +273,12 @@
       var st = String(o.status || '');
       var stLabel = DKL.t('st.' + st);
       if (stLabel === 'st.' + st) stLabel = st;          // 未知状态显示原文，不显示 i18n key
-      /* 仅待支付且有收银台地址时提供「去支付」；历史订单无任何操作按钮 */
+      /* 仅待支付且有收银台地址时提供「去支付」；已支付未发货提供「重新发货」；其余无操作按钮 */
       var act = '';
       if (st === 'PENDING_PAYMENT' && o.cashierUrl) {
         act = '<a class="btn btn-primary btn-sm" href="' + DKL.esc(o.cashierUrl) + '" target="_blank" rel="noopener">' + DKL.t('oc.pay') + '</a>';
+      } else if (st === 'PAID') {
+        act = '<button type="button" class="btn btn-outline btn-sm" data-reship="' + DKL.esc(o.orderId || '') + '">' + DKL.t('oc.reship') + '</button>';
       }
       var pname = o.productName || (o.productId != null ? (productNames[o.productId] || ('#' + o.productId)) : '');
       var sname = o.serverName || (o.gameServerId ? (serverNames[o.gameServerId] || o.gameServerId) : '');
@@ -361,6 +367,56 @@
       });
     }
 
+    /* ---------- 轻提示 ---------- */
+    function showToast(text, ok) {
+      var el = document.getElementById('oc-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'oc-toast';
+        el.style.cssText = 'position:fixed;left:50%;bottom:32px;transform:translateX(-50%);padding:12px 22px;border-radius:10px;font-size:14px;line-height:1.4;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:opacity .35s;max-width:90vw;text-align:center;pointer-events:none;';
+        document.body.appendChild(el);
+      }
+      el.style.background = ok ? '#2f9e44' : '#c92a2a';
+      el.style.color = '#fff';
+      el.textContent = text;
+      el.style.opacity = '1';
+      clearTimeout(el._t);
+      el._t = setTimeout(function () { el.style.opacity = '0'; }, 3500);
+    }
+
+    /* ---------- 重新发货（PAID → 补发） ----------
+     * 依赖后端 POST /v1/admin/reship?orderId=；当前为 admin 接口，
+     * 后端提供用户侧补发接口后替换路径即可。 */
+    function reshipOrder(orderId, btn) {
+      if (!orderId || btn.disabled) return;
+      var oldLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = DKL.t('oc.reship.doing');
+      fetch(DKL.api.apiUrl + '/admin/reship?orderId=' + encodeURIComponent(orderId), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', AuthToken: DKL.api.getToken() },
+        credentials: 'omit'
+      }).then(function (res) {
+        if (res.status === 401) { DKL.api.logoutLocal(); renderOrders(); return; }
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (res.ok) {
+            showToast(DKL.t('oc.reship.ok'), true);
+            orders.forEach(function (o) { if (o.orderId === orderId) o.status = 'SHIPPED'; });
+            renderOrders();
+          } else {
+            var msg = (data && data.error && (data.error.message || data.error.status)) || ('HTTP ' + res.status);
+            showToast(DKL.t('oc.reship.fail') + '（' + msg + '）', false);
+            btn.disabled = false;
+            btn.textContent = oldLabel;
+          }
+        });
+      }).catch(function () {
+        showToast(DKL.t('oc.reship.fail'), false);
+        btn.disabled = false;
+        btn.textContent = oldLabel;
+      });
+    }
+
     /* ---------- 事件 ---------- */
     function bindFilters() {
       var fw = document.getElementById('order-filters');
@@ -391,15 +447,19 @@
           }
         }
       });
-      // 筛选空态「清除筛选」按钮（事件委托，避免空态分支后未绑定）
+      // 卡片内操作（事件委托）：「清除筛选」、重新发货
       listEl.addEventListener('click', function (e) {
-        if (e.target.id !== 'clear-filter') return;
-        filter = 'ALL';
-        pageStart = 0;
-        document.querySelectorAll('#order-filters .fil').forEach(function (x) {
-          x.classList.toggle('on', x.dataset.f === filter);
-        });
-        renderOrders();
+        if (e.target.id === 'clear-filter') {
+          filter = 'ALL';
+          pageStart = 0;
+          document.querySelectorAll('#order-filters .fil').forEach(function (x) {
+            x.classList.toggle('on', x.dataset.f === filter);
+          });
+          renderOrders();
+          return;
+        }
+        var rbtn = e.target.closest('[data-reship]');
+        if (rbtn) reshipOrder(rbtn.getAttribute('data-reship'), rbtn);
       });
     }
 
