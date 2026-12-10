@@ -965,12 +965,15 @@
     }
 
     /* API 商品 → 归一化档位（不依赖 API 返回顺序）
-     * 排序：① 正式充值包（PACKAGE 且金币 > 0）按金币升序在前
-     *       ② 签到卡等非 PACKAGE 商品（青色 + Super Value）
-     *       ③ 零金币 PACKAGE（支付测试包）恒排最后
-     * Best Value + 紫金流光仅授予金币最大的正式充值包；普通包颜色梯度只按正式档计数 */
+     * 测试商品判定（前端自定规则）：displayName 或 description 含「测试」或 test（不区分大小写）
+     * 排序：① 正式充值包（按金币升序）→ ② 签到卡等非 PACKAGE（青色 + Super Value）→ ③ 测试商品（恒最后）
+     * 测试商品不参与金币排序、不参与 Popular/Best Value/紫金判定，也不参与赠送基准计算 */
+    function isTest(p) {
+      if (!p) return false;
+      var txt = ((p.displayName || '') + ' ' + (p.description || '')).toLowerCase();
+      return txt.indexOf('测试') !== -1 || txt.indexOf('test') !== -1;
+    }
     function isCheckin(p) { return !!(p && p.type && p.type !== 'PACKAGE'); }
-    function isZeroGold(p) { return Number(p.gold) <= 0; }
     function normApiTiers(products) {
       var valid = products.filter(function (p) {
         return p && p.displayName && String(p.displayName).trim() !== ''
@@ -978,28 +981,28 @@
           && p.price && p.price.units != null && Number(p.price.units) > 0;
       });
       valid = valid.slice().sort(function (a, b) {
-        var ra = isCheckin(a) ? 1 : (isZeroGold(a) ? 2 : 0);
-        var rb = isCheckin(b) ? 1 : (isZeroGold(b) ? 2 : 0);
+        var ra = isTest(a) ? 2 : (isCheckin(a) ? 1 : 0);
+        var rb = isTest(b) ? 2 : (isCheckin(b) ? 1 : 0);
         if (ra !== rb) return ra - rb;
         return Number(a.gold) - Number(b.gold);
       });
       var packs = valid;
       var lastPkg = -1;
       for (var i = 0; i < packs.length; i++) {
-        if (!isCheckin(packs[i]) && !isZeroGold(packs[i])) lastPkg = i;
+        if (!isTest(packs[i]) && !isCheckin(packs[i])) lastPkg = i;   // 金币最大的正式档
       }
       var pkgIdx = -1;
       var norm = packs.map(function (p, i) {
-        var chk = isCheckin(p);
-        var zero = !chk && isZeroGold(p);
-        if (!chk && !zero) pkgIdx++;
-        var cls = chk ? 'tier-cyan' : (zero ? 'tier-white' : TIER_CLS[Math.min(pkgIdx, TIER_CLS.length - 1)]);
-        var isLast = !chk && !zero && i === lastPkg;
+        var chk = isCheckin(p), tst = isTest(p);
+        var role = chk ? 'checkin' : (tst ? 'test' : 'pkg');
+        if (role === 'pkg') pkgIdx++;
+        var cls = role === 'checkin' ? 'tier-cyan' : (role === 'test' ? 'tier-white' : TIER_CLS[Math.min(pkgIdx, TIER_CLS.length - 1)]);
+        var isLast = role === 'pkg' && i === lastPkg;
         return {
           productId: p.productId, coins: p.gold, unit: DKL.t('tier.coinunit'),
           priceText: fmt(p.price.units), currency: p.price.currencyCode || S().currency,
-          cls: cls, desc: p.description || null, gift: giftOf(p),
-          badge: chk ? 'super' : (isLast ? 'value' : (pkgIdx === 1 ? 'popular' : null)),
+          cls: cls, role: role, desc: p.description || null, gift: giftOf(p),
+          badge: role === 'checkin' ? 'super' : (isLast ? 'value' : (role === 'pkg' && pkgIdx === 1 ? 'popular' : null)),
           apex: isLast,
           name: p.displayName
         };
@@ -1012,7 +1015,14 @@
       if (prodState === 'ok' && apiProducts && apiProducts.length) {
         var norm = normApiTiers(apiProducts);
         if (norm.length) {
-          var base = norm[0].coins / parseFloat(norm[0].priceText.replace(/[^0-9.]/g, ''));
+          // 赠送基准 = 金币 > 0 的最小正式档（排除测试商品与签到卡，避免零金币商品污染基准）
+          var base = 0;
+          for (var bi = 0; bi < norm.length; bi++) {
+            if (norm[bi].role === 'pkg' && norm[bi].coins > 0) {
+              base = norm[bi].coins / parseFloat(norm[bi].priceText.replace(/[^0-9.]/g, ''));
+              break;
+            }
+          }
           grid.innerHTML = norm.map(function (t) {
             return tierCardHTML(t, bonusCoins(base, parseFloat(t.priceText.replace(/[^0-9.]/g, '')), t.coins));
           }).join('');
