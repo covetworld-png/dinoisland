@@ -141,7 +141,9 @@
       background: color-mix(in oklch, var(--tier-color) 14%, transparent);
       color: color-mix(in oklch, var(--tier-color) 80%, var(--fg));
       border: 1px solid color-mix(in oklch, var(--tier-color) 25%, transparent);
+      display: inline-flex; align-items: center; gap: 4px;
     }
+    .tier-bonus svg { width: 11px; height: 11px; flex-shrink: 0; }
     /* 充值区信任条 */
     .trust-strip {
       display: flex; flex-wrap: wrap; gap: var(--gap-lg);
@@ -771,7 +773,7 @@
         'tier.cta': '立即充值',
         'tier.gift': '额外赠送',
         'tier.coinunit': '金币',
-        'tier.bonus.tip': '相对最低档的兑率提升',
+        'tier.bonus.tip': '相对最低档的额外金币价值',
         'tier.loading': '正在加载商品…', 'tier.error': '商品加载失败', 'tier.retry': '重新加载', 'tier.empty': '暂无可售商品',
         'featured.tag': '进行中', 'featured.title': '限时双倍充值返利', 'featured.cta': '查看详情',
         'calendar.badge.upcoming': '即将开启', 'calendar.badge.new': '新服', 'calendar.badge.live': '进行中', 'calendar.badge.ended': '已结束',
@@ -803,7 +805,7 @@
         'tier.cta': 'Nạp ngay',
         'tier.gift': 'Hoàn thêm',
         'tier.coinunit': 'Xu',
-        'tier.bonus.tip': 'Tỷ lệ quy đổi cao hơn gói thấp nhất',
+        'tier.bonus.tip': 'Giá trị xu thêm so với gói thấp nhất',
         'tier.loading': 'Đang tải sản phẩm…', 'tier.error': 'Tải sản phẩm thất bại', 'tier.retry': 'Tải lại', 'tier.empty': 'Chưa có sản phẩm',
         'featured.tag': 'Đang diễn ra', 'featured.title': 'Hoàn Xu Gấp Đôi Có Hạn', 'featured.cta': 'Xem chi tiết',
         'calendar.badge.upcoming': 'Sắp mở', 'calendar.badge.new': 'Server mới', 'calendar.badge.live': 'Đang diễn ra', 'calendar.badge.ended': 'Đã kết thúc',
@@ -835,7 +837,7 @@
         'tier.cta': 'Top Up',
         'tier.gift': 'Extra bonus',
         'tier.coinunit': 'Coins',
-        'tier.bonus.tip': 'Better rate than the lowest tier',
+        'tier.bonus.tip': 'Extra coin value vs lowest tier',
         'tier.loading': 'Loading products…', 'tier.error': 'Failed to load products', 'tier.retry': 'Reload', 'tier.empty': 'No products available',
         'featured.tag': 'Live', 'featured.title': 'Limited-Time 2x Recharge Rebate', 'featured.cta': 'View Details',
         'calendar.badge.upcoming': 'Upcoming', 'calendar.badge.new': 'New Server', 'calendar.badge.live': 'Live', 'calendar.badge.ended': 'Ended',
@@ -867,7 +869,7 @@
         'tier.cta': 'Top Up',
         'tier.gift': 'Bonus ekstra',
         'tier.coinunit': 'Koin',
-        'tier.bonus.tip': 'Rasio lebih baik dari paket terendah',
+        'tier.bonus.tip': 'Nilai koin ekstra vs paket terendah',
         'tier.loading': 'Memuat produk…', 'tier.error': 'Gagal memuat produk', 'tier.retry': 'Muat ulang', 'tier.empty': 'Belum ada produk',
         'featured.tag': 'Berlangsung', 'featured.title': 'Cashback Top Up 2x Terbatas', 'featured.cta': 'Lihat Detail',
         'calendar.badge.upcoming': 'Segera', 'calendar.badge.new': 'Server Baru', 'calendar.badge.live': 'Berlangsung', 'calendar.badge.ended': 'Selesai',
@@ -929,10 +931,10 @@
     }
 
     /* ---------- 档位卡渲染（严格来自服务端，无静态回退） ---------- */
-    function bonusOf(base, priceNum, coins) {
+    function bonusCoins(base, priceNum, coins) {
       if (!base || !priceNum) return 0;
-      var r = Math.round((coins / priceNum / base - 1) * 100);
-      return r >= 3 ? r : 0;
+      var g = Math.round(coins - priceNum * base);   // 相对最低档的等价赠送金币
+      return g >= 3 ? g : 0;
     }
     /* 加载 / 空 / 错误 三态占位（绝不渲染假商品） */
     function tierStateHTML(kind) {
@@ -951,7 +953,7 @@
         badgeRow +
         '<div class="tier-coins">' + COIN_SVG + '<span class="num">' + fmt(t.coins) + '</span><span class="coin-unit">' + DKL.esc(t.unit) + '</span></div>' +
         '<div class="tier-price-row"><span class="tier-price">' + DKL.esc(t.priceText) + ' ' + DKL.esc(s.currency) + '</span>' +
-        (bonus ? '<span class="tier-bonus" title="' + DKL.esc(DKL.t('tier.bonus.tip')) + '">+' + bonus + '%</span>' : '') + '</div>' +
+        (bonus ? '<span class="tier-bonus" title="' + DKL.esc(DKL.t('tier.bonus.tip')) + '">' + COIN_SVG + '+' + fmt(bonus) + '</span>' : '') + '</div>' +
         (t.desc ? '<div class="tier-desc">' + DKL.esc(t.desc) + '</div>' : '') +
         (t.gift ? '<div class="tier-gift"><svg class="tier-gift-ic" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="' + ((window.FA_PATHS || {}).gift || '') + '"/></svg>' + DKL.esc(DKL.t('tier.gift')) + ' <b>+' + fmt(t.gift) + '</b><span class="coin-unit">' + DKL.esc(t.unit) + '</span></div>' : '') +
         '<p class="tier-name">' + DKL.esc(t.name) + '</p>' +
@@ -989,7 +991,7 @@
         if (norm.length) {
           var base = norm[0].coins / parseFloat(norm[0].priceText.replace(/[^0-9.]/g, ''));
           grid.innerHTML = norm.map(function (t) {
-            return tierCardHTML(t, bonusOf(base, parseFloat(t.priceText.replace(/[^0-9.]/g, '')), t.coins));
+            return tierCardHTML(t, bonusCoins(base, parseFloat(t.priceText.replace(/[^0-9.]/g, '')), t.coins));
           }).join('');
           return;
         }
