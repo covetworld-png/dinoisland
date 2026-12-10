@@ -404,6 +404,14 @@
     }
     .dl-btn:hover svg { color: var(--bg); }
     [data-theme="light"] .dl-btn:hover, [data-theme="light"] .dl-btn:hover svg { color: #fff; }
+    /* 下载入口（服务端配置）：图标 + 主标题 + 版本/大小 */
+    .dl-btn .dl-ic { width: 22px; height: 22px; flex-shrink: 0; color: var(--warn); transition: color .15s; }
+    .dl-btn .dl-txt { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+    .dl-btn .dl-name { font-size: 15px; font-weight: 600; line-height: 1.25; }
+    .dl-btn .dl-meta { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--muted); transition: color .15s; }
+    .dl-btn:hover .dl-meta { color: color-mix(in oklch, var(--bg) 78%, transparent); }
+    [data-theme="light"] .dl-btn:hover .dl-meta { color: rgba(255, 255, 255, .82); }
+    .dl-state { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 28px 16px; font-size: 14px; color: var(--muted); }
 
     /* ===== 游戏配置要求 ===== */
     .dl-req { max-width: 1000px; margin: var(--gap-lg) auto 0; }
@@ -729,7 +737,7 @@
     </div>
   </footer>
 
-  <script src="assets/js/api-client.js?v=20261212"></script>
+  <script src="assets/js/api-client.v20261220.js?v=20261220"></script>
   <script src="assets/js/analytics.js?v=20261212"></script>
   <script>
   (function () {
@@ -772,6 +780,7 @@
         'announce.tag.update': '更新', 'announce.tag.rule': '公告',
         'announce.more': '查看全部公告',
         'download.link': '游戏下载链接 {n}',
+        'download.loading': '正在加载下载链接…', 'download.error': '下载链接加载失败', 'download.retry': '重试', 'download.empty': '暂无下载链接',
         'buy.needlogin': '请先登录后充值',
         'pay.title': '充值确认', 'pay.product': '商品', 'pay.server': '区服', 'pay.gold': '金币', 'pay.amount': '金额',
         'pay.confirm': '确认充值', 'pay.creating': '正在创建订单…',
@@ -803,6 +812,7 @@
         'announce.tag.update': 'Cập nhật', 'announce.tag.rule': 'Thông báo',
         'announce.more': 'Xem tất cả thông báo',
         'download.link': 'Link tải game {n}',
+        'download.loading': 'Đang tải liên kết…', 'download.error': 'Tải liên kết thất bại', 'download.retry': 'Thử lại', 'download.empty': 'Chưa có liên kết tải',
         'buy.needlogin': 'Vui lòng đăng nhập trước khi nạp',
         'pay.title': 'Xác nhận nạp tiền', 'pay.product': 'Gói', 'pay.server': 'Máy chủ', 'pay.gold': 'Xu', 'pay.amount': 'Số tiền',
         'pay.confirm': 'Xác nhận nạp', 'pay.creating': 'Đang tạo đơn…',
@@ -834,6 +844,7 @@
         'announce.tag.update': 'Update', 'announce.tag.rule': 'Notice',
         'announce.more': 'View all news',
         'download.link': 'Game Download Link {n}',
+        'download.loading': 'Loading download links…', 'download.error': 'Failed to load download links', 'download.retry': 'Retry', 'download.empty': 'No download links yet',
         'buy.needlogin': 'Please sign in before top-up',
         'pay.title': 'Top-up confirm', 'pay.product': 'Pack', 'pay.server': 'Server', 'pay.gold': 'Coins', 'pay.amount': 'Amount',
         'pay.confirm': 'Confirm top-up', 'pay.creating': 'Creating order…',
@@ -865,6 +876,7 @@
         'announce.tag.update': 'Pembaruan', 'announce.tag.rule': 'Info',
         'announce.more': 'Lihat semua pengumuman',
         'download.link': 'Link download game {n}',
+        'download.loading': 'Memuat tautan unduhan…', 'download.error': 'Gagal memuat tautan unduhan', 'download.retry': 'Coba lagi', 'download.empty': 'Belum ada tautan unduhan',
         'buy.needlogin': 'Silakan masuk sebelum top up',
         'pay.title': 'Konfirmasi top-up', 'pay.product': 'Paket', 'pay.server': 'Server', 'pay.gold': 'Koin', 'pay.amount': 'Jumlah',
         'pay.confirm': 'Konfirmasi top-up', 'pay.creating': 'Membuat pesanan…',
@@ -1006,13 +1018,48 @@
     }
 
     /* ---------- 下载区 / LOGO ---------- */
+    /* 平台图标（android / ios / pc / web），未知平台回退地球 */
+    var PLATFORM_PATHS = {
+      android: 'M7 9h10v7a1 1 0 0 1-1 1h-1v3h-2v-3h-2v3H9v-3H8a1 1 0 0 1-1-1V9zM5 9h1v7H5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zm13 0h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1V9zM8.5 5.5l-.8-1.4a.3.3 0 0 1 .5-.3l.8 1.4a6.4 6.4 0 0 1 5 0l.8-1.4a.3.3 0 0 1 .5.3l-.8 1.4A5 5 0 0 1 17 8H7a5 5 0 0 1 1.5-2.5zM9.5 7a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5zm5 0a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5z',
+      ios: 'M16.4 12.7c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7 1.3 0 1.7.7 2.9.7 1.2 0 2-1.1 2.7-2.2.9-1.3 1.2-2.5 1.2-2.6-.1 0-2.4-.9-2.4-3.4zM14.2 5.7c.6-.8 1-1.8.9-2.9-.9.04-2 .6-2.7 1.4-.6.7-1.1 1.8-.9 2.8 1 .1 2-.5 2.7-1.3z',
+      pc: 'M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4z',
+      web: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a15.6 15.6 0 0 0-1.2-3.4A8 8 0 0 1 18.9 8zM12 4c.8 1 1.5 2.4 2 4h-4c.5-1.6 1.2-3 2-4zM4.3 14a8 8 0 0 1 0-4h3.4a16 16 0 0 0 0 4H4.3zm1.8 2h3a15.6 15.6 0 0 0 1.2 3.4A8 8 0 0 1 6.1 16zm3-8h-3a8 8 0 0 1 4.2-3.4A15.6 15.6 0 0 0 9.1 8zM12 20c-.8-1-1.5-2.4-2-4h4c-.5 1.6-1.2 3-2 4zm2.3-6H9.7a14 14 0 0 1 0-4h4.6a14 14 0 0 1 0 4zm1.4 5.4A15.6 15.6 0 0 0 16.9 16h3a8 8 0 0 1-4.2 3.4zM17.3 14a16 16 0 0 0 0-4h3.4a8 8 0 0 1 0 4h-3.4z'
+    };
+    function platformIcon(p) {
+      var path = PLATFORM_PATHS[p] || PLATFORM_PATHS.web;
+      return '<svg class="dl-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + path + '"/></svg>';
+    }
+    var dlSeq = 0;   // 请求序号：丢弃过期响应（站点/语言切换竞态）
+    function dlErrorHTML() {
+      return '<div class="dl-state"><span>' + DKL.esc(DKL.t('download.error')) + '</span>' +
+        '<button class="btn btn-primary btn-sm" id="dl-retry">' + DKL.esc(DKL.t('download.retry')) + '</button></div>';
+    }
     function renderDownloads() {
       var el = document.getElementById('download-grid');
       if (!el) return;
-      el.innerHTML = [1, 2, 3, 4].map(function (n) {
-        return '<a class="dl-btn" href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c0 0-6 6-6 12a6 6 0 0 0 12 0c0-6-6-12-6-12zm0 16a4 4 0 0 1-4-4c0-3 2-6 4-8 2 2 4 5 4 8a4 4 0 0 1-4 4z"/></svg>' +
-          DKL.esc(DKL.t('download.link').replace('{n}', n)) + '</a>';
-      }).join('');
+      if (!DKL.api || !DKL.api.getDownloadLinks) { el.innerHTML = dlErrorHTML(); return; }
+      var seq = ++dlSeq;
+      el.innerHTML = '<div class="dl-state">' + DKL.esc(DKL.t('download.loading')) + '</div>';
+      DKL.api.getDownloadLinks().then(function (r) {
+        if (seq !== dlSeq) return;
+        var list = (r.ok && r.data && Array.isArray(r.data.downloadLinks)) ? r.data.downloadLinks : null;
+        if (list && list.length) {
+          el.innerHTML = list.map(function (d) {
+            var meta = [d.version, d.fileSize].filter(Boolean).join(' · ');
+            return '<a class="dl-btn" href="' + DKL.esc(d.url) + '" target="_blank" rel="noopener">' +
+              platformIcon(d.platform) +
+              '<span class="dl-txt"><span class="dl-name">' + DKL.esc(d.displayName) + '</span>' +
+              (meta ? '<span class="dl-meta">' + DKL.esc(meta) + '</span>' : '') + '</span></a>';
+          }).join('');
+        } else if (r.ok) {
+          el.innerHTML = '<div class="dl-state">' + DKL.esc(DKL.t('download.empty')) + '</div>';
+        } else {
+          el.innerHTML = dlErrorHTML();
+        }
+      }).catch(function () {
+        if (seq !== dlSeq) return;
+        el.innerHTML = dlErrorHTML();
+      });
     }
     function renderDlLogo() {
       var img = document.getElementById('dl-logo');
@@ -1242,6 +1289,7 @@
     function bindTierClick() {
       document.addEventListener('click', function (e) {
         if (e.target.closest('#tier-retry')) { loadProducts(); return; }
+        if (e.target.closest('#dl-retry')) { renderDownloads(); return; }
         var card = e.target.closest('.tier-card[data-product]');
         if (!card) return;
         var sel = document.getElementById('server-select');

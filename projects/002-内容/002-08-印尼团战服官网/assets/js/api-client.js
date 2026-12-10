@@ -158,6 +158,10 @@
     getServers: function () {
       return req('GET', '/getServers', null, { auto401: false });
     },
+    getDownloadLinks: function () {
+      // 下载入口（免登录）；国家口径由服务端按部署国家/会话判定，不传 countryCode
+      return req('GET', '/getDownloadLinks', null, { auto401: false });
+    },
     createOrder: function (body, idemKey) {
       // Idempotency-Key：同键重试原样 201；未消费并发 → 409 REQUEST_IN_PROGRESS
       return req('POST', '/createOrder', body, {
