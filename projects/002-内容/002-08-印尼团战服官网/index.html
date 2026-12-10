@@ -127,6 +127,8 @@
     .tier-badge.popular { background: var(--tier-blue); color: #fff; }
     .tier-badge.value { background: var(--tier-gold); color: #20180a; }
     [data-theme="light"] .tier-badge.value { color: #fff; }
+    .tier-badge.super { background: var(--tier-cyan); color: #04302a; }
+    [data-theme="light"] .tier-badge.super { color: #fff; }
     /* 金币主角行 */
     .tier-coins { display: flex; align-items: baseline; gap: 8px; color: var(--tier-color); }
     .tier-coins svg { width: 24px; height: 24px; align-self: center; flex-shrink: 0; }
@@ -946,8 +948,9 @@
     }
     function tierCardHTML(t, bonus) {
       var s = S();
+      var badgeLabel = t.badge === 'popular' ? 'Most Popular' : (t.badge === 'value' ? 'Best Value' : 'Super Value');
       var badgeRow = t.badge
-        ? '<div class="tier-badge-row"><span class="tier-badge ' + t.badge + '">' + (t.badge === 'popular' ? 'Most Popular' : 'Best Value') + '</span></div>'
+        ? '<div class="tier-badge-row"><span class="tier-badge ' + t.badge + '">' + badgeLabel + '</span></div>'
         : '<div class="tier-badge-row"></div>';
       return '<div class="tier-card ' + t.cls + (t.apex ? ' is-apex' : '') + '" data-product="' + DKL.esc(t.productId) + '">' +
         badgeRow +
@@ -961,26 +964,32 @@
         '</div>';
     }
 
-    /* API 商品 → 归一化档位（过滤空名脏数据；严格按服务端返回全量渲染） */
+    /* API 商品 → 归一化档位（过滤空名脏数据；严格按服务端返回全量渲染）
+     * type 非 PACKAGE 的商品（如签到卡）恒用青色样式 + Super Value 标签，
+     * 不参与「最后档 = 超值 + 紫金」判定；Popular/Best Value 仅在普通充值包间分配 */
+    function isCheckin(p) { return !!(p && p.type && p.type !== 'PACKAGE'); }
     function normApiTiers(products) {
       var valid = products.filter(function (p) {
         return p && p.displayName && String(p.displayName).trim() !== '' && p.gold != null && p.price && p.price.units != null;
       });
       var packs = valid;
-      var last = packs.length - 1;
+      var lastPkg = -1;
+      for (var i = 0; i < packs.length; i++) if (!isCheckin(packs[i])) lastPkg = i;
+      var pkgIdx = -1;
       var norm = packs.map(function (p, i) {
-        var cls = TIER_CLS[Math.min(i, TIER_CLS.length - 1)];
-        var isLast = i === last && packs.length > 1;
+        var chk = isCheckin(p);
+        if (!chk) pkgIdx++;
+        var cls = chk ? 'tier-cyan' : TIER_CLS[Math.min(pkgIdx, TIER_CLS.length - 1)];
+        var isLast = !chk && pkgIdx === lastPkg && packs.length > 1;
         return {
           productId: p.productId, coins: p.gold, unit: DKL.t('tier.coinunit'),
           priceText: fmt(p.price.units), currency: p.price.currencyCode || S().currency,
           cls: cls, desc: p.description || null, gift: giftOf(p),
-          badge: isLast ? 'value' : (i === 1 ? 'popular' : null),
+          badge: chk ? 'super' : (isLast ? 'value' : (pkgIdx === 1 ? 'popular' : null)),
           apex: isLast,
           name: p.displayName
         };
       });
-      // 签到卡仅作静态兜底（API 失败时）使用；API 成功时严格按服务端返回渲染，不追加本地商品
       return norm;
     }
     function renderTiers() {
