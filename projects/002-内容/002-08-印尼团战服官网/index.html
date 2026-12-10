@@ -964,32 +964,37 @@
         '</div>';
     }
 
-    /* API 商品 → 归一化档位（过滤空名/零金币/零价格脏数据；按金币升序排序）
-     * 排序规则：充值包（PACKAGE）按金币升序在前；签到卡等非 PACKAGE 恒排末尾
-     * type 非 PACKAGE 的商品（如签到卡）恒用青色样式 + Super Value 标签，
-     * 不参与「最后档 = 超值 + 紫金」判定；Popular/Best Value 仅在普通充值包间分配 */
+    /* API 商品 → 归一化档位（不依赖 API 返回顺序）
+     * 排序：① 正式充值包（PACKAGE 且金币 > 0）按金币升序在前
+     *       ② 签到卡等非 PACKAGE 商品（青色 + Super Value）
+     *       ③ 零金币 PACKAGE（支付测试包）恒排最后
+     * Best Value + 紫金流光仅授予金币最大的正式充值包；普通包颜色梯度只按正式档计数 */
     function isCheckin(p) { return !!(p && p.type && p.type !== 'PACKAGE'); }
+    function isZeroGold(p) { return Number(p.gold) <= 0; }
     function normApiTiers(products) {
       var valid = products.filter(function (p) {
         return p && p.displayName && String(p.displayName).trim() !== ''
-          && p.gold != null && Number(p.gold) > 0
+          && p.gold != null
           && p.price && p.price.units != null && Number(p.price.units) > 0;
       });
-      // 稳定排序：PACKAGE 在前按金币升序，签到卡等末尾（避免依赖 API 返回顺序）
       valid = valid.slice().sort(function (a, b) {
-        var ca = isCheckin(a) ? 1 : 0, cb = isCheckin(b) ? 1 : 0;
-        if (ca !== cb) return ca - cb;
+        var ra = isCheckin(a) ? 1 : (isZeroGold(a) ? 2 : 0);
+        var rb = isCheckin(b) ? 1 : (isZeroGold(b) ? 2 : 0);
+        if (ra !== rb) return ra - rb;
         return Number(a.gold) - Number(b.gold);
       });
       var packs = valid;
       var lastPkg = -1;
-      for (var i = 0; i < packs.length; i++) if (!isCheckin(packs[i])) lastPkg = i;
+      for (var i = 0; i < packs.length; i++) {
+        if (!isCheckin(packs[i]) && !isZeroGold(packs[i])) lastPkg = i;
+      }
       var pkgIdx = -1;
       var norm = packs.map(function (p, i) {
         var chk = isCheckin(p);
-        if (!chk) pkgIdx++;
-        var cls = chk ? 'tier-cyan' : TIER_CLS[Math.min(pkgIdx, TIER_CLS.length - 1)];
-        var isLast = !chk && pkgIdx === lastPkg && packs.length > 1;
+        var zero = !chk && isZeroGold(p);
+        if (!chk && !zero) pkgIdx++;
+        var cls = chk ? 'tier-cyan' : (zero ? 'tier-white' : TIER_CLS[Math.min(pkgIdx, TIER_CLS.length - 1)]);
+        var isLast = !chk && !zero && i === lastPkg;
         return {
           productId: p.productId, coins: p.gold, unit: DKL.t('tier.coinunit'),
           priceText: fmt(p.price.units), currency: p.price.currencyCode || S().currency,
