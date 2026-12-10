@@ -978,7 +978,7 @@
       var valid = products.filter(function (p) {
         return p && p.displayName && String(p.displayName).trim() !== ''
           && p.gold != null
-          && p.price && p.price.units != null && Number(p.price.units) > 0;
+          && p.price && p.price.units != null && Number(p.price.units) >= 0;   // 价格 0 的测试商品保留，不参与赠送计算
       });
       valid = valid.slice().sort(function (a, b) {
         var ra = isTest(a) ? 2 : (isCheckin(a) ? 1 : 0);
