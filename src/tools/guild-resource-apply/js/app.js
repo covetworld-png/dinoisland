@@ -2259,6 +2259,7 @@ async function loadAdminUsers() {
         <td>${escapeHtml(u.username)}</td>
         <td>${escapeHtml(u.password)}</td>
         <td>${escapeHtml(u.nickname)}</td>
+        <td>${(u.servers && u.servers.length) ? escapeHtml(u.servers.join('/')) : '-'}</td>
         <td>${roleText(u.role)}</td>
         <td><span class="status-badge ${statusClass}">${statusText}</span></td>
         <td>${formatDate(u.created_at)}</td>
