@@ -942,7 +942,7 @@ async function switchModule(moduleKey) {
   } else if (moduleKey === 'inbox') {
     renderInboxPage();
   } else if (moduleKey === 'schedule') {
-    window.open('https://covetworld-png.github.io/dinoisland/src/tools/streamer-schedule/index.html', '_blank');
+    window.open('http://139.196.23.48/schedule/', '_blank');
     return;
   } else {
     renderListPage(moduleKey);
