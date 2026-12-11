@@ -168,6 +168,7 @@ const translations = {
     roleUser: "Ngưởi dùng",
     roleCs: "CSKH",
     roleAdmin: "Quản trị",
+    roleOwner: "Chủ bang",
     manualInput: "Nhập thủ công",
     toastSaved: "Đã lưu",
     toastVipInvalid: "Điểm VIP phải là số không âm",
@@ -211,6 +212,7 @@ const translations = {
     delete: "Xóa",
     confirmDeleteUser: "Xóa ngưởi dùng này? Đơn xin của họ sẽ được giữ lại.",
     confirmSetAdmin: "Bạn có chắc muốn đặt ngưởi dùng này làm quản trị viên?",
+    confirmSetOwner: "Bạn có chắc muốn đặt ngưởi dùng này làm chủ bang?",
     toastUserApproved: "Đã duyệt",
     toastUserDisabled: "Đã vô hiệu",
     toastUserDeleted: "Đã xóa",
@@ -366,6 +368,7 @@ const translations = {
     roleUser: "用户",
     roleCs: "客服",
     roleAdmin: "管理员",
+    roleOwner: "服主",
     manualInput: "手动输入",
     toastSaved: "已保存",
     toastVipInvalid: "VIP 积分必须是非负数字",
@@ -409,6 +412,7 @@ const translations = {
     delete: "删除",
     confirmDeleteUser: "确定删除该用户吗？其申请记录将保留。",
     confirmSetAdmin: "确定将该用户设为管理员吗？",
+    confirmSetOwner: "确定将该用户设为服主吗？",
     toastUserApproved: "已通过",
     toastUserDisabled: "已禁用",
     toastUserDeleted: "已删除",
@@ -563,6 +567,7 @@ const translations = {
     roleUser: "User",
     roleCs: "Support",
     roleAdmin: "Admin",
+    roleOwner: "Owner",
     manualInput: "Manual Input",
     toastSaved: "Saved",
     toastVipInvalid: "VIP points must be a non-negative number",
@@ -606,6 +611,7 @@ const translations = {
     delete: "Delete",
     confirmDeleteUser: "Delete this user? Their applications will be kept.",
     confirmSetAdmin: "Are you sure you want to set this user as admin?",
+    confirmSetOwner: "Are you sure you want to set this user as owner?",
     toastUserApproved: "User approved",
     toastUserDisabled: "User disabled",
     toastUserDeleted: "User deleted",
@@ -1089,6 +1095,9 @@ async function showApp() {
     applyI18n();
     $$(".admin-only").forEach(el => {
       el.classList.toggle("hidden", currentUser.role !== "admin");
+    });
+    $$(".mgmt-only").forEach(el => {
+      el.classList.toggle("hidden", !(currentUser.role === "admin" || currentUser.role === "owner"));
     });
     startAdminStatsPolling();
     await loadItems();
@@ -1924,7 +1933,8 @@ $("#applyForm").addEventListener("submit", async (e) => {
 });
 
 // 管理员或客服：可代任意用户提交申请
-const isStaff = () => currentUser && (currentUser.role === "admin" || currentUser.role === "cs");
+const isStaff = () => currentUser && (currentUser.role === "admin" || currentUser.role === "cs" || currentUser.role === "owner");
+const isManager = () => currentUser && (currentUser.role === "admin" || currentUser.role === "owner");
 
 async function renderApplyView() {
   applyTargetRoles = null;
@@ -2022,7 +2032,7 @@ async function loadHistory() {
 function renderHistoryTable(apps) {
   currentApps = apps;
   const tbody = $("#historyTable tbody");
-  const isAdmin = currentUser && currentUser.role === "admin";
+  const isAdmin = isManager();
   tbody.innerHTML = "";
   if (!apps.length) {
     tbody.innerHTML = `<tr><td colspan="9" style="text-align:center">${t("noRecords")}</td></tr>`;
@@ -2058,7 +2068,7 @@ function nextStatus(status) {
 }
 
 function renderStatusBadge(appId, status) {
-  const isAdmin = currentUser && currentUser.role === "admin";
+  const isAdmin = isManager();
   if (!isAdmin) {
     return `<span class="status-badge ${statusClass(status)}">${statusText(status)}</span>`;
   }
@@ -2270,6 +2280,7 @@ async function loadAdminUsers() {
             <option value="user" ${u.role === "user" ? "selected" : ""}>${t("roleUser")}</option>
             <option value="cs" ${u.role === "cs" ? "selected" : ""}>${t("roleCs")}</option>
             <option value="admin" ${u.role === "admin" ? "selected" : ""}>${t("roleAdmin")}</option>
+            <option value="owner" ${u.role === "owner" ? "selected" : ""}>${t("roleOwner")}</option>
           </select>`}
           ${isSelf ? "" : `<button class="btn btn-small" onclick="addRoleForUser(${u.id})">${t("addRole")}</button>`}
           ${approvalBtn}
@@ -2314,6 +2325,7 @@ window.syncNickname = async (userId) => {
 
 function roleText(role) {
   if (role === "admin") return t("roleAdmin");
+  if (role === "owner") return t("roleOwner");
   if (role === "cs") return t("roleCs");
   return t("roleUser");
 }
@@ -2321,6 +2333,10 @@ function roleText(role) {
 window.setUserRole = async (userId, role) => {
   if (role === "admin" && !confirm(t("confirmSetAdmin"))) {
     loadAdminUsers(); // 还原下拉框选中值
+    return;
+  }
+  if (role === "owner" && !confirm(t("confirmSetOwner"))) {
+    loadAdminUsers();
     return;
   }
   try {
@@ -2440,7 +2456,7 @@ window.deleteUser = async (userId) => {
 let adminStatsTimer = null;
 
 async function loadAdminStats() {
-  if (!currentUser || currentUser.role !== "admin") return;
+  if (!isManager()) return;
   try {
     const res = await api("GET", "/admin/stats");
     renderAdminStats(res.data || {});
@@ -2455,7 +2471,7 @@ function renderAdminStats(stats) {
   const appsBadge = $("#adminAppsBadge");
   const pendingUsers = stats.pending_users || 0;
   const pendingApps = stats.pending_applications || 0;
-  const total = pendingUsers + pendingApps;
+  const total = (currentUser && currentUser.role === "owner") ? pendingApps : pendingUsers + pendingApps;
   if (navBadge) navBadge.textContent = total > 0 ? String(total) : "";
   if (usersBadge) usersBadge.textContent = pendingUsers > 0 ? String(pendingUsers) : "";
   if (appsBadge) appsBadge.textContent = pendingApps > 0 ? String(pendingApps) : "";
@@ -2463,7 +2479,7 @@ function renderAdminStats(stats) {
 
 function startAdminStatsPolling() {
   stopAdminStatsPolling();
-  if (currentUser && currentUser.role === "admin") {
+  if (isManager()) {
     loadAdminStats();
     adminStatsTimer = setInterval(loadAdminStats, 30000);
   }

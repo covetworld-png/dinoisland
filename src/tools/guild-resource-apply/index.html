@@ -20,7 +20,7 @@
         <button data-view="apply" class="nav-btn active">申请资源</button>
         <button data-view="history" class="nav-btn">历史记录</button>
         <button data-view="profile" class="nav-btn">个人资料</button>
-        <button data-view="admin" class="nav-btn admin-only hidden">管理后台<span id="adminNavBadge" class="badge"></span></button>
+        <button data-view="admin" class="nav-btn mgmt-only hidden">管理后台<span id="adminNavBadge" class="badge"></span></button>
         <button id="logoutBtn" class="nav-btn logout">退出</button>
       </nav>
     </header>
@@ -212,8 +212,8 @@
       <!-- 管理后台 -->
       <section id="adminView" class="view hidden">
         <div class="admin-tabs">
-          <button data-admin-tab="users" class="admin-tab">用户管理<span id="adminUsersBadge" class="badge"></span></button>
-          <button data-admin-tab="items" class="admin-tab">道具配置</button>
+          <button data-admin-tab="users" class="admin-tab admin-only">用户管理<span id="adminUsersBadge" class="badge"></span></button>
+          <button data-admin-tab="items" class="admin-tab admin-only">道具配置</button>
           <button data-admin-tab="giftPacks" class="admin-tab" id="adminTabGiftPacks">礼包管理</button>
           <button data-admin-tab="nickname" class="admin-tab">昵称查询</button>
           <button data-admin-tab="allApps" class="admin-tab active">全部申请<span id="adminAppsBadge" class="badge"></span></button>
