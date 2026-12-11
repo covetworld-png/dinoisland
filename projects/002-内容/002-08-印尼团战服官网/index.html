@@ -49,10 +49,10 @@
     }
     /* 暗色：废土实验室场景，1:1 清晰显示，不叠噪点 */
     [data-theme="dark"] .recharge-section::before { filter: brightness(.92) saturate(.96); }
-    /* 亮色：游戏界面拼图，不虚化（暂时：去掉 topup 背景，待品牌统一再定 —— 2026-12-09） */
+    /* 亮色：品牌恐龙场景图（v2），叠浅色柔光保证卡片文字可读 */
     [data-theme="light"] .recharge-section::before {
-      background: none;
-      filter: none;
+      background: url(assets/scene-topup-bg-light-v2.webp) center / cover no-repeat;
+      filter: brightness(1.12) saturate(.92);
     }
     .recharge-section::after {
       content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
@@ -62,7 +62,12 @@
         radial-gradient(135% 105% at 50% 0%, transparent 42%, color-mix(in oklch, var(--bg) 60%, transparent) 100%),
         linear-gradient(180deg, color-mix(in oklch, var(--bg) 74%, transparent), color-mix(in oklch, var(--bg) 44%, transparent) 38%, color-mix(in oklch, var(--bg) 68%, transparent));
     }
-    [data-theme="light"] .recharge-section::after { background: none; }
+    /* 亮色 overlay：中央内容带强罩保可读，左右两侧透出恐龙场景作氛围 */
+    [data-theme="light"] .recharge-section::after {
+      background:
+        linear-gradient(90deg, transparent 0%, color-mix(in oklch, var(--bg) 84%, transparent) 16%, color-mix(in oklch, var(--bg) 80%, transparent) 84%, transparent 100%),
+        linear-gradient(180deg, color-mix(in oklch, var(--bg) 78%, transparent), color-mix(in oklch, var(--bg) 34%, transparent) 46%, color-mix(in oklch, var(--bg) 78%, transparent));
+    }
     .recharge-section > .container { position: relative; z-index: 1; }
     .recharge-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-md); flex-wrap: wrap; margin-bottom: var(--gap-lg); }
     .notice-bar {
