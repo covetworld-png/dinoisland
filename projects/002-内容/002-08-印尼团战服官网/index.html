@@ -17,7 +17,7 @@
       border-bottom: 1px solid var(--border);
       background:
         linear-gradient(90deg, color-mix(in oklch, var(--accent) 12%, transparent), transparent 55%),
-        var(--surface);
+        color-mix(in oklch, var(--accent-soft) 55%, transparent);   /* 主题色轻底，非白色实底：避免与顶部导航叠成两条实色条 */
     }
     /* banner 强制单行：标题省略号截断，不换行；日期与按钮紧跟标题 */
     .promo-inner { display: flex; align-items: center; gap: 14px 16px; padding-block: 14px; flex-wrap: nowrap; }
