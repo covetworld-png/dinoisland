@@ -2265,6 +2265,7 @@ async function loadAdminUsers() {
         <td>${formatDate(u.created_at)}</td>
         <td>
           <button class="btn btn-small" onclick="resetPassword(${u.id})">${t("resetPassword")}</button>
+          <button class="btn btn-small" onclick="syncNickname(${u.id})">同步昵称</button>
           ${isSelf ? "" : `<select class="role-select" onchange="setUserRole(${u.id}, this.value)">
             <option value="user" ${u.role === "user" ? "selected" : ""}>${t("roleUser")}</option>
             <option value="cs" ${u.role === "cs" ? "selected" : ""}>${t("roleCs")}</option>
@@ -2293,6 +2294,22 @@ window.resetPassword = async (userId) => {
     showToast(err.message);
   }
   loadAdminStats();
+};
+
+window.syncNickname = async (userId) => {
+  try {
+    const res = await api("POST", `/admin/users/${userId}/sync-nickname`);
+    const rows = res.data || [];
+    if (!rows.length) {
+      showToast("该用户暂无角色可同步");
+      return;
+    }
+    const summary = rows.map(r => `${(r.server || "").split(" ")[0]}: ${r.nickname || "无"}`).join("，");
+    showToast("昵称同步完成：" + summary);
+    loadAdminUsers();
+  } catch (err) {
+    showToast(err.message);
+  }
 };
 
 function roleText(role) {
