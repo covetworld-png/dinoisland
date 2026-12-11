@@ -14,10 +14,11 @@
 
     /* ===== 活动横幅（插槽） ===== */
     .promo-strip {
+      position: relative; z-index: 1;   /* 悬浮于充值区背景图之上 */
       border-bottom: 1px solid var(--border);
       background:
-        linear-gradient(90deg, color-mix(in oklch, var(--accent) 12%, transparent), transparent 55%),
-        color-mix(in oklch, var(--accent-soft) 55%, transparent);   /* 主题色轻底，非白色实底：避免与顶部导航叠成两条实色条 */
+        linear-gradient(90deg, color-mix(in oklch, var(--accent) 14%, transparent), transparent 55%),
+        color-mix(in oklch, var(--surface) 78%, transparent);   /* 半透明浮条：下方透出充值区场景 */
     }
     /* banner 强制单行：标题省略号截断，不换行；日期与按钮紧跟标题 */
     .promo-inner { display: flex; align-items: center; gap: 14px 16px; padding-block: 14px; flex-wrap: nowrap; }
@@ -561,18 +562,17 @@
   </header>
 
   <main>
-    <!-- ===== 活动横幅（插槽） ===== -->
-    <div class="promo-strip" id="promo-strip">
-      <div class="container promo-inner">
-        <span class="event-tag live" data-i18n="featured.tag">进行中</span>
-        <strong class="promo-title" data-i18n="featured.title">限时双倍充值返利</strong>
-        <span class="promo-date">2026.05.01 — 05.07</span>
-        <button class="btn btn-primary btn-sm" data-i18n="featured.cta">查看详情</button>
-      </div>
-    </div>
-
     <!-- ===== 充值补给 ===== -->
     <section class="section recharge-section">
+      <!-- 活动横幅：悬浮于充值区背景之上（随区背景走，半透明有效） -->
+      <div class="promo-strip" id="promo-strip">
+        <div class="container promo-inner">
+          <span class="event-tag live" data-i18n="featured.tag">进行中</span>
+          <strong class="promo-title" data-i18n="featured.title">限时双倍充值返利</strong>
+          <span class="promo-date">2026.05.01 — 05.07</span>
+          <button class="btn btn-primary btn-sm" data-i18n="featured.cta">查看详情</button>
+        </div>
+      </div>
       <div class="container">
         <div class="recharge-head">
           <div>
