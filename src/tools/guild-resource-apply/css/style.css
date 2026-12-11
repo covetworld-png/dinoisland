@@ -595,3 +595,7 @@ main { max-width: 960px; margin: 28px auto; padding: 0 16px; }
 .vip-enable-wrap input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
 .vip-points-wrap { display: block; margin-bottom: 4px; }
 #vipPointsLabel input[type="number"]:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+
+/* 找回密码链接 */
+.forgot-link { display: block; margin-top: 10px; text-align: center; color: #2563eb; font-size: 13px; text-decoration: none; }
+.forgot-link:hover { text-decoration: underline; }

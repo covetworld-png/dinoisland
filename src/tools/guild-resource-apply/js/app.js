@@ -984,6 +984,24 @@ $("#loginForm").addEventListener("submit", async (e) => {
   }
 });
 
+// 忘记密码：只提交找回申请（后端发飞书通知），不填新密码
+function forgotPassword() {
+  const username = (prompt("请输入游戏账号（132 开头的 8 位数字）") || "").trim();
+  if (!username) return;
+  if (!/^132\d{5}$/.test(username)) {
+    showToast("账号必须是 132 开头的 8 位数字");
+    return;
+  }
+  api("POST", "/auth/forgot-password", { username })
+    .then(res => showToast((res && res.message) || "已提交，管理员核实后将线下联系"))
+    .catch(err => showToast(err.message));
+}
+
+const forgotLink = $("#forgotPasswordLink");
+if (forgotLink) {
+  forgotLink.addEventListener("click", (e) => { e.preventDefault(); forgotPassword(); });
+}
+
 $("#registerForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
@@ -2151,6 +2169,46 @@ $$(".admin-tab").forEach(tab => {
     }
   });
 });
+
+// ---------- 昵称查询（GM 后台）----------
+async function queryGameNickname() {
+  const account = ($("#nicknameQueryAccount").value || "").trim();
+  const server = $("#nicknameQueryServer").value || "";
+  if (!/^132\d{5}$/.test(account)) {
+    showToast("账号必须是 132 开头的 8 位数字");
+    return;
+  }
+  const tbody = $("#nicknameResultTable tbody");
+  try {
+    const qs = new URLSearchParams({ account });
+    if (server) qs.set("server", server);
+    const res = await api("GET", "/admin/game/nickname?" + qs.toString());
+    const rows = res.data || [];
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="5">无结果</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(r => {
+      const nick = r.nickname
+        ? escapeHtml(r.nickname)
+        : `<span class="hint">（该服无此角色）</span>`;
+      return `<tr>
+        <td>${escapeHtml(r.server || "-")}</td>
+        <td>${escapeHtml(String(r.server_id || "-"))}</td>
+        <td>${nick}</td>
+        <td>${r.guildId != null ? escapeHtml(String(r.guildId)) : "-"}</td>
+        <td>${r.gmLevel != null ? escapeHtml(String(r.gmLevel)) : "-"}</td>
+      </tr>`;
+    }).join("");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+const nicknameQueryBtn = $("#nicknameQueryBtn");
+if (nicknameQueryBtn) {
+  nicknameQueryBtn.addEventListener("click", queryGameNickname);
+}
 
 const adminAppsFilterBtn = $("#adminAppsFilterBtn");
 if (adminAppsFilterBtn) {

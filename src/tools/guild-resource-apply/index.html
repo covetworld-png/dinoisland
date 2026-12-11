@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>资源申请工具 | Resource Apply Tool</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦖%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css?v=20260717l">
 </head>
 <body>
@@ -36,6 +37,7 @@
           <label>密码 <input type="password" name="password" id="loginPassword" required></label>
           <label class="inline-label"><input type="checkbox" name="remember" id="loginRemember"> 记住账号密码</label>
           <button type="submit">登录</button>
+          <a href="javascript:void(0)" id="forgotPasswordLink" class="forgot-link">忘记密码？</a>
         </form>
         <form id="registerForm" class="auth-form hidden">
           <label>账号 <input type="text" name="username" required pattern="132[0-9]{5}" title="账号必须是 132 开头的 8 位数字"></label>
@@ -213,6 +215,7 @@
           <button data-admin-tab="users" class="admin-tab">用户管理<span id="adminUsersBadge" class="badge"></span></button>
           <button data-admin-tab="items" class="admin-tab">道具配置</button>
           <button data-admin-tab="giftPacks" class="admin-tab" id="adminTabGiftPacks">礼包管理</button>
+          <button data-admin-tab="nickname" class="admin-tab">昵称查询</button>
           <button data-admin-tab="allApps" class="admin-tab active">全部申请<span id="adminAppsBadge" class="badge"></span></button>
         </div>
 
@@ -284,6 +287,28 @@
                   <th id="giftPackThCreatedAt">创建时间</th>
                   <th id="giftPackThAction">操作</th>
                 </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="adminNickname" class="admin-panel hidden">
+          <h3>角色昵称查询</h3>
+          <p class="hint">按游戏账号通过 GM 后台查询游戏内角色昵称（Q服/K服）。</p>
+          <div class="filter-bar">
+            <input type="text" id="nicknameQueryAccount" placeholder="游戏账号（132开头8位）" maxlength="8">
+            <select id="nicknameQueryServer">
+              <option value="">全部服务器</option>
+              <option value="Q服">Q服</option>
+              <option value="K服">K服</option>
+            </select>
+            <button id="nicknameQueryBtn" class="btn">查询</button>
+          </div>
+          <div class="table-wrap">
+            <table id="nicknameResultTable" class="data-table">
+              <thead>
+                <tr><th>服务器</th><th>serverId</th><th>游戏昵称</th><th>公会ID</th><th>GM等级</th></tr>
               </thead>
               <tbody></tbody>
             </table>
