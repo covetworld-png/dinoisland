@@ -49,10 +49,10 @@
     }
     /* 暗色：废土实验室场景，1:1 清晰显示，不叠噪点 */
     [data-theme="dark"] .recharge-section::before { filter: brightness(.92) saturate(.96); }
-    /* 亮色：品牌恐龙场景图（v2），不过曝：保持原亮度、微增饱和，柔光罩只保内容可读 */
+    /* 亮色：白天版 v3 无遮罩 + 提亮方案（brightness 提亮 + contrast 压动态范围护顶部亮区） */
     [data-theme="light"] .recharge-section::before {
       background: url(assets/scene-topup-bg-light-v3.webp) center / cover no-repeat;
-      filter: brightness(1.0) saturate(1.05);
+      filter: brightness(1.3) contrast(.92) saturate(1.05);
     }
     .recharge-section::after {
       content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
@@ -63,12 +63,8 @@
         linear-gradient(180deg, color-mix(in oklch, var(--bg) 74%, transparent), color-mix(in oklch, var(--bg) 44%, transparent) 38%, color-mix(in oklch, var(--bg) 68%, transparent));
     }
     /* 亮色：品牌恐龙场景图（v2），无遮罩直出（试效果） */
-    /* 亮色：白天版 v3 + 微弱边缘柔光罩（提亮两侧/底部暗部，保实际场景） */
-    [data-theme="light"] .recharge-section::after {
-      background:
-        linear-gradient(90deg, color-mix(in oklch, var(--bg) 45%, transparent) 0%, transparent 14%, transparent 86%, color-mix(in oklch, var(--bg) 45%, transparent) 100%),
-        linear-gradient(180deg, color-mix(in oklch, var(--bg) 35%, transparent), transparent 42%, color-mix(in oklch, var(--bg) 42%, transparent));
-    }
+    /* 亮色：无遮罩 */
+    [data-theme="light"] .recharge-section::after { background: none; }
     .recharge-section > .container { position: relative; z-index: 1; }
     .recharge-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-md); flex-wrap: wrap; margin-bottom: var(--gap-lg); }
     .notice-bar {
