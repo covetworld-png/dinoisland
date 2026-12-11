@@ -63,12 +63,8 @@
         linear-gradient(180deg, color-mix(in oklch, var(--bg) 74%, transparent), color-mix(in oklch, var(--bg) 44%, transparent) 38%, color-mix(in oklch, var(--bg) 68%, transparent));
     }
     /* 亮色：品牌恐龙场景图（v2），无遮罩直出（试效果） */
-    /* 亮色：白天版废土场景 v3，边缘柔光罩（顶部已亮不压、两侧/底部提亮防突兀） */
-    [data-theme="light"] .recharge-section::after {
-      background:
-        linear-gradient(90deg, color-mix(in oklch, var(--bg) 62%, transparent) 0%, transparent 22%, transparent 78%, color-mix(in oklch, var(--bg) 62%, transparent) 100%),
-        linear-gradient(180deg, color-mix(in oklch, var(--bg) 45%, transparent), color-mix(in oklch, var(--bg) 28%, transparent) 50%, color-mix(in oklch, var(--bg) 58%, transparent));
-    }
+    /* 亮色：白天版废土场景 v3，无遮罩（试实际效果） */
+    [data-theme="light"] .recharge-section::after { background: none; }
     .recharge-section > .container { position: relative; z-index: 1; }
     .recharge-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-md); flex-wrap: wrap; margin-bottom: var(--gap-lg); }
     .notice-bar {
