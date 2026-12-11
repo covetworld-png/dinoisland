@@ -49,10 +49,10 @@
     }
     /* 暗色：废土实验室场景，1:1 清晰显示，不叠噪点 */
     [data-theme="dark"] .recharge-section::before { filter: brightness(.92) saturate(.96); }
-    /* 亮色：白天版 v3 无遮罩 + 提亮方案（brightness 提亮 + contrast 压动态范围护顶部亮区） */
+    /* 亮色：白天版 v3，无遮罩、不提亮（原图直出） */
     [data-theme="light"] .recharge-section::before {
       background: url(assets/scene-topup-bg-light-v3.webp) center / cover no-repeat;
-      filter: brightness(1.3) contrast(.92) saturate(1.05);
+      filter: brightness(1.0) saturate(1.05);
     }
     .recharge-section::after {
       content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
