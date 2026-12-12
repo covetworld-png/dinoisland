@@ -57,6 +57,7 @@
   .done-box .ic svg { width: 28px; height: 28px; }
   .done-box h2 { font-family: var(--font-display); font-size: 22px; margin: 0 0 6px; font-weight: 600; }
   .done-box .ds { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .done-hint { font-size: 12px; color: var(--accent); margin: -14px 0 16px; }
   .done-box .btn { width: 100%; }
   .tip { display: flex; gap: 8px; align-items: flex-start; padding: 11px 13px; border-radius: 10px; font-size: 12px; margin-bottom: 18px; }
   .tip.warn { background: color-mix(in oklch, var(--accent) 10%, transparent); color: var(--accent-2); border: 1px solid color-mix(in oklch, var(--accent) 22%, transparent); }
@@ -187,6 +188,7 @@
           <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 13 4 4L19 7"/></svg></div>
           <h2 id="done-title"></h2>
           <div class="ds" id="done-sub"></div>
+          <div class="done-hint" id="done-redirect"></div>
           <button class="btn btn-primary" id="done-go"></button>
         </div>
       </div>
@@ -219,7 +221,7 @@
         'e.code.req':'请输入 6 位验证码',
         'e.np.req':'请输入新密码','e.np.fmt':'密码需为 6-20 位，可含 _ + @ # $ % ^ & * -',
         'e.np2.req':'请再次输入新密码','e.np2.mismatch':'两次输入的密码不一致',
-        'done.change.title':'密码已修改','done.change.sub':'所有会话已失效，请重新登录。','done.change.go':'重新登录',
+        'done.change.title':'密码已修改','done.change.sub':'所有会话已失效，请重新登录。','done.change.go':'重新登录','done.redirect':'{n} 秒后自动跳转到登录页',
         'err.network':'网络异常，请检查网络后重试','err.general':'请求失败，请稍后重试','err.sendcode':'验证码发送失败，请稍后重试',
         'err.load':'用户信息加载失败'
       },
@@ -234,7 +236,7 @@
         'e.code.req':'Vui lòng nhập mã xác minh 6 chữ số',
         'e.np.req':'Vui lòng nhập mật khẩu mới','e.np.fmt':'Mật khẩu 6-20 ký tự, cho phép _ + @ # $ % ^ & * -',
         'e.np2.req':'Vui lòng nhập lại mật khẩu','e.np2.mismatch':'Mật khẩu xác nhận không khớp',
-        'done.change.title':'Đã đổi mật khẩu','done.change.sub':'Mọi phiên đã hết, vui lòng đăng nhập lại.','done.change.go':'Đăng nhập lại',
+        'done.change.title':'Đã đổi mật khẩu','done.change.sub':'Mọi phiên đã hết, vui lòng đăng nhập lại.','done.change.go':'Đăng nhập lại','done.redirect':'Tự động chuyển đến trang đăng nhập sau {n} giây',
         'err.network':'Lỗi mạng, kiểm tra kết nối','err.general':'Yêu cầu thất bại, thử lại sau','err.sendcode':'Gửi mã thất bại, thử lại sau',
         'err.load':'Không tải được thông tin người dùng'
       },
@@ -249,7 +251,7 @@
         'e.code.req':'Please enter the 6-digit code',
         'e.np.req':'Please enter a new password','e.np.fmt':'Password must be 6-20 chars (_ + @ # $ % ^ & * - allowed)',
         'e.np2.req':'Please re-enter new password','e.np2.mismatch':'Passwords do not match',
-        'done.change.title':'Password changed','done.change.sub':'All sessions ended, please sign in again.','done.change.go':'Sign in again',
+        'done.change.title':'Password changed','done.change.sub':'All sessions ended, please sign in again.','done.change.go':'Sign in again','done.redirect':'Redirecting to sign-in in {n}s',
         'err.network':'Network error, check your connection','err.general':'Request failed, try again','err.sendcode':'Failed to send code, try again',
         'err.load':'Failed to load user info'
       },
@@ -264,7 +266,7 @@
         'e.code.req':'Masukkan kode 6 digit',
         'e.np.req':'Masukkan sandi baru','e.np.fmt':'Sandi 6-20 karakter (_ + @ # $ % ^ & * - diperbolehkan)',
         'e.np2.req':'Ulangi sandi','e.np2.mismatch':'Kata sandi tidak sama',
-        'done.change.title':'Sandi diganti','done.change.sub':'Semua sesi berakhir, silakan masuk lagi.','done.change.go':'Masuk lagi',
+        'done.change.title':'Sandi diganti','done.change.sub':'Semua sesi berakhir, silakan masuk lagi.','done.change.go':'Masuk lagi','done.redirect':'Mengalihkan ke halaman masuk dalam {n} detik',
         'err.network':'Gangguan jaringan, periksa koneksi','err.general':'Permintaan gagal, coba lagi','err.sendcode':'Gagal kirim kode, coba lagi',
         'err.load':'Gagal memuat info pengguna'
       }
@@ -440,6 +442,28 @@
       $('#done-title').textContent = t('done.change.title');
       $('#done-sub').textContent = t('done.change.sub');
       $('#done-go').textContent = t('done.change.go');
+      startDoneCountdown();
+    }
+
+    /* ---- 完成态：倒计时自动跳登录页（让用户重新登录） ---- */
+    var doneTimer = null, doneLeft = 3;
+    function goLogin() {
+      if (doneTimer) { clearInterval(doneTimer); doneTimer = null; }
+      var u = new URL('login.html', location.href);
+      u.searchParams.set('site', DKL.state.site);
+      u.searchParams.set('lang', DKL.state.lang);
+      location.replace(u.pathname + u.search);
+    }
+    function startDoneCountdown() {
+      doneLeft = 3;
+      var el = $('#done-redirect');
+      if (el) el.textContent = t('done.redirect').replace('{n}', doneLeft);
+      if (doneTimer) clearInterval(doneTimer);
+      doneTimer = setInterval(function () {
+        doneLeft--;
+        if (doneLeft <= 0) { goLogin(); return; }
+        if (el) el.textContent = t('done.redirect').replace('{n}', doneLeft);
+      }, 1000);
     }
 
     /* ---- 事件 ---- */
@@ -464,7 +488,7 @@
     });
     $('#send').addEventListener('click', onSendCode);
     $('#btn-change').addEventListener('click', onChange);
-    $('#done-go').addEventListener('click', function () { location.href = 'login.html'; });
+    $('#done-go').addEventListener('click', goLogin);
     $$('.pv-btn[data-mode]').forEach(function (b) { b.addEventListener('click', function () { mode = b.dataset.mode; renderStage(); }); });
     $$('.pv-btn[data-verified]').forEach(function (b) { b.addEventListener('click', function () { verified = +b.dataset.verified === 1; syncUserUI(); renderStage(); }); });
 
