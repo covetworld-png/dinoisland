@@ -475,6 +475,7 @@
     .pay-tip svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; }
     .pay-actions { display: flex; gap: 10px; margin-top: 18px; }
     .pay-actions .btn { flex: 1; }
+    .pay-hint { font-size: 12px; color: var(--muted); text-align: center; margin: 8px 0 0; line-height: 1.5; }
     .pay-err-msg { font-size: 12.5px; color: var(--warn); margin-top: 10px; }
     .pay-ic.spin svg { animation: pay-spin .9s linear infinite; }
     @keyframes pay-spin { to { transform: rotate(360deg); } }
@@ -796,7 +797,8 @@
         'buy.needlogin': '请先登录后充值',
         'pay.title': '充值确认', 'pay.product': '商品', 'pay.server': '区服', 'pay.gold': '金币', 'pay.amount': '金额',
         'pay.confirm': '确认充值', 'pay.creating': '正在创建订单…',
-        'pay.done': '订单已创建', 'pay.cashier': '收银台已在新的窗口打开。完成支付后，点击「我已完成支付」查看订单状态。',
+        'pay.done': '订单已创建', 'pay.cashier': '收银台已在新的窗口打开',
+        'pay.cashierSub': '完成支付后点击上方按钮，可查看订单状态',
         'pay.orders': '我已完成支付', 'pay.fail': '下单失败', 'pay.retry': '重试', 'pay.close': '关闭'
       },
       vi: {
@@ -828,7 +830,8 @@
         'buy.needlogin': 'Vui lòng đăng nhập trước khi nạp',
         'pay.title': 'Xác nhận nạp tiền', 'pay.product': 'Gói', 'pay.server': 'Máy chủ', 'pay.gold': 'Xu', 'pay.amount': 'Số tiền',
         'pay.confirm': 'Xác nhận nạp', 'pay.creating': 'Đang tạo đơn…',
-        'pay.done': 'Đã tạo đơn hàng', 'pay.cashier': 'Trang thanh toán đã mở trong cửa sổ mới. Sau khi hoàn tất, nhấn "Tôi đã thanh toán" để xem trạng thái đơn hàng.',
+        'pay.done': 'Đã tạo đơn hàng', 'pay.cashier': 'Trang thanh toán đã mở trong cửa sổ mới',
+        'pay.cashierSub': 'Sau khi hoàn tất, nhấn nút phía trên để xem trạng thái đơn hàng',
         'pay.orders': 'Tôi đã thanh toán', 'pay.fail': 'Tạo đơn thất bại', 'pay.retry': 'Thử lại', 'pay.close': 'Đóng'
       },
       en: {
@@ -860,7 +863,8 @@
         'buy.needlogin': 'Please sign in before top-up',
         'pay.title': 'Top-up confirm', 'pay.product': 'Pack', 'pay.server': 'Server', 'pay.gold': 'Coins', 'pay.amount': 'Amount',
         'pay.confirm': 'Confirm top-up', 'pay.creating': 'Creating order…',
-        'pay.done': 'Order created', 'pay.cashier': 'The cashier is open in a new window. After completing payment, tap "I have paid" to view your order status.',
+        'pay.done': 'Order created', 'pay.cashier': 'The cashier is open in a new window',
+        'pay.cashierSub': 'After paying, tap the button above to view your order status',
         'pay.orders': 'I have paid', 'pay.fail': 'Order failed', 'pay.retry': 'Retry', 'pay.close': 'Close'
       },
       id: {
@@ -892,7 +896,8 @@
         'buy.needlogin': 'Silakan masuk sebelum top up',
         'pay.title': 'Konfirmasi top-up', 'pay.product': 'Paket', 'pay.server': 'Server', 'pay.gold': 'Koin', 'pay.amount': 'Jumlah',
         'pay.confirm': 'Konfirmasi top-up', 'pay.creating': 'Membuat pesanan…',
-        'pay.done': 'Pesanan dibuat', 'pay.cashier': 'Kasir telah dibuka di jendela baru. Setelah pembayaran selesai, ketuk "Saya sudah bayar" untuk melihat status pesanan.',
+        'pay.done': 'Pesanan dibuat', 'pay.cashier': 'Kasir telah dibuka di jendela baru',
+        'pay.cashierSub': 'Setelah membayar, ketuk tombol di atas untuk melihat status pesanan',
         'pay.orders': 'Saya sudah bayar', 'pay.fail': 'Pesanan gagal', 'pay.retry': 'Coba lagi', 'pay.close': 'Tutup'
       }
     });
@@ -1254,7 +1259,8 @@
         '<div class="pay-actions">' +
           '<button class="btn btn-outline" data-pay-close>' + DKL.esc(DKL.t('pay.close')) + '</button>' +
           '<a class="btn btn-primary" href="' + ou.pathname + ou.search + '">' + DKL.esc(DKL.t('pay.orders')) + '</a>' +
-        '</div>';
+        '</div>' +
+        '<p class="pay-hint">' + DKL.esc(DKL.t('pay.cashierSub')) + '</p>';
     }
     function payFailHTML(msg, p) {
       return '<h3 class="pay-h">' + DKL.esc(DKL.t('pay.fail')) + '</h3>' +
