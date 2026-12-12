@@ -796,8 +796,8 @@
         'buy.needlogin': '请先登录后充值',
         'pay.title': '充值确认', 'pay.product': '商品', 'pay.server': '区服', 'pay.gold': '金币', 'pay.amount': '金额',
         'pay.confirm': '确认充值', 'pay.creating': '正在创建订单…',
-        'pay.done': '订单已创建', 'pay.cashier': '收银台已在新窗口打开，请完成支付',
-        'pay.orders': '查看订单', 'pay.fail': '下单失败', 'pay.retry': '重试', 'pay.close': '关闭'
+        'pay.done': '订单已创建', 'pay.cashier': '收银台已在新的窗口打开。完成支付后，点击「我已完成支付」查看订单状态。',
+        'pay.orders': '我已完成支付', 'pay.fail': '下单失败', 'pay.retry': '重试', 'pay.close': '关闭'
       },
       vi: {
         'notice.payonce': 'Mỗi đơn hàng chỉ có thể thanh toán bằng mã QR một lần',
@@ -828,8 +828,8 @@
         'buy.needlogin': 'Vui lòng đăng nhập trước khi nạp',
         'pay.title': 'Xác nhận nạp tiền', 'pay.product': 'Gói', 'pay.server': 'Máy chủ', 'pay.gold': 'Xu', 'pay.amount': 'Số tiền',
         'pay.confirm': 'Xác nhận nạp', 'pay.creating': 'Đang tạo đơn…',
-        'pay.done': 'Đã tạo đơn hàng', 'pay.cashier': 'Đã mở trang thanh toán trong tab mới, vui lòng hoàn tất',
-        'pay.orders': 'Xem đơn hàng', 'pay.fail': 'Tạo đơn thất bại', 'pay.retry': 'Thử lại', 'pay.close': 'Đóng'
+        'pay.done': 'Đã tạo đơn hàng', 'pay.cashier': 'Trang thanh toán đã mở trong cửa sổ mới. Sau khi hoàn tất, nhấn "Tôi đã thanh toán" để xem trạng thái đơn hàng.',
+        'pay.orders': 'Tôi đã thanh toán', 'pay.fail': 'Tạo đơn thất bại', 'pay.retry': 'Thử lại', 'pay.close': 'Đóng'
       },
       en: {
         'notice.payonce': 'Each order can only be paid via QR code once',
@@ -860,8 +860,8 @@
         'buy.needlogin': 'Please sign in before top-up',
         'pay.title': 'Top-up confirm', 'pay.product': 'Pack', 'pay.server': 'Server', 'pay.gold': 'Coins', 'pay.amount': 'Amount',
         'pay.confirm': 'Confirm top-up', 'pay.creating': 'Creating order…',
-        'pay.done': 'Order created', 'pay.cashier': 'Cashier opened in a new tab, please complete payment',
-        'pay.orders': 'View orders', 'pay.fail': 'Order failed', 'pay.retry': 'Retry', 'pay.close': 'Close'
+        'pay.done': 'Order created', 'pay.cashier': 'The cashier is open in a new window. After completing payment, tap "I have paid" to view your order status.',
+        'pay.orders': 'I have paid', 'pay.fail': 'Order failed', 'pay.retry': 'Retry', 'pay.close': 'Close'
       },
       id: {
         'notice.payonce': 'Setiap pesanan hanya dapat dibayar dengan scan QR satu kali',
@@ -892,8 +892,8 @@
         'buy.needlogin': 'Silakan masuk sebelum top up',
         'pay.title': 'Konfirmasi top-up', 'pay.product': 'Paket', 'pay.server': 'Server', 'pay.gold': 'Koin', 'pay.amount': 'Jumlah',
         'pay.confirm': 'Konfirmasi top-up', 'pay.creating': 'Membuat pesanan…',
-        'pay.done': 'Pesanan dibuat', 'pay.cashier': 'Kasir terbuka di tab baru, selesaikan pembayaran',
-        'pay.orders': 'Lihat pesanan', 'pay.fail': 'Pesanan gagal', 'pay.retry': 'Coba lagi', 'pay.close': 'Tutup'
+        'pay.done': 'Pesanan dibuat', 'pay.cashier': 'Kasir telah dibuka di jendela baru. Setelah pembayaran selesai, ketuk "Saya sudah bayar" untuk melihat status pesanan.',
+        'pay.orders': 'Saya sudah bayar', 'pay.fail': 'Pesanan gagal', 'pay.retry': 'Coba lagi', 'pay.close': 'Tutup'
       }
     });
 
@@ -1239,6 +1239,9 @@
         '</div>';
     }
     function payDoneHTML(o, p) {
+      var ou = new URL('orders-page.html', location.href);
+      ou.searchParams.set('site', DKL.state.site);
+      ou.searchParams.set('lang', DKL.state.lang);
       return '<h3 class="pay-h">' + DKL.esc(DKL.t('pay.done')) + '</h3>' +
         '<div class="pay-center"><div class="pay-ic ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 13 4 4L19 7"/></svg></div>' +
         '<p style="margin:10px 0 0">' + DKL.esc(DKL.t('pay.cashier')) + '</p></div>' +
@@ -1250,7 +1253,7 @@
         '</div>' +
         '<div class="pay-actions">' +
           '<button class="btn btn-outline" data-pay-close>' + DKL.esc(DKL.t('pay.close')) + '</button>' +
-          '<a class="btn btn-primary" href="orders-page.html">' + DKL.esc(DKL.t('pay.orders')) + '</a>' +
+          '<a class="btn btn-primary" href="' + ou.pathname + ou.search + '">' + DKL.esc(DKL.t('pay.orders')) + '</a>' +
         '</div>';
     }
     function payFailHTML(msg, p) {
