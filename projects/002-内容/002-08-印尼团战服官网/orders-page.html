@@ -36,15 +36,6 @@
     .oc-coins { font-size: 12px; color: var(--muted); }
     .oc-actions { display: flex; gap: 8px; align-items: center; }
     .oc-actions .btn-sm { padding: 8px 16px; font-size: 13px; }
-    /* 重新发货确认弹层 */
-    .oc-confirm { position: fixed; inset: 0; z-index: 9998; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .oc-confirm[hidden] { display: none; }
-    .oc-confirm-mask { position: absolute; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(2px); }
-    .oc-confirm-card { position: relative; width: min(420px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
-    .oc-confirm-card h3 { margin: 0 0 10px; font-size: 17px; font-weight: 600; }
-    .oc-confirm-card p { margin: 0 0 20px; font-size: 14px; color: var(--muted); line-height: 1.6; }
-    .oc-confirm-actions { display: flex; gap: 10px; }
-    .oc-confirm-actions .btn { flex: 1; }
     .st-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; background: color-mix(in oklch, #8a8691 12%, transparent); color: #9a96a2; }
     .st-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
     .st-PENDING_PAYMENT { background: color-mix(in oklch, #d4a843 14%, transparent); color: #e2b45a; }
@@ -184,18 +175,6 @@
       </div>
     </div>
   </footer>
-  <!-- 重新发货确认弹层 -->
-  <div class="oc-confirm" id="oc-confirm" hidden>
-    <div class="oc-confirm-mask" data-cf-close></div>
-    <div class="oc-confirm-card" role="dialog" aria-modal="true" aria-labelledby="oc-confirm-title">
-      <h3 id="oc-confirm-title" data-i18n="oc.reship.cf.title">重新发货确认</h3>
-      <p id="oc-confirm-msg"></p>
-      <div class="oc-confirm-actions">
-        <button type="button" class="btn btn-outline" data-cf-close data-i18n="oc.reship.cf.cancel">取消</button>
-        <button type="button" class="btn btn-primary" id="oc-confirm-ok" data-i18n="oc.reship.cf.ok">确认补发</button>
-      </div>
-    </div>
-  </div>
   <script src="assets/js/api-client.v20261221.js?v=20261221"></script>
   <script src="assets/js/analytics.js?v=20261212"></script>
   <script>
@@ -217,7 +196,6 @@
         'st.PENDING_PAYMENT':'待支付','st.PAID':'已支付未发货','st.SHIPPED':'已发货','st.EXPIRED':'已超时','st.CANCELLED':'已取消','st.FAILED':'失败','st.unknown':'未知状态',
         'oc.server':'区服','oc.product':'商品','oc.pay':'去支付','oc.detail':'查看详情','oc.again':'重新支付',
         'oc.reship':'重新发货','oc.reship.doing':'处理中…','oc.reship.ok':'已重新发货','oc.reship.fail':'发货失败，请稍后重试',
-        'oc.reship.cf.title':'重新发货确认','oc.reship.cf.msg':'请确认您已在游戏服务器「{server}」创建角色。若尚未创建角色，发货将失败。确认继续补发吗？','oc.reship.cf.ok':'确认补发','oc.reship.cf.cancel':'取消',
         'empty.title':'暂无订单','empty.desc':'完成首笔充值开启你的恐龙之旅','pg.prev':'上一页','pg.next':'下一页',
         'tier.coinunit':'金币',
         'orders.login':'请先登录后查看订单' },
@@ -226,7 +204,6 @@
         'st.PENDING_PAYMENT':'Chờ thanh toán','st.PAID':'Đã thanh toán, chưa giao','st.SHIPPED':'Đã giao','st.EXPIRED':'Hết hạn','st.CANCELLED':'Đã huỷ','st.FAILED':'Thất bại','st.unknown':'Không xác định',
         'oc.server':'Máy chủ','oc.product':'Gói','oc.pay':'Thanh toán','oc.detail':'Xem chi tiết','oc.again':'Thanh toán lại',
         'oc.reship':'Gửi lại','oc.reship.doing':'Đang xử lý…','oc.reship.ok':'Đã gửi lại','oc.reship.fail':'Gửi thất bại, vui lòng thử lại sau',
-        'oc.reship.cf.title':'Xác nhận gửi lại','oc.reship.cf.msg':'Vui lòng xác nhận bạn đã tạo nhân vật trên máy chủ game "{server}". Nếu chưa có nhân vật, giao hàng sẽ thất bại. Tiếp tục gửi lại?','oc.reship.cf.ok':'Xác nhận gửi lại','oc.reship.cf.cancel':'Huỷ',
         'empty.title':'Chưa có đơn','empty.desc':'Nạp lần đầu để bắt đầu hành trình','pg.prev':'Trước','pg.next':'Sau',
         'tier.coinunit':'Xu',
         'orders.login':'Vui lòng đăng nhập để xem đơn hàng' },
@@ -235,7 +212,6 @@
         'st.PENDING_PAYMENT':'Pending','st.PAID':'Paid, not shipped','st.SHIPPED':'Shipped','st.EXPIRED':'Expired','st.CANCELLED':'Cancelled','st.FAILED':'Failed','st.unknown':'Unknown',
         'oc.server':'Server','oc.product':'Pack','oc.pay':'Pay now','oc.detail':'Details','oc.again':'Pay again',
         'oc.reship':'Reship','oc.reship.doing':'Processing…','oc.reship.ok':'Reshipped','oc.reship.fail':'Reship failed, please try again later',
-        'oc.reship.cf.title':'Confirm reship','oc.reship.cf.msg':'Please confirm you have created a character on the game server "{server}". If no character exists, delivery will fail. Continue reshipping?','oc.reship.cf.ok':'Reship','oc.reship.cf.cancel':'Cancel',
         'empty.title':'No orders yet','empty.desc':'Make your first top-up to begin','pg.prev':'Prev','pg.next':'Next',
         'tier.coinunit':'Coins',
         'orders.login':'Please sign in to view orders' },
@@ -244,7 +220,6 @@
         'st.PENDING_PAYMENT':'Menunggu','st.PAID':'Sudah dibayar, belum dikirim','st.SHIPPED':'Dikirim','st.EXPIRED':'Kadaluarsa','st.CANCELLED':'Dibatalkan','st.FAILED':'Gagal','st.unknown':'Tidak diketahui',
         'oc.server':'Server','oc.product':'Paket','oc.pay':'Bayar','oc.detail':'Detail','oc.again':'Bayar ulang',
         'oc.reship':'Kirim ulang','oc.reship.doing':'Memproses…','oc.reship.ok':'Berhasil dikirim ulang','oc.reship.fail':'Gagal mengirim ulang, coba lagi nanti',
-        'oc.reship.cf.title':'Konfirmasi kirim ulang','oc.reship.cf.msg':'Pastikan Anda sudah membuat karakter di server game "{server}". Jika belum punya karakter, pengiriman akan gagal. Lanjutkan kirim ulang?','oc.reship.cf.ok':'Kirim ulang','oc.reship.cf.cancel':'Batal',
         'empty.title':'Belum ada pesanan','empty.desc':'Top-up pertama untuk memulai','pg.prev':'Sebelum','pg.next':'Berikut',
         'tier.coinunit':'Koin',
         'orders.login':'Silakan masuk untuk melihat pesanan' }
@@ -422,47 +397,10 @@
       el._t = setTimeout(function () { el.style.opacity = '0'; }, 3500);
     }
 
-    /* ---------- 重新发货：先确认已在游戏对应区服创建角色 ----------
-     * 确认后调 POST /v1/admin/reship?orderId=；失败提示保持原样。 */
-    var cfCallback = null;
-    function showConfirm(msg, onOk) {
-      var m = document.getElementById('oc-confirm');
-      if (!m) { if (window.confirm(msg)) onOk(); return; }   // 弹层缺失时兑底
-      document.getElementById('oc-confirm-msg').textContent = msg;
-      cfCallback = onOk;
-      m.hidden = false;
-      var ok = document.getElementById('oc-confirm-ok');
-      if (ok) ok.focus();
-    }
-    function hideConfirm() {
-      var m = document.getElementById('oc-confirm');
-      if (m) m.hidden = true;
-      cfCallback = null;
-    }
-    function bindConfirm() {
-      var m = document.getElementById('oc-confirm');
-      if (!m) return;
-      m.addEventListener('click', function (e) {
-        if (e.target.hasAttribute('data-cf-close')) { hideConfirm(); return; }
-        if (e.target.id === 'oc-confirm-ok') {
-          var cb = cfCallback; hideConfirm(); if (cb) cb();
-        }
-      });
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !m.hidden) hideConfirm();
-      });
-    }
-
+    /* ---------- 重新发货（PAID → 补发） ----------
+     * 依赖后端 POST /v1/admin/reship?orderId=；当前为 admin 接口，
+     * 后端提供用户侧补发接口后替换路径即可。 */
     function reshipOrder(orderId, btn) {
-      if (!orderId || btn.disabled) return;
-      var o = null;
-      orders.forEach(function (x) { if (x.orderId === orderId) o = x; });
-      var sname = o ? (serverNames[o.gameServerId] || o.gameServerId || '') : '';
-      var msg = DKL.t('oc.reship.cf.msg').replace('{server}', sname);
-      showConfirm(msg, function () { doReship(orderId, btn); });
-    }
-
-    function doReship(orderId, btn) {
       if (!orderId || btn.disabled) return;
       var oldLabel = btn.textContent;
       btn.disabled = true;
@@ -608,7 +546,6 @@
     /* ---------- 就绪 ---------- */
     DKL.onReady(function () {
       bindFilters(); bindLogout();
-      bindConfirm();
       bindPvCallback();
       var auth = DKL.state.auth || DKL.state.pv.auth;
       DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
