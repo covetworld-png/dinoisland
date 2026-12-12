@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Đơn hàng · My Orders</title>
-  <script src="assets/js/core.v20261220.js?v=20261220"></script>
+  <script src="assets/js/core.v20261221.js?v=20261221"></script>
   <script src="assets/js/fa-paths.v20261220.js?v=20261220"></script>
-  <link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
+  <link rel="stylesheet" href="assets/css/site.v20261221.css?v=20261221">
   <style>
     /* ================= ORDERS-PAGE 页特有（模块化迁移后保留） ================= */
     .orders-head { padding-block: 40px 22px; }
@@ -51,7 +51,15 @@
     .pg[disabled] { opacity: .4; cursor: not-allowed; }
     .empty { text-align: center; padding: 64px 24px 88px; color: var(--muted); }
     .empty .ic { font-size: 40px; margin-bottom: 14px; opacity: .5; }
-    .empty .ic svg { width: 40px; height: 40px; }
+    .empty .ic svg { width: 40px; height: 40px; display: block; margin-inline: auto; }
+    /* 预览条：支付回调用输入框 */
+    .pv-input {
+      width: 172px; padding: 3px 8px; border-radius: 6px;
+      border: 1px solid var(--pv-border); background: transparent; color: var(--fg);
+      font-family: var(--font-mono); font-size: 12px;
+    }
+    .pv-input::placeholder { color: var(--muted); opacity: .8; }
+    @media (max-width: 640px) { .pv-input { width: 104px; font-size: 10px; } }
     [data-theme="light"] .st-PENDING_PAYMENT { background: color-mix(in oklch, #a8791f 12%, transparent); color: #8a6115; }
     [data-theme="light"] .st-PAID { background: color-mix(in oklch, #d9480f 12%, transparent); color: #d9480f; }
     [data-theme="light"] .st-SHIPPED { background: color-mix(in oklch, #1f9a52 12%, transparent); color: #1f9a52; }
@@ -74,6 +82,12 @@
       <a class="pv-btn" href="login.html">登录</a>
       <a class="pv-btn on" href="orders-page.html">订单列表</a>
       <a class="pv-btn" href="sitemap.html">导航</a>
+    </div>
+    <div class="pv-sep"></div>
+    <div class="pv-group"><span>支付回调</span>
+      <input class="pv-input" id="pv-oid" placeholder="orderId（空=第一单）" spellcheck="false" autocomplete="off">
+      <button class="pv-btn" id="pv-cb-paid">支付成功</button>
+      <button class="pv-btn" id="pv-cb-fail">支付失败</button>
     </div>
     <div class="pv-sep"></div>
     <span class="pv-note" id="pv-note"></span>
@@ -161,7 +175,7 @@
       </div>
     </div>
   </footer>
-  <script src="assets/js/api-client.v20261220.js?v=20261220"></script>
+  <script src="assets/js/api-client.v20261221.js?v=20261221"></script>
   <script src="assets/js/analytics.js?v=20261212"></script>
   <script>
   (function () {
@@ -313,6 +327,7 @@
         var u = new URL('login.html', location.href);
         u.searchParams.set('site', DKL.state.site);
         u.searchParams.set('lang', DKL.state.lang);
+        u.searchParams.set('from', 'orders-page.html');
         return DKL.emptyState('orders.login') +
           '<div style="text-align:center;padding-bottom:40px"><a class="btn btn-primary" href="' + u.pathname + u.search + '">' + DKL.t('guest.login') + '</a></div>';
       }
@@ -470,6 +485,49 @@
       });
     }
 
+    /* ---------- 预览工具：主动触发支付回调（dev/simulateCallback） ---------- */
+    function bindPvCallback() {
+      var paidBtn = document.getElementById('pv-cb-paid');
+      var failBtn = document.getElementById('pv-cb-fail');
+      var oidInput = document.getElementById('pv-oid');
+      if (!paidBtn || !failBtn) return;
+      var devBase = DKL.api.apiUrl.replace(/\/v1\/?$/, '');
+
+      function run(status) {
+        if (paidBtn.disabled) return;
+        var oid = (oidInput.value || '').trim();
+        if (!oid) {
+          if (!orders.length) { showToast('当前没有订单可回调', false); return; }
+          oid = orders[0].orderId;
+        }
+        paidBtn.disabled = failBtn.disabled = true;
+        fetch(devBase + '/api/dev/simulateCallback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderid: oid, status: String(status) })
+        }).then(function (res) {
+          return res.text().then(function (txt) {
+            var data = {};
+            try { data = JSON.parse(txt || '{}'); } catch (e) {}
+            if (res.ok) {
+              var note = data.msg || data.message || (data.code != null ? 'code=' + data.code : 'OK');
+              showToast('回调 ' + oid + ' → ' + (status === 1 ? '支付成功' : '支付失败') + '（' + note + '）', true);
+              oidInput.value = '';
+              setTimeout(function () { loadOrders(null, false); }, 900);
+            } else {
+              showToast('回调失败：' + (data.msg || data.message || ('HTTP ' + res.status)), false);
+            }
+          });
+        }).catch(function (e) {
+          showToast('回调网络错误：' + e, false);
+        }).then(function () {
+          paidBtn.disabled = failBtn.disabled = false;
+        });
+      }
+      paidBtn.addEventListener('click', function () { run(1); });
+      failBtn.addEventListener('click', function () { run(0); });
+    }
+
     /* ---------- 全量刷新扩展 ---------- */
     DKL.refreshExt = function () {
       var key = DKL.state.site + '|' + DKL.state.lang;
@@ -488,6 +546,7 @@
     /* ---------- 就绪 ---------- */
     DKL.onReady(function () {
       bindFilters(); bindLogout();
+      bindPvCallback();
       var auth = DKL.state.auth || DKL.state.pv.auth;
       DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
       if (window.Analytics) {

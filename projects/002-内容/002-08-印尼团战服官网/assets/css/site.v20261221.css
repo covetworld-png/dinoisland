@@ -477,3 +477,39 @@ select.input { padding-left: 13px; }
 @keyframes blink { 50% { opacity: .25; } }
 @keyframes sheen { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 body.no-promo .promo-strip, body.no-promo #more-events { display: none; }
+
+/* ================= 登录过期提示（session expired） ================= */
+.dkl-expired-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 2100;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  padding: 10px 16px; flex-wrap: wrap;
+  background: linear-gradient(90deg, #b3401a, var(--accent, #d4a843));
+  color: #fff; font-size: 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, .3);
+}
+.dkl-expired-bar .dkl-expired-msg { font-weight: 600; }
+.dkl-expired-bar .dkl-expired-login {
+  display: inline-flex; align-items: center; padding: 4px 16px;
+  border: 1px solid rgba(255, 255, 255, .85); border-radius: 999px;
+  color: #fff; text-decoration: none; font-weight: 700; font-size: 13px;
+}
+.dkl-expired-bar .dkl-expired-login:hover { background: rgba(255, 255, 255, .18); }
+.dkl-expired-bar .dkl-expired-close {
+  margin-left: 4px; background: none; border: none; color: #fff;
+  font-size: 20px; line-height: 1; cursor: pointer; opacity: .85; padding: 2px 6px;
+}
+.dkl-expired-bar .dkl-expired-close:hover { opacity: 1; }
+@media (max-width: 640px) {
+  .dkl-expired-bar { font-size: 13px; gap: 8px; padding: 8px 12px; }
+}
+/* 登录页内嵌过期提示 */
+.login-expired {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px; margin-bottom: 18px;
+  border-radius: 10px; font-size: 13px;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid color-mix(in oklch, var(--accent) 35%, transparent);
+}
+.login-expired::before {
+  content: '⚠'; font-size: 15px; flex-shrink: 0;
+}
+.login-expired[hidden] { display: none; }

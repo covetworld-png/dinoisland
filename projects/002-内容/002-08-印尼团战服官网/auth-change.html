@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>修改密码 · Change Password</title>
-<script src="assets/js/core.v20261220.js?v=20261220"></script>
-<link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
+<script src="assets/js/core.v20261221.js?v=20261221"></script>
+<link rel="stylesheet" href="assets/css/site.v20261221.css?v=20261221">
 <style>
   /* ===== 修改密码页特有：独立认证卡片页 + 当前登录信息条 ===== */
   body {
@@ -193,7 +193,7 @@
     </div>
   </main>
 
-  <script src="assets/js/api-client.v20261220.js?v=20261220"></script>
+  <script src="assets/js/api-client.v20261221.js?v=20261221"></script>
   <script src="assets/js/analytics.js?v=20261212"></script>
   <script>
   /* =====================================================================
@@ -477,8 +477,16 @@
     window.addEventListener('load', syncPvH);
 
     DKL.onReady(function () {
-      // 未登录 → 跳登录页
-      if (!DKL.api.getToken()) { location.href = 'login.html'; return; }
+      // 未登录 → 跳登录页（带过期提示与回跳）
+      if (!DKL.api.getToken()) {
+        var lu = new URL('login.html', location.href);
+        lu.searchParams.set('site', DKL.state.site);
+        lu.searchParams.set('lang', DKL.state.lang);
+        lu.searchParams.set('expired', '1');
+        lu.searchParams.set('from', 'auth-change.html');
+        location.replace(lu.pathname + lu.search);
+        return;
+      }
       renderStage();
       loadUser();
       if (window.Analytics) {

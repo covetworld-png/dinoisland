@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ĐẢO KHỦNG LONG · Nạp Xu</title>
-  <script src="assets/js/core.v20261220.js?v=20261220"></script>
-  <script src="assets/js/events-data.v20261220.js?v=20261220"></script>
+  <script src="assets/js/core.v20261221.js?v=20261221"></script>
+  <script src="assets/js/events-data.v20261220.js?v=20261221"></script>
   <script src="assets/js/news-data.v20261216.js?v=20261216"></script>
   <script src="assets/js/fa-paths.v20261220.js?v=20261220"></script>
-  <link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
+  <link rel="stylesheet" href="assets/css/site.v20261221.css?v=20261221">
   <style>
     /* ================= INDEX 页特有（模块化迁移后保留） ================= */
 
@@ -43,18 +43,16 @@
     .world-inner p { color: var(--muted); font-size: 15px; line-height: 1.7; max-width: 46ch; margin: 0 auto 24px; }
 
     /* ===== 充值区 ===== */
-    .recharge-section { position: relative; isolation: isolate; overflow: hidden; }
+    /* padding-top 归零：活动 banner 紧贴导航条；原 section 顶部留白转移到内容容器 */
+    .recharge-section { position: relative; isolation: isolate; overflow: hidden; padding-top: 0; }
     .recharge-section::before {
       content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
       background: url(assets/scene-topup-bg-dark.webp?v=2) center / cover no-repeat;
     }
     /* 暗色：废土实验室场景，1:1 清晰显示，不叠噪点 */
     [data-theme="dark"] .recharge-section::before { filter: brightness(.92) saturate(.96); }
-    /* 亮色：白天版 v3，无遮罩、不提亮（原图直出） */
-    [data-theme="light"] .recharge-section::before {
-      background: url(assets/scene-topup-bg-light-v3.webp) center / cover no-repeat;
-      filter: brightness(1.0) saturate(1.05);
-    }
+    /* 亮色：隐藏充值区背景图，纯色底 */
+    [data-theme="light"] .recharge-section::before { background: none; }
     .recharge-section::after {
       content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
       background:
@@ -66,7 +64,7 @@
     /* 亮色：品牌恐龙场景图（v2），无遮罩直出（试效果） */
     /* 亮色：无遮罩 */
     [data-theme="light"] .recharge-section::after { background: none; }
-    .recharge-section > .container { position: relative; z-index: 1; }
+    .recharge-section > .container { position: relative; z-index: 1; padding-top: clamp(40px, 6vw, var(--gap-xl)); }
     .recharge-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--gap-md); flex-wrap: wrap; margin-bottom: var(--gap-lg); }
     .notice-bar {
       display: inline-flex; align-items: center; gap: 8px; margin-top: 14px;
@@ -350,7 +348,7 @@
         radial-gradient(ellipse 55% 90% at 50% 108%, color-mix(in oklch, var(--warn) 18%, transparent), transparent 70%),
         radial-gradient(ellipse 70% 100% at 50% 115%, color-mix(in oklch, var(--accent) 12%, transparent), transparent 65%),
         linear-gradient(180deg, color-mix(in oklch, var(--bg) 74%, transparent), color-mix(in oklch, var(--bg) 46%, transparent) 55%, color-mix(in oklch, var(--bg) 78%, transparent)),
-        url('assets/scene-wasteland.webp');
+        url('assets/scene-wasteland.webp?v=2');
       background-size: auto, auto, auto, cover;
       background-position: center;
       border-block: 1px solid color-mix(in oklch, var(--accent) 22%, var(--border));
@@ -360,7 +358,7 @@
         radial-gradient(ellipse 55% 90% at 50% 108%, color-mix(in oklch, var(--warn) 14%, transparent), transparent 70%),
         radial-gradient(ellipse 70% 100% at 50% 115%, color-mix(in oklch, var(--accent) 10%, transparent), transparent 65%),
         linear-gradient(180deg, color-mix(in oklch, var(--bg) 56%, transparent), color-mix(in oklch, var(--bg) 36%, transparent) 55%, color-mix(in oklch, var(--bg) 64%, transparent)),
-        url('assets/scene-wasteland.webp');
+        url('assets/scene-wasteland.webp?v=2');
       background-size: auto, auto, auto, cover;
       background-position: center;
     }
@@ -611,7 +609,7 @@
 
     <!-- ===== 游戏世界横幅 ===== -->
     <section class="world-strip" id="world">
-      <img class="bg" src="assets/scene-hero.webp" alt="Dinosaur Island · prehistoric world" width="1881" height="1254" loading="lazy">
+      <img class="bg" src="assets/scene-hero.webp?v=2" alt="Dinosaur Island · prehistoric world" width="1881" height="1254" loading="lazy">
       <div class="container world-inner">
         <p class="eyebrow" data-i18n="world.eyebrow">World Preview</p>
         <h2 data-i18n="world.title">重返史前世界</h2>
@@ -751,7 +749,7 @@
     </div>
   </footer>
 
-  <script src="assets/js/api-client.v20261220.js?v=20261220"></script>
+  <script src="assets/js/api-client.v20261221.js?v=20261221"></script>
   <script src="assets/js/analytics.js?v=20261212"></script>
   <script>
   (function () {
@@ -1326,6 +1324,7 @@
         var lu = new URL('login.html', location.href);
         lu.searchParams.set('site', DKL.state.site);
         lu.searchParams.set('lang', DKL.state.lang);
+        lu.searchParams.set('from', 'index.html');
         location.href = lu.pathname + lu.search;
         return;
       }
@@ -1485,10 +1484,12 @@
     };
 
     /* ---------- 就绪 ---------- */
+    /* 拆分两个 onReady：交互绑定与渲染隔离——即使渲染链抛错（数据异常等），
+     * 档位卡点击/支付弹窗绑定仍必须执行，否则会「点击商品无响应」。 */
     DKL.onReady(function () {
       renderTiers(); renderServerSelect(); renderDownloads(); renderDlLogo();
       renderPromo(); renderSheen(); renderGift(); syncPvToggles(); renderHomeNews(); renderHomeEvents(); renderPromoBar();
-      bindPreview(); bindTierClick(); bindPayModal(); bindQrModal(); bindLogout();
+      bindPreview(); bindQrModal(); bindLogout();
       window.addEventListener('resize', syncAnnounceArt);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncAnnounceArt);
       // 登录态：真实 token 优先于 dkl_pv_auth 预览
@@ -1500,6 +1501,7 @@
       }
       loadProducts(); loadServers();
     });
+    DKL.onReady(function () { bindTierClick(); bindPayModal(); });
   })();
   </script>
 </body>

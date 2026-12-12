@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>注册 · Register</title>
-<script src="assets/js/core.v20261220.js?v=20261220"></script>
-<link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
+<script src="assets/js/core.v20261221.js?v=20261221"></script>
+<link rel="stylesheet" href="assets/css/site.v20261221.css?v=20261221">
 <style>
   /* ===== 注册页特有：独立认证卡片页（无 topnav/footer） ===== */
   body {
@@ -246,7 +246,7 @@
     </div>
   </main>
 
-  <script src="assets/js/api-client.v20261220.js?v=20261220"></script>
+  <script src="assets/js/api-client.v20261221.js?v=20261221"></script>
   <script src="assets/js/analytics.js?v=20261212"></script>
   <script>
   /* =====================================================================
@@ -495,6 +495,8 @@
       DKL.api.register(body).then(function (r) {
         if (r.ok) {
           if (window.Analytics) Analytics.track('reg_success', {});
+          /* 注册成功即清掉本地旧会话：去登录时不应残留上一个账号的登录态 */
+          DKL.api.logoutLocal();
           $('#rv-user').textContent = body.username;
           $('#rv-phone').textContent = fieldVal('phone');
           showState('done');
@@ -545,7 +547,12 @@
     $('#send').addEventListener('click', onSendCode);
     $('#reg-form').addEventListener('submit', onSubmit);
     $$('.pv-btn[data-state]').forEach(function (b) { b.addEventListener('click', function () { showState(b.dataset.state); }); });
-    $('#go-login').addEventListener('click', function () { location.href = 'login.html'; });
+    $('#go-login').addEventListener('click', function () {
+      var u = new URL('login.html', location.href);
+      u.searchParams.set('site', DKL.state.site);
+      u.searchParams.set('lang', DKL.state.lang);
+      location.href = u.pathname + u.search;
+    });
 
     /* ---- 卡片高度自适应（窄屏页脚不遮挡） ---- */
     var card = $('.card');

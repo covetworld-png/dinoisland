@@ -43,9 +43,14 @@
       signal: ctrl ? ctrl.signal : undefined
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
-        // 401 统一清会话；页面脚本按 opts.on401 处理跳转
+        // 401 统一清会话；页面脚本按 opts.on401 处理跳转。
+        // 仅当本次请求前确有本地 token（被动过期）时弹全局提示，避免首次进入/主动退出误报。
         if (res.status === 401 && opts.auto401 !== false) {
+          var hadToken = !!api.getToken();
           api.logoutLocal();
+          if (hadToken && window.DKL && DKL.sessionExpiredNotice) {
+            try { DKL.sessionExpiredNotice(); } catch (e) { /* 提示条失败不影响流程 */ }
+          }
           if (opts.on401) opts.on401(res, data);
         }
         return { status: res.status, ok: res.ok, data: data };
@@ -205,6 +210,9 @@
         if (typeof DKL.renderAuth === 'function') DKL.renderAuth(DKL.state.auth);
       } else if (r.status === 401) {
         api.logoutLocal();
+        if (window.DKL && DKL.sessionExpiredNotice) {
+          try { DKL.sessionExpiredNotice(); } catch (e) { /* 提示条失败不影响流程 */ }
+        }
       }
     }).catch(function () { /* 网络失败：保持本地会话 */ });
   }

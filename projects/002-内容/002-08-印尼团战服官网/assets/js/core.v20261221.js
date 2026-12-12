@@ -64,7 +64,8 @@
       'footer.link.recruit': '主播招聘', 'footer.link.recruit2': '主播招聘', 'footer.link.vnsite': '越南官网',
       'empty.default': '暂无内容，敬请期待', 'empty.filter': '没有匹配的结果', 'empty.filter.clear': '清除筛选',
       'empty.product': '暂无可售商品，请稍后再试', 'empty.server': '暂无可选区服', 'empty.order': '暂无订单', 'empty.order.cta': '去充值',
-      'state.loading': '加载中…', 'state.error': '加载失败，请重试', 'state.retry': '重试'
+      'state.loading': '加载中…', 'state.error': '加载失败，请重试', 'state.retry': '重试',
+      'session.expired': '登录已过期，请重新登录'
     },
     vi: {
       'nav.home': 'Trang chủ', 'nav.intro': 'Giới thiệu game', 'nav.orders': 'Đơn hàng',
@@ -77,7 +78,8 @@
       'footer.link.recruit': 'Tuyển dụng streamer', 'footer.link.recruit2': 'Tuyển dụng streamer', 'footer.link.vnsite': 'Website Việt Nam',
       'empty.default': 'Chưa có nội dung, xin chờ đợi', 'empty.filter': 'Không có kết quả phù hợp', 'empty.filter.clear': 'Xóa bộ lọc',
       'empty.product': 'Hiện chưa có gói nạp, vui lòng thử lại sau', 'empty.server': 'Chưa có máy chủ khả dụng', 'empty.order': 'Chưa có đơn hàng', 'empty.order.cta': 'Đi nạp',
-      'state.loading': 'Đang tải…', 'state.error': 'Tải không thành công, thử lại', 'state.retry': 'Thử lại'
+      'state.loading': 'Đang tải…', 'state.error': 'Tải không thành công, thử lại', 'state.retry': 'Thử lại',
+      'session.expired': 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại'
     },
     en: {
       'nav.home': 'Home', 'nav.intro': 'Game Intro', 'nav.orders': 'Orders',
@@ -90,7 +92,8 @@
       'footer.link.recruit': 'Anchor Recruitment', 'footer.link.recruit2': 'Anchor Recruitment', 'footer.link.vnsite': 'Vietnam Official Site',
       'empty.default': 'No content yet', 'empty.filter': 'No matching results', 'empty.filter.clear': 'Clear filter',
       'empty.product': 'No products available, please try later', 'empty.server': 'No server available', 'empty.order': 'No orders yet', 'empty.order.cta': 'Top up',
-      'state.loading': 'Loading…', 'state.error': 'Failed to load, please retry', 'state.retry': 'Retry'
+      'state.loading': 'Loading…', 'state.error': 'Failed to load, please retry', 'state.retry': 'Retry',
+      'session.expired': 'Session expired, please sign in again'
     },
     id: {
       'nav.home': 'Beranda', 'nav.intro': 'Pengenalan Game', 'nav.orders': 'Pesanan',
@@ -103,7 +106,8 @@
       'footer.link.recruit': 'Rekrut Streamer', 'footer.link.recruit2': 'Rekrut Streamer', 'footer.link.vnsite': 'Situs Vietnam',
       'empty.default': 'Belum ada konten, mohon tunggu', 'empty.filter': 'Tidak ada hasil yang cocok', 'empty.filter.clear': 'Hapus filter',
       'empty.product': 'Belum ada paket top up, coba lagi nanti', 'empty.server': 'Belum ada server tersedia', 'empty.order': 'Belum ada pesanan', 'empty.order.cta': 'Top up',
-      'state.loading': 'Memuat…', 'state.error': 'Gagal memuat, coba lagi', 'state.retry': 'Coba lagi'
+      'state.loading': 'Memuat…', 'state.error': 'Gagal memuat, coba lagi', 'state.retry': 'Coba lagi',
+      'session.expired': 'Sesi login telah berakhir, silakan masuk lagi'
     }
   };
 
@@ -348,6 +352,37 @@
       '<p>' + esc(t(key)) + '</p></div>';
   }
 
+  /* ---------- 登录过期全局提示条（被动 401 时由 api-client 调用） ---------- */
+  function sessionExpiredNotice() {
+    if (document.getElementById('dkl-expired-bar')) return null;
+    var d = window.DKL || {};
+    var msg = d.t ? d.t('session.expired') : '登录已过期，请重新登录';
+    var loginLabel = d.t ? d.t('guest.login') : '登录';
+    var q = ['expired=1'];
+    if (d.state) {
+      if (d.state.site) q.push('site=' + encodeURIComponent(d.state.site));
+      if (d.state.lang) q.push('lang=' + encodeURIComponent(d.state.lang));
+    }
+    // 回跳：仅允许站内 .html 页，防开放重定向
+    var page = location.pathname.split('/').pop();
+    if (page && /^[\w-]+\.html$/.test(page)) {
+      q.push('from=' + encodeURIComponent(page + location.search + location.hash));
+    }
+    var bar = document.createElement('div');
+    bar.id = 'dkl-expired-bar';
+    bar.className = 'dkl-expired-bar';
+    bar.setAttribute('role', 'alert');
+    bar.innerHTML =
+      '<span class="dkl-expired-msg">' + esc(msg) + '</span>' +
+      '<a class="dkl-expired-login" href="login.html?' + q.join('&') + '">' + esc(loginLabel) + '</a>' +
+      '<button type="button" class="dkl-expired-close" aria-label="close">&times;</button>';
+    bar.addEventListener('click', function (e) {
+      if (e.target && e.target.classList && e.target.classList.contains('dkl-expired-close')) bar.remove();
+    });
+    document.body.appendChild(bar);
+    return bar;
+  }
+
   /* ---------- 页面就绪钩子 ---------- */
   var readyFns = [];
   function onReady(fn) { readyFns.push(fn); }
@@ -389,6 +424,7 @@
     syncNavLinks: syncNavLinks, renderAuth: renderAuth,
     setLang: setLang, setSite: setSite, setTheme: setTheme,
     onReady: onReady, refreshAll: refreshAll,
+    sessionExpiredNotice: sessionExpiredNotice,
     refreshExt: null
   };
   window.DKL = DKL;

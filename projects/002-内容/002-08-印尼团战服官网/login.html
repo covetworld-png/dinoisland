@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ĐẢO KHỦNG LONG · Đăng nhập</title>
-  <script src="assets/js/core.v20261220.js?v=20261220"></script>
-  <link rel="stylesheet" href="assets/css/site.v20261220.css?v=20261220">
+  <script src="assets/js/core.v20261221.js?v=20261221"></script>
+  <link rel="stylesheet" href="assets/css/site.v20261221.css?v=20261221">
   <style>
     /* ================= LOGIN 页特有（登录分栏 / 下载 CTA） ================= */
     /* ===== 通栏登录：全屏背景 + 右侧玻璃浮卡 ===== */
@@ -228,6 +228,7 @@
       <!-- 右：表单 -->
       <div class="login-form-wrap">
         <div class="login-card">
+          <p class="login-expired" id="login-expired" data-i18n="session.expired" hidden>登录已过期，请重新登录</p>
           <span class="login-slogan" data-i18n="login.slogan">游戏免费畅玩，充值更可解锁稀有神兽</span>
 
           <div class="login-header">
@@ -323,7 +324,7 @@
       </div>
     </div>
   </footer>
-  <script src="assets/js/api-client.v20261220.js?v=20261220"></script>
+  <script src="assets/js/api-client.v20261221.js?v=20261221"></script>
   <script src="assets/js/analytics.js?v=20261212"></script>
   <script>
   /* =====================================================================
@@ -333,6 +334,11 @@
     'use strict';
     var DKL = window.DKL;
     if (!DKL) return;
+
+    /* ---- 回跳参数：?expired=1 显示过期提示；?from=xxx.html 登录成功后回跳（白名单防开放重定向） ---- */
+    var qp = new URLSearchParams(location.search);
+    var fromNext = qp.get('from') || '';
+    if (!/^[\w-]+\.html(\?[^#]*)?(#.*)?$/.test(fromNext)) fromNext = '';
 
     /* ---- 页面文案（公共部分在 core.js） ---- */
     DKL.regI18n({
@@ -486,7 +492,7 @@
           setLoading(false);
           if (r.ok && r.data && r.data.token) {
             if (window.Analytics) Analytics.track('login_success', {});
-            location.href = 'index.html';
+            location.href = fromNext || 'index.html';
             return;
           }
           if (window.Analytics) Analytics.track('login_fail', { status: r.status });
@@ -534,6 +540,9 @@
       bindQrModal();
       bindLogin();
       bindLogout();
+      // ?expired=1：登录态被动失效提示
+      var expiredEl = document.getElementById('login-expired');
+      if (expiredEl && qp.get('expired') === '1') expiredEl.hidden = false;
       // 预览参数 dkl_pv_auth 兼容（core 已存 state.pv.auth）
       var auth = DKL.state.auth || DKL.state.pv.auth;
       DKL.renderAuth(auth ? { username: (auth.username || ''), gameUid: auth.gameUid } : null);
