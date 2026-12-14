@@ -31,3 +31,18 @@ projects/004-工具/004-16-直播翻译台/data/
 projects/004-工具/004-16-直播翻译台/backend/config.local.py
 src/tools/live-translator/data/
 src/tools/live-translator/backend/config.local.py
+
+# Except 004-18 会议说话人标注（2026-12-15 纳入版本控制；需逐级放行父目录）
+!projects/004-工具/
+!projects/004-工具/claude.md
+!projects/004-工具/004-18-会议说话人标注/
+!projects/004-工具/004-18-会议说话人标注/**
+!projects/004-工具/004-18-会议说话人标注/README.md
+
+# 004-18 运行时数据、测试数据与本地密钥（不进版本库）
+projects/004-工具/004-18-会议说话人标注/data/runtime/
+projects/004-工具/004-18-会议说话人标注/data/runtime-test/
+projects/004-工具/004-18-会议说话人标注/deploy/*.local.*
+projects/004-工具/004-18-会议说话人标注/**/__pycache__/
+projects/004-工具/004-18-会议说话人标注/**/*.pyc
+projects/004-工具/004-18-会议说话人标注/**/.DS_Store

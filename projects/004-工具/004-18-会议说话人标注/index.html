@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>会议说话人标注 · 任务管理</title>
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1>会议说话人标注</h1>
+        <p class="subtitle">本地离线转写 · 声纹预分组 · 人工校对导出</p>
+      </div>
+      <div class="topbar-actions">
+        <a class="conn-pill" id="connPill" data-state="loading" href="#envSection" title="点击查看底部环境说明">正在连接本地服务…</a>
+        <button type="button" class="btn ghost small" id="btnRefreshAll">刷新</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. 新建离线转写任务（置顶主操作区） -->
+    <section class="card create-card" id="createCard" aria-labelledby="createTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="createTitle">新建离线转写任务</h2>
+          <p class="card-sub">选择本机音频，离线完成语音转写与说话人预分组</p>
+        </div>
+      </div>
+
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入音频文件">
+        <input type="file" id="fileInput" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.flac,.aac,.mp4,.webm,.wma" hidden>
+        <div class="dropzone-empty" id="dropzoneEmpty">
+          <div class="dropzone-icon">♪</div>
+          <div class="dropzone-main">点击选择音频，或将音频文件拖入此处</div>
+          <div class="muted small">音频仅在本机处理，不会上传网络；长音频转写需要数分钟</div>
+        </div>
+        <div class="file-info" id="fileInfo" hidden>
+          <div class="file-meta">
+            <span class="file-name" id="fileName"></span>
+            <span class="muted small" id="fileSize"></span>
+          </div>
+          <button type="button" class="btn ghost small" id="btnClearFile">重新选择</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="field">
+          <span class="field-label">说话人数</span>
+          <select id="kSelect">
+            <option value="auto" selected>自动检测（推荐）</option>
+            <option value="2">2 人</option>
+            <option value="3">3 人</option>
+            <option value="4">4 人</option>
+            <option value="5">5 人</option>
+            <option value="6">6 人</option>
+            <option value="7">7 人</option>
+            <option value="8">8 人</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">分人灵敏度</span>
+          <select id="sensitivitySelect" title="不同声音被合并为同一人时，可尝试「敏感」">
+            <option value="standard" selected>标准（推荐）</option>
+            <option value="sensitive">敏感（减少混人，可能过拆）</option>
+            <option value="conservative">保守（减少过拆，可能混人）</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">转写语言</span>
+          <select id="langSelect">
+            <option value="zh" selected>中文（zh）</option>
+          </select>
+        </label>
+        <div class="field action-field">
+          <button type="button" class="btn primary xl" id="btnStart" disabled>开始离线转写</button>
+        </div>
+      </div>
+      <p class="hint" id="createHint">请选择音频文件。机器仅输出匿名说话人预分组，真实姓名请在标注页人工校对。</p>
+    </section>
+
+    <!-- 2. 当前任务 / 上传跟踪（独立卡片，激活时显示） -->
+    <section class="card active-card" id="activeCard" aria-labelledby="activeCardTitle" hidden>
+      <div class="card-head">
+        <div class="active-card-heading">
+          <h2 id="activeCardTitle">当前任务</h2>
+          <span class="status-badge" id="activeStatus">处理中</span>
+        </div>
+        <button type="button" class="btn ghost small" id="btnStopWatch" title="仅停止页面轮询，不中断后台任务">停止关注</button>
+      </div>
+
+      <div class="active-file-row">
+        <strong id="activeFilename"></strong>
+        <span class="muted small mono" id="activeJobId"></span>
+      </div>
+
+      <ol class="stepper" id="stepper">
+        <li data-step="upload"><span class="step-dot"></span>上传</li>
+        <li data-step="queued"><span class="step-dot"></span>排队</li>
+        <li data-step="decoding"><span class="step-dot"></span>解码</li>
+        <li data-step="transcribing"><span class="step-dot"></span>转写</li>
+        <li data-step="diarizing"><span class="step-dot"></span>预分组</li>
+        <li data-step="ready"><span class="step-dot"></span>完成</li>
+      </ol>
+
+      <div class="upload-progress" id="uploadProgress" hidden>
+        <div class="bar"><div class="bar-fill" id="uploadBarFill"></div></div>
+        <div class="muted small" id="uploadProgressText"></div>
+      </div>
+
+      <div class="stage-progress" id="stageProgress" hidden>
+        <div class="bar" id="stageBar"><div class="bar-fill" id="stageBarFill"></div></div>
+        <div class="stage-progress-line" id="stageProgressText"></div>
+        <div class="stage-hint-line" id="stageHintLine">
+          <span id="stageHintText"></span>
+          <span class="eta-text" id="stageEtaText"></span>
+        </div>
+      </div>
+
+      <div class="timing-grid" id="activeTiming">
+        <div class="timing-item">
+          <span class="timing-label">总用时</span>
+          <span class="timing-val" id="activeTotalTime">—</span>
+        </div>
+        <div class="timing-item">
+          <span class="timing-label">当前阶段用时</span>
+          <span class="timing-val" id="activeStageTime">—</span>
+        </div>
+        <div class="timing-item">
+          <span class="timing-label">音频时长</span>
+          <span class="timing-val" id="activeAudioDur">—</span>
+        </div>
+      </div>
+
+      <div class="active-task-msg" id="activeMessage"></div>
+
+      <div class="log-line" id="activeLogRow" hidden>
+        <span class="log-label">最近日志</span>
+        <code id="activeLogText"></code>
+      </div>
+
+      <div class="error-box" id="activeError" hidden></div>
+
+      <div class="active-task-actions" id="activeActions" hidden>
+        <span class="ready-text" id="activeReadyText"></span>
+        <a class="btn primary lg" id="btnOpenEditor" href="#">打开标注页</a>
+      </div>
+    </section>
+
+    <!-- 3. 历史任务 -->
+    <section class="card" id="historyCard" aria-labelledby="historyTitle">
+      <div class="card-head">
+        <h2 id="historyTitle">历史任务 <span class="muted small" id="historyCount"></span></h2>
+        <div class="card-head-actions">
+          <span class="muted small" id="historyAutoHint"></span>
+          <button type="button" class="btn ghost small" id="btnReloadJobs">刷新列表</button>
+        </div>
+      </div>
+      <div id="jobsBody">
+        <div class="state-box loading">正在加载历史任务…</div>
+      </div>
+    </section>
+
+    <!-- 4. 底部环境说明 -->
+    <section class="env-section" id="envSection" aria-label="环境说明">
+      <details class="env-details" id="envDetails">
+        <summary class="env-summary">
+          <span class="health-dot loading" id="envDot"></span>
+          <span class="env-summary-text" id="envSummaryText">正在检查本机环境…</span>
+          <span class="muted small" id="healthUpdated"></span>
+          <span class="env-toggle-hint">详情</span>
+        </summary>
+        <div class="env-body">
+          <div id="healthBody"></div>
+          <details class="config-details" id="configDetails" hidden>
+            <summary>查看运行配置</summary>
+            <dl class="config-grid" id="configGrid"></dl>
+          </details>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./js/progress.js" defer></script>
+  <script src="./js/app.js" defer></script>
+</body>
+</html>

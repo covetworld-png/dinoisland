@@ -1,0 +1,18 @@
+{
+  "host": "127.0.0.1",
+  "extraHosts": ["10.241.11.11"],
+  "port": 8765,
+  "pythonBin": "/Users/robo/Documents/deepseek-harness/default-workspace/.venv/bin/python",
+  "modelscopeCache": "/Users/robo/Documents/deepseek-harness/default-workspace/work/ms_cache",
+  "runtimeDir": "data/runtime",
+  "device": "cpu",
+  "ncpu": 6,
+  "marginThr": 0.04,
+  "maxUploadBytes": 2147483648,
+  "models": {
+    "asr": "paraformer-zh",
+    "vad": "fsmn-vad",
+    "punc": "ct-punc",
+    "spk": "iic/speech_eres2netv2_sv_zh-cn_16k-common"
+  }
+}

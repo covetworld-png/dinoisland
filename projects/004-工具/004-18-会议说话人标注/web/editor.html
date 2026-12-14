@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <base href="../">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>说话人标注 · 会议录音</title>
+  <link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+  <header>
+    <a class="back-link" href="./" title="返回任务管理页">← 任务页</a>
+    <h1>会议录音 · 说话人标注</h1>
+    <span class="meta" id="meta"></span>
+    <span class="spacer"></span>
+    <span class="save-state" id="saveState"></span>
+    <button type="button" class="ghost" id="btnHelp">帮助</button>
+    <button type="button" id="btnUndo" title="撤销 (⌘Z / Ctrl+Z)" disabled>撤销</button>
+    <button type="button" id="btnImport">导入标注</button>
+    <button type="button" id="btnSave" title="下载完整标注 JSON 备份">备份 JSON</button>
+    <button type="button" class="primary" id="btnExport">导出…</button>
+  </header>
+
+  <div class="page-state" id="pageState">
+    <div class="page-state-card">
+      <div class="spinner" id="pageSpinner"></div>
+      <h2 id="pageStateTitle">正在加载标注数据…</h2>
+      <p id="pageStateMsg">正在读取任务信息与离线转写结果。</p>
+      <div class="page-state-actions" id="pageStateActions" hidden>
+        <button type="button" class="primary" id="btnRetryLoad">重试</button>
+        <a class="btn-link" href="./">返回任务页</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout" id="editorLayout" hidden>
+    <main>
+      <div class="toolbar">
+        <div class="toolbar-row">
+          <button type="button" class="btn-manage-spk" id="btnManageSpeakers" title="打开说话人列表，集中改名、试听、拆分、合并或删除">👥 说话人管理 / 改名</button>
+          <input type="search" id="search" placeholder="搜索转写文字…" style="width:180px">
+          <label class="chip"><input type="checkbox" id="compact" checked> 合并显示</label>
+          <label class="chip"><input type="checkbox" id="onlyLow"> 只看待确认</label>
+          <label class="chip"><input type="checkbox" id="onlyMine"> 只看某人</label>
+          <span class="chip mine-tag" id="mineTag" hidden></span>
+          <button type="button" class="ghost sm" id="btnShowAll" hidden>显示全部</button>
+          <span class="grow"></span>
+          <span class="chip" id="status"></span>
+        </div>
+        <div class="toolbar-row">
+          <span class="chip">待确认：</span>
+          <button type="button" class="ghost sm" id="btnPrevLow" title="跳转到上一条低置信片段">↑ 上一条</button>
+          <button type="button" class="ghost sm" id="btnNextLow" title="跳转到下一条低置信片段">↓ 下一条</button>
+          <span class="grow"></span>
+          <span class="chip">分组方式
+            <select id="kSel" aria-label="重新分组人数或自动拆分阈值"></select>
+          </span>
+          <button type="button" id="btnRecluster" title="按所选人数或自动阈值重新分组全部片段（覆盖当前归属，可撤销）">重新分组</button>
+          <button type="button" class="ghost" id="btnRecalib" title="用当前各说话人的声纹质心重新分配全部片段（不推断真实姓名）">按我的标注校准</button>
+          <button type="button" class="ghost" id="btnReset" title="放弃当前全部修改，恢复到机器初始预分组">恢复初始结果</button>
+        </div>
+      </div>
+      <div class="warn-banner" id="embWarn" hidden></div>
+      <div class="warn-banner" id="audioWarn" hidden></div>
+
+      <section class="tl-panel" id="timelinePanel" aria-labelledby="tlTitle" hidden>
+        <div class="tl-header">
+          <button type="button" class="tl-toggle" id="btnToggleTimeline" aria-expanded="true" aria-controls="tlBody">
+            <span class="tl-caret" id="tlCaret">▾</span>
+            <span id="tlTitle">发言时间线</span>
+            <span class="chip" id="tlSummary"></span>
+          </button>
+          <div class="tl-header-actions">
+            <button type="button" class="ghost sm" id="btnAddSpk" title="手动新增一位空白说话人">＋ 新增说话人</button>
+            <div class="tl-controls" id="tlControls">
+              <span class="chip" title="全段占比 = 发言时长 ÷ 音频总时长；语音占比 = 发言时长 ÷ 全部片段总时长（不含静音）">占比：全段 / 语音</span>
+            <button type="button" class="ghost sm" id="btnTlFit" title="缩放至完整音频适配当前宽度">全段适配</button>
+            <button type="button" class="ghost sm" id="btnTlZoomOut" title="缩小时间轴">－</button>
+            <select id="tlZoomSel" aria-label="时间轴缩放倍数">
+              <option value="1">1x</option>
+              <option value="2">2x</option>
+              <option value="4">4x</option>
+              <option value="8">8x</option>
+              <option value="16">16x</option>
+            </select>
+              <button type="button" class="ghost sm" id="btnTlZoomIn" title="放大时间轴（也可在时间线上按 ⌘/Ctrl + 滚轮）">＋</button>
+            </div>
+          </div>
+        </div>
+        <div class="tl-body" id="tlBody">
+          <div class="tl-scroll" id="tlScroll">
+            <div class="tl-inner" id="tlInner">
+              <div class="tl-ruler-row">
+                <div class="tl-corner">说话人 / 统计</div>
+                <div class="tl-ruler" id="tlRuler"></div>
+              </div>
+              <div class="tl-rows" id="tlRows"></div>
+              <div class="tl-playhead" id="tlPlayhead" hidden><span class="tl-playhead-dot"></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="tl-tooltip" id="tlTooltip" hidden></div>
+      </section>
+
+      <div id="list" tabindex="-1"></div>
+    </main>
+  </div>
+
+  <div id="selbar" role="toolbar" aria-label="批量指派">
+    <span class="lbl" id="selinfo"></span>
+    <span class="assign" id="assignbtns"></span>
+    <button type="button" class="ghost" id="btnSplitSel" title="将选中的片段（含单句）拆分为一位新说话人">拆分为新说话人</button>
+    <button type="button" class="ghost" id="btnMergeSel">合并为同一人…</button>
+    <button type="button" class="ghost" id="btnClearSel">取消选择</button>
+  </div>
+
+  <footer id="playerBar" hidden>
+    <button type="button" id="btnPlayAll" class="primary" style="min-width:74px">▶ 播放</button>
+    <span class="now" id="now">00:00 / 00:00</span>
+    <input type="range" id="seek" min="0" max="100" value="0" step="0.1" aria-label="播放进度">
+    <span class="range" id="clock">00:00</span>
+    <span class="chip" id="audioState">音频加载中…</span>
+    <label class="chip"><input type="checkbox" id="autoNext" checked> 连续播放</label>
+    <button type="button" class="ghost" id="btnPickAudio" title="音频加载失败时，手动选择本地音频文件">选择音频…</button>
+  </footer>
+
+  <audio id="player" preload="auto" playsinline></audio>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="dlgExport">
+    <h2>导出标注结果</h2>
+    <div class="export-notice" id="exportNotice" hidden></div>
+    <div class="row fmt-row">
+      <button type="button" data-fmt="txt">纯文本 TXT</button>
+      <button type="button" data-fmt="md">Markdown</button>
+      <button type="button" data-fmt="srt">字幕 SRT</button>
+      <button type="button" data-fmt="json">标注 JSON</button>
+    </div>
+    <textarea id="exportText" spellcheck="false" aria-label="导出内容预览"></textarea>
+    <div class="row export-filename-row">
+      <label for="exportFilename">文件名</label>
+      <input type="text" id="exportFilename" aria-label="导出文件名（不含扩展名）" spellcheck="false">
+      <span class="muted small" id="exportFilenameExt">.txt</span>
+    </div>
+    <div class="row">
+      <button type="button" id="btnDownload">下载文件</button>
+      <button type="button" id="btnCopy">复制</button>
+      <button type="button" class="primary" id="btnCloseDlg">关闭</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgSplit" aria-labelledby="dlgSplitTitle">
+    <h2 id="dlgSplitTitle">拆分说话人</h2>
+    <p class="split-sub" id="dlgSplitSub"></p>
+    <div class="split-section">
+      <div class="split-label">按差异自动拆分（子簇质心余弦阈值，越低越保守）</div>
+      <div class="split-btns">
+        <button type="button" class="primary" id="btnSplitSensConservative" title="仅拆分子簇质心余弦 < 0.55 的明显不同人">保守 &lt;0.55</button>
+        <button type="button" class="primary" id="btnSplitSensStandard" title="拆分子簇质心余弦 < 0.70 的子簇（推荐）">标准 &lt;0.70</button>
+        <button type="button" class="primary" id="btnSplitSensSensitive" title="拆分子簇质心余弦 < 0.82 的子簇，更积极">敏感 &lt;0.82</button>
+      </div>
+      <p class="split-hint">自顶向下二分：每次拆分差异最大的子簇，单人拆分最少 3 句 / 5 秒、轮廓系数 &gt; 0.03。</p>
+    </div>
+    <div class="split-section">
+      <div class="split-label">手动指定人数拆分（强制聚类）</div>
+      <div class="split-btns">
+        <button type="button" id="btnSplitAuto2">拆成 2 人</button>
+        <button type="button" id="btnSplitAuto3">拆成 3 人</button>
+        <button type="button" id="btnSplitAuto4">拆成 4 人</button>
+      </div>
+      <p class="split-hint" id="dlgSplitEmbHint"></p>
+    </div>
+    <div class="split-section">
+      <div class="split-label">按当前选区手动拆出</div>
+      <div class="split-btns">
+        <button type="button" id="btnSplitSelectedFromSpk"></button>
+      </div>
+      <p class="split-hint">在时间线或转写列表中选中该说话人的部分片段后，可将其单独拆为新说话人。</p>
+    </div>
+    <div class="split-status" id="dlgSplitStatus" hidden></div>
+    <div class="row">
+      <button type="button" class="ghost" id="btnCloseSplit">关闭</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgSpeakers" aria-labelledby="dlgSpeakersTitle">
+    <h2 id="dlgSpeakersTitle">说话人管理 / 改名</h2>
+    <p class="dlg-sub">修改姓名后按 Enter 或点击他处保存（Esc 取消），时间线、转写下拉框与导出立即同步。</p>
+    <div class="spk-mgr-list" id="spkMgrList"></div>
+    <div class="row spk-mgr-foot">
+      <button type="button" id="btnMgrAddSpk">＋ 新增说话人</button>
+      <span class="grow"></span>
+      <button type="button" class="primary" id="btnCloseSpeakers">完成</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgHelp">
+    <h2>使用说明</h2>
+    <div class="help">
+      <p>· <b>整人命名（三个入口）</b>：① 点击顶部工具栏 <b>「👥 说话人管理 / 改名」</b>集中修改（时间线折叠时也可用）；② 点击时间线每行的 <b>「✎ 改名」</b> 或姓名文字直接行内修改；③ 在转写列表每行说话人下拉框底部选 <b>「✎ 重命名当前说话人…」</b>。按 Enter 或失焦保存，Esc 取消；未命名说话人保留「说话人 N」，不会猜测真实身份。</p>
+      <p>· <b>拆分说话人（混入多人时）</b>：点击时间线每行的 <b>拆分</b>，可按「子簇质心余弦阈值」自动二分（保守 &lt;0.55 / 标准 &lt;0.70 / 敏感 &lt;0.82，阈值越低越保守），或手动强制拆成 2 / 3 / 4 人、拆出选中片段；时长最大的子簇保留原名，其余分配新编号。也可在转写列表选中片段后点底部「拆分为新说话人」。全部支持撤销。</p>
+      <p>· <b>合并 / 删除 / 试听该人</b>：点击时间线每行的 <b>⋯</b> 菜单操作；点击行内非按钮区域可筛选/取消筛选该说话人。</p>
+      <p>· <b>单句/合并段改人</b>：点击每行说话人下拉框直接修改归属。</p>
+      <p>· <b>批量选择</b>：点击行选中；<span class="kbd">Shift</span> 点击做范围选择，<span class="kbd">⌘</span>/<span class="kbd">Ctrl</span> 点击加选或取消；选中后点底部浮条指派或拆分，或按数字键 <span class="kbd">1</span>~<span class="kbd">9</span> 快速指派。</p>
+      <p>· <b>片段播放</b>：点击时间线色块或转写行首 ▶ 从该句开始处附近播放，到句尾自动暂停；勾选「连续播放」会自动接着播放下一句。</p>
+      <p>· <b>发言时间线</b>：按说话人分行展示整段音频中的发言位置、时长与占比（区分全段占比与不含静音的语音占比）；支持 1x~16x 缩放、全段适配、横向滚动与 ⌘/Ctrl+滚轮缩放，白色竖线为播放头。</p>
+      <p>· <b>待确认</b>：声纹区分度（margin）低于阈值的片段会标记「待确认」，可用「上一条 / 下一条」快速跳转核对。</p>
+      <p>· <b>重新分组与校准</b>：整体人数不对时可选「自动·保守 / 标准 / 敏感」对全部片段按质心余弦阈值自顶向下拆分（每簇 ≥3 句 / 15 秒，最多 12 人），或手动指定 2~12 人强制聚类；改好部分片段后可用「按我的标注校准」。均可撤销。</p>
+      <p>· <b>自动保存</b>：所有修改自动按当前任务 ID 隔离保存在浏览器 localStorage；「备份 JSON」与「导入标注」用于跨浏览器或存档恢复。</p>
+      <p>· <b>快捷键</b>：<span class="kbd">空格</span> 播放/暂停，<span class="kbd">⌘Z</span>/<span class="kbd">Ctrl+Z</span> 撤销，<span class="kbd">↑</span>/<span class="kbd">↓</span> 移动选中句，<span class="kbd">Esc</span> 取消选择。</p>
+    </div>
+    <div class="row"><button type="button" class="primary" id="btnCloseHelp">知道了</button></div>
+  </dialog>
+
+  <script src="js/progress.js" defer></script>
+  <script src="js/timeline.js" defer></script>
+  <script src="js/speaker_ops.js" defer></script>
+  <script src="js/editor.js" defer></script>
+</body>
+</html>
