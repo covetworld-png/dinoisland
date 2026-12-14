@@ -442,7 +442,12 @@
     $('#send').addEventListener('click', onSendCode);
     $('#fp-form').addEventListener('submit', onSubmit);
     $$('.pv-btn[data-state]').forEach(function (b) { b.addEventListener('click', function () { showState(b.dataset.state); }); });
-    $('#go-login').addEventListener('click', function () { location.href = 'login.html'; });
+    $('#go-login').addEventListener('click', function () {
+      var u = new URL('login.html', location.href);
+      u.searchParams.set('site', DKL.state.site);
+      u.searchParams.set('lang', DKL.state.lang);
+      location.href = u.pathname + u.search;
+    });
 
     var card = $('.card');
     function syncPvH() {

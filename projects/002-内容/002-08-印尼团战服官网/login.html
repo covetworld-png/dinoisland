@@ -151,6 +151,14 @@
     }
     .dl-btn:hover svg { color: var(--bg); }
     [data-theme="light"] .dl-btn:hover, [data-theme="light"] .dl-btn:hover svg { color: #fff; }
+    /* 下载入口（服务端配置）：图标 + 主标题 + 版本/大小 */
+    .dl-btn .dl-ic { width: 22px; height: 22px; flex-shrink: 0; color: var(--warn); transition: color .15s; }
+    .dl-btn .dl-txt { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+    .dl-btn .dl-name { font-size: 15px; font-weight: 600; line-height: 1.25; }
+    .dl-btn .dl-meta { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--muted); transition: color .15s; }
+    .dl-btn:hover .dl-meta { color: color-mix(in oklch, var(--bg) 78%, transparent); }
+    [data-theme="light"] .dl-btn:hover .dl-meta { color: rgba(255, 255, 255, .82); }
+    .dl-state { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 28px 16px; font-size: 14px; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -344,7 +352,7 @@
     DKL.regI18n({
       zh: {
         'section.download': '下载游戏',
-        'download.link': '游戏下载链接 {n}',
+        'download.loading': '正在加载下载链接…', 'download.error': '下载链接加载失败', 'download.retry': '重试', 'download.empty': '暂无下载链接',
         'login.visual.title': '重返恐龙岛', 'login.visual.desc': '登录你的冒险账号，继续探索神秘的史前世界。',
         'login.slogan': '游戏免费畅玩，充值更可解锁稀有神兽',
         'login.title': '怪兽岛', 'login.password': '密码', 'login.remember': '记住我',
@@ -356,7 +364,7 @@
       },
       vi: {
         'section.download': 'Tải game',
-        'download.link': 'Link tải game {n}',
+        'download.loading': 'Đang tải liên kết…', 'download.error': 'Tải liên kết thất bại', 'download.retry': 'Thử lại', 'download.empty': 'Chưa có liên kết tải',
         'login.visual.title': 'Trở lại Đảo Khủng Long', 'login.visual.desc': 'Đăng nhập tài khoản phiêu lưu của bạn, tiếp tục khám phá thế giới tiền sử bí ẩn.',
         'login.slogan': 'Chơi game miễn phí, nạp tiền mở khóa thần thú hiếm',
         'login.title': 'Đảo Quái Thú', 'login.password': 'Mật khẩu', 'login.remember': 'Ghi nhớ tôi',
@@ -368,7 +376,7 @@
       },
       en: {
         'section.download': 'Download',
-        'download.link': 'Game Download Link {n}',
+        'download.loading': 'Loading download links…', 'download.error': 'Failed to load download links', 'download.retry': 'Retry', 'download.empty': 'No download links yet',
         'login.visual.title': 'Back to Dinosaur Island', 'login.visual.desc': 'Log in to your adventure account and continue exploring the mysterious prehistoric world.',
         'login.slogan': 'Free to play — top up to unlock rare divine beasts',
         'login.title': 'Monster Isle', 'login.password': 'Password', 'login.remember': 'Remember me',
@@ -380,7 +388,7 @@
       },
       id: {
         'section.download': 'Unduh Game',
-        'download.link': 'Link download game {n}',
+        'download.loading': 'Memuat tautan unduhan…', 'download.error': 'Gagal memuat tautan unduhan', 'download.retry': 'Coba lagi', 'download.empty': 'Belum ada tautan unduhan',
         'login.visual.title': 'Kembali ke Pulau Dinosaurus', 'login.visual.desc': 'Masuk ke akun petualanganmu dan lanjutkan menjelajahi dunia purbakala yang misterius.',
         'login.slogan': 'Main gratis, top up untuk membuka beast langka',
         'login.title': 'Pulau Monster', 'login.password': 'Kata sandi', 'login.remember': 'Ingat saya',
@@ -394,16 +402,52 @@
 
     var t = DKL.t;
 
-    /* ---- 下载区渲染 ---- */
-    function renderDownloads() {
-      var grid = document.getElementById('download-grid');
-      if (!grid) return;
-      grid.innerHTML = [1, 2, 3, 4].map(function (n) {
-        return '<a class="dl-btn" href="#">' +
-          '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c0 0-6 6-6 12a6 6 0 0 0 12 0c0-6-6-12-6-12zm0 16a4 4 0 0 1-4-4c0-3 2-6 4-8 2 2 4 5 4 8a4 4 0 0 1-4 4z"/></svg>' +
-          DKL.esc(t('download.link').replace('{n}', n)) + '</a>';
-      }).join('');
+    /* ---- 下载区渲染（与首页一致：getDownloadLinks 接口 + 失败重试 + 竞态丢弃） ---- */
+    var PLATFORM_PATHS = {
+      android: 'M7 9h10v7a1 1 0 0 1-1 1h-1v3h-2v-3h-2v3H9v-3H8a1 1 0 0 1-1-1V9zM5 9h1v7H5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zm13 0h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1V9zM8.5 5.5l-.8-1.4a.3.3 0 0 1 .5-.3l.8 1.4a6.4 6.4 0 0 1 5 0l.8-1.4a.3.3 0 0 1 .5.3l-.8 1.4A5 5 0 0 1 17 8H7a5 5 0 0 1 1.5-2.5zM9.5 7a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5zm5 0a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5z',
+      ios: 'M16.4 12.7c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7 1.2 0 1.7.7 2.9.7 1.2 0 2-1.1 2.7-2.2.9-1.3 1.2-2.5 1.2-2.6-.1 0-2.4-.9-2.4-3.4zM14.2 5.7c.6-.8 1-1.8.9-2.9-.9.04-2 .6-2.7 1.4-.6.7-1.1 1.8-.9 2.8 1 .1 2-.5 2.7-1.3z',
+      pc: 'M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4z',
+      web: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a15.6 15.6 0 0 0-1.2-3.4A8 8 0 0 1 18.9 8zM12 4c.8 1 1.5 2.4 2 4h-4c.5-1.6 1.2-3 2-4zM4.3 14a8 8 0 0 1 0-4h3.4a16 16 0 0 0 0 4H4.3zm1.8 2h3a15.6 15.6 0 0 0 1.2 3.4A8 8 0 0 1 6.1 16zm3-8h-3a8 8 0 0 1 4.2-3.4A15.6 15.6 0 0 0 9.1 8zM12 20c-.8-1-1.5-2.4-2-4h4c-.5 1.6-1.2 3-2 4zm2.3-6H9.7a14 14 0 0 1 0-4h4.6a14 14 0 0 1 0 4zm1.4 5.4A15.6 15.6 0 0 0 16.9 16h3a8 8 0 0 1-4.2 3.4zM17.3 14a16 16 0 0 0 0-4h3.4a8 8 0 0 1 0 4h-3.4z'
+    };
+    function platformIcon(p) {
+      var path = PLATFORM_PATHS[p] || PLATFORM_PATHS.web;
+      return '<svg class="dl-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + path + '"/></svg>';
     }
+    var dlSeq = 0;   // 请求序号：丢弃过期响应（站点/语言切换竞态）
+    function dlErrorHTML() {
+      return '<div class="dl-state"><span>' + DKL.esc(DKL.t('download.error')) + '</span>' +
+        '<button class="btn btn-primary btn-sm" id="dl-retry" type="button">' + DKL.esc(DKL.t('download.retry')) + '</button></div>';
+    }
+    function renderDownloads() {
+      var el = document.getElementById('download-grid');
+      if (!el) return;
+      if (!DKL.api || !DKL.api.getDownloadLinks) { el.innerHTML = dlErrorHTML(); return; }
+      var seq = ++dlSeq;
+      el.innerHTML = '<div class="dl-state">' + DKL.esc(DKL.t('download.loading')) + '</div>';
+      DKL.api.getDownloadLinks().then(function (r) {
+        if (seq !== dlSeq) return;
+        var list = (r.ok && r.data && Array.isArray(r.data.downloadLinks)) ? r.data.downloadLinks : null;
+        if (list && list.length) {
+          el.innerHTML = list.map(function (d) {
+            var meta = [d.version, d.fileSize].filter(Boolean).join(' · ');
+            return '<a class="dl-btn" href="' + DKL.esc(d.url) + '" target="_blank" rel="noopener">' +
+              platformIcon(d.platform) +
+              '<span class="dl-txt"><span class="dl-name">' + DKL.esc(d.displayName) + '</span>' +
+              (meta ? '<span class="dl-meta">' + DKL.esc(meta) + '</span>' : '') + '</span></a>';
+          }).join('');
+        } else if (r.ok) {
+          el.innerHTML = '<div class="dl-state">' + DKL.esc(DKL.t('download.empty')) + '</div>';
+        } else {
+          el.innerHTML = dlErrorHTML();
+        }
+      }).catch(function () {
+        if (seq !== dlSeq) return;
+        el.innerHTML = dlErrorHTML();
+      });
+    }
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('#dl-retry')) renderDownloads();
+    });
 
     /* ---- 密码可见切换 ---- */
     function bindPwToggle() {
@@ -492,7 +536,11 @@
           setLoading(false);
           if (r.ok && r.data && r.data.token) {
             if (window.Analytics) Analytics.track('login_success', {});
-            location.href = fromNext || 'index.html';
+            // 回跳保留当前站点/语言，避免无参回首页回落默认 VN 站
+            var nextUrl = new URL(fromNext || 'index.html', location.href);
+            nextUrl.searchParams.set('site', DKL.state.site);
+            nextUrl.searchParams.set('lang', DKL.state.lang);
+            location.href = nextUrl.pathname + nextUrl.search + nextUrl.hash;
             return;
           }
           if (window.Analytics) Analytics.track('login_fail', { status: r.status });
