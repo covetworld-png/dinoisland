@@ -92,10 +92,12 @@ def render_location(env: str, key: str) -> str:
     }}
 
     location {prefix} {{
+        default_type text/html;
         set ${var}_ok "";
         if ($arg_key = "{key}") {{ set ${var}_ok 1; }}
         if ($cookie_{cookie} = "{key}") {{ set ${var}_ok 1; }}
         if (${var}_ok = "") {{
+            add_header Cache-Control "no-store";
             return 200 '{html}';
         }}
         set ${var}_setcookie "";
