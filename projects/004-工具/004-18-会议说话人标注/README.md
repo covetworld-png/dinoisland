@@ -80,6 +80,8 @@ bash scripts/start.sh
 
 ## 8. 阿里云部署（妙计）
 
-- 架构：阿里云 Nginx（`/mj-test/` 测试、`/mj/` 正式）→ 现有 EasyTier 加密内网 → Mac mini 本地推理；`ops.dinoraid.com` 因阿里云 ICP 拦截暂用 `http://139.196.23.48/mj/`。
-- 部署脚本：`python3 scripts/deploy_nginx.py test`；正式环境须用户显式授权后执行 `python3 scripts/deploy_nginx.py prod --confirm`。
-- 密钥与本地配置：`deploy/keys.local.json`、`deploy/test.local.json`（均被 `.gitignore` 排除）。详细步骤与回滚见 `docs/架构与交接.md` §3。
+- 正式入口：`http://139.196.23.48/mj/`（`ops.dinoraid.com` 因阿里云 ICP 拦截暂用 IP；测试入口为 `/mj-test/`）。
+- 架构：阿里云 Nginx → 现有 EasyTier 加密内网 → Mac mini 本地推理。
+- **mini 运行目录**：`/Users/robo/services/meeting-speaker/`（内置盘）。因 macOS TCC 拦截 launchd 访问 `/Volumes` 与 `~/Documents`，修改代码后须执行 `bash scripts/deploy_local.sh` 同步并重启常驻服务（重启前先确认无进行中任务）。
+- Nginx 部署：`python3 scripts/deploy_nginx.py test`；正式环境须用户显式授权后执行 `python3 scripts/deploy_nginx.py prod --confirm`。
+- 日志：`/Users/robo/Library/Logs/com.dinoisland.meeting-speaker.log`；密钥在 `deploy/keys.local.json`（不入库）。详细运维与回滚见 `docs/架构与交接.md` §3。

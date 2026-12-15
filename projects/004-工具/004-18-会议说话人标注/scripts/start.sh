@@ -14,4 +14,10 @@ if [[ ! -x "${PYTHON_BIN}" ]]; then
 fi
 
 cd "${PROJECT_DIR}"
+
+if [[ -n "${LOG_FILE:-}" ]]; then
+  mkdir -p "$(dirname "${LOG_FILE}")"
+  exec >> "${LOG_FILE}" 2>&1
+fi
+
 exec "${PYTHON_BIN}" -B "${PROJECT_DIR}/server/app.py" "$@"
