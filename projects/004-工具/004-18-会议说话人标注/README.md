@@ -76,4 +76,10 @@ bash scripts/start.sh
 ## 7. 跨机维护与阿里云方案
 
 - 当前实现、后续「阿里云入口 + 加密隧道 + mini 处理」方案及 M1 交接步骤，统一记录在 [`docs/架构与交接.md`](docs/架构与交接.md)。
-- 当前项目未被根 `.gitignore` 放行，不能默认通过 `git clone` 在其他电脑获取；跨机维护前需显式确认同步方式，且不要随源码复制 `data/runtime/`。
+- 004-18 已纳入 Git 白名单（运行时数据与 `deploy/*.local.*` 仍被忽略），不要随源码复制 `data/runtime/`。
+
+## 8. 阿里云部署（妙计）
+
+- 架构：阿里云 Nginx（`/mj-test/` 测试、`/mj/` 正式）→ 现有 EasyTier 加密内网 → Mac mini 本地推理；`ops.dinoraid.com` 因阿里云 ICP 拦截暂用 `http://139.196.23.48/mj/`。
+- 部署脚本：`python3 scripts/deploy_nginx.py test`；正式环境须用户显式授权后执行 `python3 scripts/deploy_nginx.py prod --confirm`。
+- 密钥与本地配置：`deploy/keys.local.json`、`deploy/test.local.json`（均被 `.gitignore` 排除）。详细步骤与回滚见 `docs/架构与交接.md` §3。
